@@ -129,6 +129,23 @@ describe("PIE-1 arbitration", () => {
     expect(decision.allowTipResolve).toBe(true);
   });
 
+  it("A: tipCandidateAvailable false → quiet (PIE must not reserve tip slot)", () => {
+    // Baseline gap was chat hardcoding tipCandidateAvailable:true even when
+    // hasEligibleTipCandidateForTurn would return false. Arbitration itself
+    // already respects the flag — chat must pass the real peek.
+    const decision = decidePieArbitration({
+      conversationId: CONV,
+      inboundTurnCount: 1,
+      inboundUserText: "שלום",
+      bubbles: [{ text: "היי" }],
+      reminderOfferEligible: false,
+      tipCandidateAvailable: false,
+    });
+    expect(decision.chosenKind).toBeNull();
+    expect(decision.allowTipResolve).toBe(false);
+    expect(decision.reason).toBe("quiet_no_qualified_candidate");
+  });
+
   it("«הצג משימות» LIST nav is not a Raise", () => {
     const nav = {
       label: "הצג משימות",

@@ -309,8 +309,10 @@ import {
 } from "./delivery-attempt.service.js";
 import { deliverO11WhatsApp } from "./o11-whatsapp-delivery.js";
 import {
+  buildTipTurnGates,
   collectAppliedTipOps,
   formatAvailableTipsContext,
+  hasEligibleTipCandidateForTurn,
   recordTipShown,
   resolveAndRecordTipsForTurn,
 } from "./tips.service.js";
@@ -6768,6 +6770,44 @@ export async function sendChatMessage(input: {
       // unavailable → no Offer fallback (would reintroduce the redundant show Ask).
     }
 
+    const tipContextualGates = buildTipTurnGates({
+      householdPeerCount: humans.filter((row) => row.id !== employee.id).length,
+      listMutations,
+      directorySaved: directoryResult.saved,
+      reminderActions: metadata.reminders ?? [],
+      reminderSavedCount: reminderResult.saved.length,
+    });
+    const tipExtraFactsForPick = {
+      search_topic: tipSearchTopic,
+      reminder_title:
+        tipReminderTitle ||
+        tipTurnFactItems.find((r) => r.listType === "reminders")?.itemLabel ||
+        null,
+      list_type: tipTurnFactItems[0]?.listType ?? null,
+      item_label: tipTurnFactItems[0]?.itemLabel ?? null,
+      assignee_name: tipContextualGates.directoryContactName ?? null,
+    };
+    const tipPickInput = {
+      userId: input.userId,
+      speaker: employee,
+      digitalEmployeeId: digital.id,
+      appliedOps: tipOps,
+      modelTipKeys: metadata.tips ?? [],
+      turnFactItems: tipTurnFactItems,
+      tipExtraFacts: tipExtraFactsForPick,
+      requireNextStep: true as const,
+      prospectOnboarding: { enabled: false, inboundTurnCount: 1 },
+      suppressKeys: pieState.suppressKeys,
+      contextualGates: tipContextualGates,
+    };
+    // A: PIE tip slot only when a gated next-step tip would actually emit.
+    const tipCandidateAvailable =
+      guestSpeaker || consultFrom
+        ? false
+        : ((await withoutFailingTurn("tips_peek_failed", () =>
+            hasEligibleTipCandidateForTurn(tipPickInput),
+          )) ?? false);
+
     const pieDecision = decidePieArbitration({
       conversationId: conversation.id,
       inboundTurnCount: turnRef,
@@ -6780,7 +6820,7 @@ export async function sendChatMessage(input: {
         Boolean(prospectJoinOffer) ||
         prospectAssignJoinGated ||
         prospectCircuitBreakerTripped,
-      tipCandidateAvailable: true,
+      tipCandidateAvailable,
       fiCandidate: fiCandidate
         ? {
             kind: fiCandidate.kind,
@@ -6963,31 +7003,13 @@ export async function sendChatMessage(input: {
       pieDecision.allowTipResolve
         ? ((await withoutFailingTurn("tips_apply_failed", () =>
             resolveAndRecordTipsForTurn({
-              userId: input.userId,
-              speaker: employee,
-              digitalEmployeeId: digital.id,
-              appliedOps: tipOps,
-              modelTipKeys: metadata.tips ?? [],
-              turnFactItems: tipTurnFactItems,
-              tipExtraFacts: {
-                search_topic: tipSearchTopic,
-                reminder_title:
-                  tipReminderTitle ||
-                  tipTurnFactItems.find((r) => r.listType === "reminders")
-                    ?.itemLabel ||
-                  null,
-                list_type: tipTurnFactItems[0]?.listType ?? null,
-                item_label: tipTurnFactItems[0]?.itemLabel ?? null,
-              },
+              ...tipPickInput,
               addressGender: employee.addressGender,
               billing: {
                 conversationId: conversation.id,
                 employeeId: employee.id,
                 digitalEmployeeId: digital.id,
               },
-              requireNextStep: true,
-              prospectOnboarding: { enabled: false, inboundTurnCount: 1 },
-              suppressKeys: pieState.suppressKeys,
               recordProgress: false,
             }),
           )) ?? { texts: [], tipIds: [], tipKeys: [] })

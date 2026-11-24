@@ -79,6 +79,147 @@ export interface TipTurnResult {
   tipKeys: string[];
 }
 
+/**
+ * Turn-local gates for Stage B contextual next-action tips.
+ * When omitted (legacy unit tests), gated keys stay unrestricted.
+ */
+export type TipTurnGates = {
+  hasHouseholdPeer?: boolean;
+  /** Routable contact display name saved this turn (phone present). */
+  directoryContactName?: string | null;
+  undatedTaskAdded?: boolean;
+  nonRecurringReminderAdded?: boolean;
+};
+
+/**
+ * Complementary next-step tips tied to {@link TipTurnGates}.
+ * After a successful mutate, prefer these over other matching next-step tips.
+ */
+export const COMPLEMENTARY_TIP_KEYS = [
+  "shopping_basic_add",
+  "tasks_mid_when",
+  "reminders_adv_repeat",
+  "directory_mid_send",
+] as const;
+
+const COMPLEMENTARY_TIP_KEY_SET = new Set<string>(COMPLEMENTARY_TIP_KEYS);
+
+export function isComplementaryTipKey(key: string): boolean {
+  return COMPLEMENTARY_TIP_KEY_SET.has(key.trim());
+}
+
+/** True when an ACTION reminder add is a one-shot (not recurring / watch). */
+export function isNonRecurringReminderAdd(reminder: {
+  action?: string | null;
+  recurrence?: { freq?: string | null } | null;
+  repeat?: string | null;
+  everyCount?: number | null;
+  composeCondition?: unknown;
+}): boolean {
+  if (String(reminder.action ?? "").trim() !== "add") {
+    return false;
+  }
+  if (reminder.composeCondition != null) {
+    return false;
+  }
+  const freq = String(reminder.recurrence?.freq ?? "")
+    .trim()
+    .toLowerCase();
+  if (freq && freq !== "none") {
+    return false;
+  }
+  if (
+    typeof reminder.everyCount === "number" &&
+    Number.isFinite(reminder.everyCount) &&
+    reminder.everyCount > 0
+  ) {
+    return false;
+  }
+  const repeat = String(reminder.repeat ?? "once")
+    .trim()
+    .toLowerCase();
+  if (repeat && repeat !== "once") {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Build turn gates from applied results (chat / tests).
+ * Empty gates still restrict complementary keys (must be explicitly true/set).
+ */
+export function buildTipTurnGates(input: {
+  /** Other humans on the account (excludes the speaker). */
+  householdPeerCount: number;
+  listMutations: Array<{
+    action: string;
+    listType?: string | null;
+    calendarYmd?: string | null;
+  }>;
+  directorySaved: Array<{ name?: string | null; phone?: string | null }>;
+  reminderActions: Array<{
+    action?: string | null;
+    recurrence?: { freq?: string | null } | null;
+    repeat?: string | null;
+    everyCount?: number | null;
+    composeCondition?: unknown;
+  }>;
+  reminderSavedCount: number;
+}): TipTurnGates {
+  const routable = input.directorySaved.find((row) =>
+    Boolean(row.phone?.trim() && row.name?.trim()),
+  );
+  return {
+    hasHouseholdPeer: input.householdPeerCount >= 1,
+    directoryContactName: routable?.name?.trim() || null,
+    undatedTaskAdded: input.listMutations.some(
+      (row) =>
+        row.action === "add" &&
+        row.listType === "tasks" &&
+        !String(row.calendarYmd ?? "").trim(),
+    ),
+    nonRecurringReminderAdded:
+      input.reminderSavedCount > 0 &&
+      input.reminderActions.some((row) => isNonRecurringReminderAdd(row)),
+  };
+}
+
+function tipPassesContextualGates(
+  tip: Tip,
+  gates: TipTurnGates | null | undefined,
+): boolean {
+  if (!gates) {
+    return true;
+  }
+  switch (tip.key) {
+    case "shopping_basic_add":
+      return gates.hasHouseholdPeer === true;
+    case "directory_mid_send":
+      return Boolean(gates.directoryContactName?.trim());
+    case "tasks_mid_when":
+      return gates.undatedTaskAdded === true;
+    case "reminders_adv_repeat":
+      return gates.nonRecurringReminderAdded === true;
+    default:
+      return true;
+  }
+}
+
+/** Template can produce a body without LLM (static) or is a dynamic offer template. */
+function tipTemplateReadyForEmit(tip: Tip, facts: TipComposeFacts): boolean {
+  const instructions = tip.text.trim();
+  if (!instructions) {
+    return false;
+  }
+  if (tipOutputMode(tip) === "dynamic") {
+    return true;
+  }
+  if (/\{[a-z_]+\}/.test(instructions)) {
+    return renderStaticTipText(instructions, facts) != null;
+  }
+  return true;
+}
+
 type TipWithDigital = Tip & {
   digitalEmployee: { id: string; name: string; nickname: string | null } | null;
 };
@@ -561,6 +702,8 @@ export function collectAppliedTipOps(input: {
     listType?: string;
     /** Worker task removed because its clock was cancelled. Not a speaker delete. */
     fromReminderCascade?: boolean;
+    /** Meeting evidence on a tasks row (date+time / all-day / end). */
+    isMeeting?: boolean;
   }>;
   filingMutations: Array<{ action: string }>;
   reminderSavedCount: number;
@@ -598,8 +741,8 @@ export function collectAppliedTipOps(input: {
       listType,
       topic,
     });
-    // Meetings live on tasks rows — also advance the meetings tip ladder.
-    if (listType === "tasks") {
+    // Meetings tip ladder only when the tasks row has meeting evidence.
+    if (listType === "tasks" && row.isMeeting === true) {
       push({
         area: "lists",
         op: action,
@@ -872,18 +1015,30 @@ function tipSuppressedByCapability(
   });
 }
 
-function pickSortedTip(candidates: Tip[]): Tip | null {
+function pickSortedTip(
+  candidates: Tip[],
+  preferComplementary = false,
+): Tip | null {
   if (candidates.length === 0) {
     return null;
   }
-  candidates.sort((a, b) => {
+  const pool =
+    preferComplementary
+      ? (() => {
+          const complementary = candidates.filter((tip) =>
+            isComplementaryTipKey(tip.key),
+          );
+          return complementary.length > 0 ? complementary : candidates;
+        })()
+      : candidates;
+  const sorted = [...pool].sort((a, b) => {
     const tr = TIER_RANK[tipTier(a)] - TIER_RANK[tipTier(b)];
     if (tr !== 0) {
       return tr;
     }
     return a.order - b.order || a.createdAt.getTime() - b.createdAt.getTime();
   });
-  return candidates[0] ?? null;
+  return sorted[0] ?? null;
 }
 
 /**
@@ -894,47 +1049,34 @@ function pickSortedTip(candidates: Tip[]): Tip | null {
  */
 const PROSPECT_ONBOARD_TIP_PREFIX = "prospect_onboard_";
 
-export async function resolveAndRecordTipsForTurn(input: {
+type TipPickInput = {
   userId: string;
   speaker: PublicEmployee;
   digitalEmployeeId: string;
   appliedOps: AppliedTipOp[];
   modelTipKeys: string[];
-  /** Applied list item labels for tip FACTS / static placeholders. */
   turnFactItems?: TipTurnFactItem[];
-  addressGender?: "male" | "female" | null;
-  /** Chat conversation for catalog_tip LlmUsages (required for dynamic). */
-  billing?: ComposeLlmBilling | null;
-  /** Test clock for cooldowns. */
+  tipExtraFacts?: TipComposeFacts | null;
   now?: Date;
-  /**
-   * Legacy Prospect auto-pick on turns 1|3. PIE-1: callers must leave this
-   * disabled — prospect tips only via Arbitration as next-step opportunities
-   * (they currently fail next-step and must not broadcast).
-   */
   prospectOnboarding?: {
     enabled: boolean;
     inboundTurnCount: number;
   };
-  /**
-   * PIE-1: when true (default), only tips with a clear next-step may emit.
-   * Capability ads / prospect_onboard_* / general_* are excluded.
-   */
   requireNextStep?: boolean;
-  /** Extra tip FACTS (reminder title, web lookup topic, assignee). */
-  tipExtraFacts?: TipComposeFacts | null;
-  /** PIE-2: skip tip keys whose opportunityKey is suppressed. */
   suppressKeys?: ReadonlySet<string> | null;
-  /**
-   * When false, pick+compose only — caller must call recordTipShown after
-   * State offered succeeds and tip text is included in the final reply.
-   * Default true for legacy unit tests.
-   */
-  recordProgress?: boolean;
-}): Promise<TipTurnResult> {
+  /** Stage B contextual gates; omit in legacy tests. */
+  contextualGates?: TipTurnGates | null;
+};
+
+/**
+ * Pick the tip that would emit this turn — no compose / TipProgress.
+ * Dynamic candidates are accepted from their templates (no LLM).
+ */
+async function pickTipCandidateForTurn(
+  input: TipPickInput,
+): Promise<{ tip: Tip; facts: TipComposeFacts } | null> {
   await ensureDefaultTips(input.userId);
   const now = input.now ?? new Date();
-  // Opt-in: chat PIE-1 passes true. Unit/ladder tests keep legacy catalog behavior.
   const requireNextStep = input.requireNextStep === true;
   const speakerIsGuest = isGuestEmployee(input.speaker);
   const [tips, familiarityById] = await Promise.all([
@@ -962,10 +1104,11 @@ export async function resolveAndRecordTipsForTurn(input: {
     (tip) =>
       audienceMatches(tip.audience, speakerIsGuest) &&
       digitalMatches(tip.digitalEmployeeId, input.digitalEmployeeId) &&
-      passesNextStep(tip),
+      passesNextStep(tip) &&
+      tipPassesContextualGates(tip, input.contextualGates),
   );
   if (eligible.length === 0) {
-    return { texts: [], tipIds: [], tipKeys: [] };
+    return null;
   }
 
   const progressRows = await prisma.tipProgress.findMany({
@@ -1030,11 +1173,16 @@ export async function resolveAndRecordTipsForTurn(input: {
     input.tipExtraFacts,
   );
 
+  const preferComplementary = input.appliedOps.length > 0;
   const contextualFiltered = contextual.filter(
-    (tip) => !isRedundantIntroTip(tip, facts),
+    (tip) =>
+      !isRedundantIntroTip(tip, facts) && tipTemplateReadyForEmit(tip, facts),
   );
   let chosen = pickSortedTip(
-    contextualFiltered.length > 0 ? contextualFiltered : contextual,
+    contextualFiltered.length > 0
+      ? contextualFiltered
+      : contextual.filter((tip) => tipTemplateReadyForEmit(tip, facts)),
+    preferComplementary,
   );
   if (!chosen) {
     const generals: Tip[] = [];
@@ -1061,12 +1209,14 @@ export async function resolveAndRecordTipsForTurn(input: {
       if (isRedundantIntroTip(tip, facts)) {
         continue;
       }
+      if (!tipTemplateReadyForEmit(tip, facts)) {
+        continue;
+      }
       generals.push(tip);
     }
-    chosen = pickSortedTip(generals);
+    chosen = pickSortedTip(generals, false);
   }
 
-  // After a verified web/places lookup — entity tip (not a generic capability intro).
   if (!chosen && facts.search_topic?.trim()) {
     const webTips: Tip[] = [];
     for (const tip of eligible) {
@@ -1081,13 +1231,14 @@ export async function resolveAndRecordTipsForTurn(input: {
       if (tipSuppressedByCapability(tip, familiarityById)) {
         continue;
       }
+      if (!tipTemplateReadyForEmit(tip, facts)) {
+        continue;
+      }
       webTips.push(tip);
     }
-    chosen = pickSortedTip(webTips);
+    chosen = pickSortedTip(webTips, false);
   }
 
-  // PIE-1: never auto-broadcast when requireNextStep (chat production path).
-  // Legacy unit tests may still enable prospectOnboarding without requireNextStep.
   if (
     !chosen &&
     input.requireNextStep !== true &&
@@ -1114,21 +1265,41 @@ export async function resolveAndRecordTipsForTurn(input: {
       if (tipSuppressedByCapability(tip, familiarityById)) {
         continue;
       }
+      if (!tipTemplateReadyForEmit(tip, facts)) {
+        continue;
+      }
       onboard.push(tip);
     }
-    chosen = pickSortedTip(onboard);
+    chosen = pickSortedTip(onboard, false);
   }
 
   if (!chosen) {
-    return { texts: [], tipIds: [], tipKeys: [] };
+    return null;
   }
+  if (input.suppressKeys?.has(tipOpportunityKey(chosen.key))) {
+    return null;
+  }
+  return { tip: chosen, facts };
+}
 
-  // PIE-2: suppress before compose / TipProgress (avoid LLM + shown for blocked keys).
-  if (
-    input.suppressKeys?.has(tipOpportunityKey(chosen.key))
-  ) {
+/** PIE: true when an eligible tip candidate exists (no compose / no progress). */
+export async function hasEligibleTipCandidateForTurn(
+  input: TipPickInput,
+): Promise<boolean> {
+  const picked = await pickTipCandidateForTurn(input);
+  return picked != null;
+}
+
+export async function resolveAndRecordTipsForTurn(input: TipPickInput & {
+  addressGender?: "male" | "female" | null;
+  billing?: ComposeLlmBilling | null;
+  recordProgress?: boolean;
+}): Promise<TipTurnResult> {
+  const picked = await pickTipCandidateForTurn(input);
+  if (!picked) {
     return { texts: [], tipIds: [], tipKeys: [] };
   }
+  const { tip: chosen, facts } = picked;
 
   const instructions = chosen.text.trim();
   if (!instructions) {
@@ -1151,7 +1322,6 @@ export async function resolveAndRecordTipsForTurn(input: {
     return { texts: [], tipIds: [], tipKeys: [] };
   }
 
-  // Default true for legacy tests; chat passes false and commits after State+emit.
   if (input.recordProgress !== false) {
     await recordTipShown({
       tipId: chosen.id,

@@ -83,15 +83,19 @@ vi.mock("../src/services/capability-evidence.js", async (importOriginal) => {
 });
 
 import {
+  buildTipTurnGates,
   collectAppliedTipOps,
   createTipForUser,
   ensureDefaultTips,
   formatAvailableTipsContext,
+  hasEligibleTipCandidateForTurn,
+  isNonRecurringReminderAdd,
   resolveAndRecordTipsForTurn,
   sendTipForUser,
   tipAudienceMatchesForTest,
   tipCooldownOk,
 } from "../src/services/tips.service.js";
+import { decidePieArbitration } from "../src/services/pie-arbitration.js";
 import { renderStaticTipText } from "../src/services/tip-compose.js";
 import {
   GENERAL_TIP_MIN_INTERVAL_MINUTES,
@@ -262,6 +266,7 @@ describe("tips service", () => {
       listMutations: [
         { action: "add", listType: "shopping" },
         { action: "add", listType: "tasks" },
+        { action: "add", listType: "tasks", isMeeting: true },
       ],
       filingMutations: [{ action: "add_filing" }],
       reminderSavedCount: 1,
@@ -286,6 +291,27 @@ describe("tips service", () => {
         expect.objectContaining({ topic: "directory", op: "remove" }),
       ]),
     );
+    expect(
+      ops.filter((row) => row.topic === "meetings"),
+    ).toHaveLength(1);
+  });
+
+  it("ordinary tasks do not generate meeting tip ops", () => {
+    const ops = collectAppliedTipOps({
+      listMutations: [{ action: "add", listType: "tasks" }],
+      filingMutations: [],
+      reminderSavedCount: 0,
+      reminderUpdateCount: 0,
+      reminderRemovedCount: 0,
+      reminderRequestedAdd: false,
+      directorySavedCount: 0,
+      directoryRemovedCount: 0,
+      directoryRequestedUpdate: false,
+    });
+    expect(ops).toEqual([
+      expect.objectContaining({ topic: "tasks", op: "add" }),
+    ]);
+    expect(ops.some((row) => row.topic === "meetings")).toBe(false);
   });
 
   it("a clock cascade is not a task-delete tip", () => {
@@ -1456,5 +1482,648 @@ describe("renderStaticTipText / tipCooldownOk", () => {
     expect(tipCooldownOk(undefined, 30, now)).toBe(true);
     expect(tipCooldownOk(new Date("2026-10-23T11:45:00Z"), 30, now)).toBe(false);
     expect(tipCooldownOk(new Date("2026-10-23T11:20:00Z"), 30, now)).toBe(true);
+  });
+});
+
+describe("Stage B contextual next-action tips", () => {
+  const basePick = {
+    userId: USER,
+    speaker,
+    digitalEmployeeId: LUCY,
+    requireNextStep: true as const,
+    prospectOnboarding: { enabled: false, inboundTurnCount: 1 },
+  };
+
+  beforeEach(() => {
+    tipFindMany.mockReset();
+    tipProgressFindMany.mockReset();
+    tipProgressFindUnique.mockReset();
+    tipProgressCreate.mockReset();
+    tipProgressUpdate.mockReset();
+    employeeFindMany.mockReset();
+    composeCatalogTip.mockReset();
+    resolveSpeakerCapabilityFamiliarity.mockReset();
+    resolveSpeakerCapabilityFamiliarity.mockResolvedValue(new Map());
+    employeeFindMany.mockResolvedValue([]);
+    tipDeleteMany.mockResolvedValue({ count: 0 });
+    tipProgressFindMany.mockResolvedValue([]);
+    tipProgressFindUnique.mockResolvedValue(null);
+    tipProgressCreate.mockResolvedValue({});
+  });
+
+  it("classifies one-shot vs recurring reminder adds", () => {
+    expect(isNonRecurringReminderAdd({ action: "add" })).toBe(true);
+    expect(
+      isNonRecurringReminderAdd({
+        action: "add",
+        recurrence: { freq: "weekly" },
+      }),
+    ).toBe(false);
+    expect(
+      isNonRecurringReminderAdd({ action: "add", everyCount: 2 }),
+    ).toBe(false);
+    expect(
+      isNonRecurringReminderAdd({
+        action: "add",
+        composeCondition: { type: "market_price", op: "gt", value: 1 },
+      }),
+    ).toBe(false);
+  });
+
+  it("peek: eligible shopping share vs missing household peer", async () => {
+    tipFindMany.mockResolvedValue([
+      tipRow({
+        id: "shop",
+        key: "shopping_basic_add",
+        topic: "shopping",
+        listType: "shopping",
+        triggerArea: "lists",
+        triggerOp: "add",
+        order: 100,
+        text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
+      }),
+      tipRow({
+        id: "ad",
+        key: "shopping_basic_show",
+        topic: "shopping",
+        listType: "shopping",
+        triggerArea: "lists",
+        triggerOp: "add",
+        order: 101,
+        text: "דרך אגב, בכל רגע אפשר לבקש «הציגי את הקניות» ואראה לך מה שמור.",
+      }),
+    ]);
+
+    const ops = [
+      { area: "lists" as const, op: "add" as const, listType: "shopping", topic: "shopping" as const },
+    ];
+    const facts = {
+      turnFactItems: [
+        { listType: "shopping", op: "add", itemLabel: "חלב", itemKey: "חלב" },
+      ],
+      tipExtraFacts: { item_label: "חלב", list_type: "shopping" },
+    };
+
+    expect(
+      await hasEligibleTipCandidateForTurn({
+        ...basePick,
+        appliedOps: ops,
+        modelTipKeys: [],
+        ...facts,
+        contextualGates: { hasHouseholdPeer: true },
+      }),
+    ).toBe(true);
+
+    expect(
+      await hasEligibleTipCandidateForTurn({
+        ...basePick,
+        appliedOps: ops,
+        modelTipKeys: [],
+        ...facts,
+        contextualGates: { hasHouseholdPeer: false },
+      }),
+    ).toBe(false);
+
+    const emitted = await resolveAndRecordTipsForTurn({
+      ...basePick,
+      appliedOps: ops,
+      modelTipKeys: [],
+      ...facts,
+      contextualGates: { hasHouseholdPeer: true },
+      recordProgress: false,
+    });
+    expect(emitted.tipKeys).toEqual(["shopping_basic_add"]);
+    expect(emitted.texts[0]).toContain("חלב");
+    expect(emitted.texts[0]).toMatch(/\?/);
+  });
+
+  it("tasks_mid_when only for undated task adds", async () => {
+    tipFindMany.mockResolvedValue([
+      tipRow({
+        id: "when",
+        key: "tasks_mid_when",
+        topic: "tasks",
+        listType: "tasks",
+        triggerArea: "lists",
+        triggerOp: "add",
+        tier: "basic",
+        order: 203,
+        text: "רוצה שנוסיף גם מתי למשימה «{item_label}»?",
+      }),
+    ]);
+    const ops = [
+      { area: "lists" as const, op: "add" as const, listType: "tasks", topic: "tasks" as const },
+    ];
+    const facts = {
+      tipExtraFacts: { item_label: "להתקשר לרופא", list_type: "tasks" },
+    };
+
+    expect(
+      await hasEligibleTipCandidateForTurn({
+        ...basePick,
+        appliedOps: ops,
+        modelTipKeys: [],
+        ...facts,
+        contextualGates: { undatedTaskAdded: false },
+      }),
+    ).toBe(false);
+
+    const turn = await resolveAndRecordTipsForTurn({
+      ...basePick,
+      appliedOps: ops,
+      modelTipKeys: [],
+      ...facts,
+      contextualGates: { undatedTaskAdded: true },
+      recordProgress: false,
+    });
+    expect(turn.tipKeys).toEqual(["tasks_mid_when"]);
+    expect(turn.texts[0]).toContain("להתקשר לרופא");
+  });
+
+  it("reminders_adv_repeat only for non-recurring reminder adds", async () => {
+    tipFindMany.mockResolvedValue([
+      tipRow({
+        id: "rep",
+        key: "reminders_adv_repeat",
+        topic: "reminders",
+        listType: "reminders",
+        triggerArea: "reminders",
+        triggerOp: "add",
+        tier: "basic",
+        order: 504,
+        text: "רוצה שהתזכורת «{reminder_title}» תהיה קבועה?",
+      }),
+    ]);
+    const ops = [
+      {
+        area: "reminders" as const,
+        op: "add" as const,
+        listType: "reminders",
+        topic: "reminders" as const,
+      },
+    ];
+    const facts = { tipExtraFacts: { reminder_title: "לשתות מים" } };
+
+    expect(
+      await hasEligibleTipCandidateForTurn({
+        ...basePick,
+        appliedOps: ops,
+        modelTipKeys: [],
+        ...facts,
+        contextualGates: { nonRecurringReminderAdded: false },
+      }),
+    ).toBe(false);
+
+    const turn = await resolveAndRecordTipsForTurn({
+      ...basePick,
+      appliedOps: ops,
+      modelTipKeys: [],
+      ...facts,
+      contextualGates: { nonRecurringReminderAdded: true },
+      recordProgress: false,
+    });
+    expect(turn.tipKeys).toEqual(["reminders_adv_repeat"]);
+    expect(turn.texts[0]).toContain("לשתות מים");
+  });
+
+  it("directory_mid_send only when routable contact exists", async () => {
+    tipFindMany.mockResolvedValue([
+      tipRow({
+        id: "send",
+        key: "directory_mid_send",
+        topic: "directory",
+        listType: null,
+        triggerArea: "directory",
+        triggerOp: "add",
+        tier: "basic",
+        order: 602,
+        text: "רוצה שאשלח ל«{assignee_name}» משהו?",
+      }),
+    ]);
+    const ops = [
+      {
+        area: "directory" as const,
+        op: "add" as const,
+        listType: null,
+        topic: "directory" as const,
+      },
+    ];
+
+    expect(
+      await hasEligibleTipCandidateForTurn({
+        ...basePick,
+        appliedOps: ops,
+        modelTipKeys: [],
+        tipExtraFacts: { assignee_name: null },
+        contextualGates: { directoryContactName: null },
+      }),
+    ).toBe(false);
+
+    const turn = await resolveAndRecordTipsForTurn({
+      ...basePick,
+      appliedOps: ops,
+      modelTipKeys: [],
+      tipExtraFacts: { assignee_name: "מיכל" },
+      contextualGates: { directoryContactName: "מיכל" },
+      recordProgress: false,
+    });
+    expect(turn.tipKeys).toEqual(["directory_mid_send"]);
+    expect(turn.texts[0]).toContain("מיכל");
+  });
+
+  it("static ads stay blocked under requireNextStep even when ops match", async () => {
+    tipFindMany.mockResolvedValue([
+      tipRow({
+        id: "ad",
+        key: "shopping_mid_bought",
+        topic: "shopping",
+        listType: "shopping",
+        triggerArea: "lists",
+        triggerOp: "add",
+        tier: "intermediate",
+        order: 102,
+        text: "אפשר גם לכתוב «קניתי חלב» — ואוריד את זה מהקניות בשבילך.",
+      }),
+    ]);
+    expect(
+      await hasEligibleTipCandidateForTurn({
+        ...basePick,
+        appliedOps: [
+          {
+            area: "lists",
+            op: "add",
+            listType: "shopping",
+            topic: "shopping",
+          },
+        ],
+        modelTipKeys: [],
+        tipExtraFacts: { item_label: "חלב" },
+        contextualGates: { hasHouseholdPeer: true },
+      }),
+    ).toBe(false);
+  });
+
+  it("buildTipTurnGates: undated task, household peer, routable contact, one-shot reminder", () => {
+    expect(
+      buildTipTurnGates({
+        householdPeerCount: 1,
+        listMutations: [
+          { action: "add", listType: "tasks", calendarYmd: null },
+        ],
+        directorySaved: [{ name: "מיכל", phone: "0501234567" }],
+        reminderActions: [{ action: "add" }],
+        reminderSavedCount: 1,
+      }),
+    ).toEqual({
+      hasHouseholdPeer: true,
+      directoryContactName: "מיכל",
+      undatedTaskAdded: true,
+      nonRecurringReminderAdded: true,
+    });
+
+    expect(
+      buildTipTurnGates({
+        householdPeerCount: 0,
+        listMutations: [
+          { action: "add", listType: "tasks", calendarYmd: "2026-11-25" },
+        ],
+        directorySaved: [{ name: "בלי טלפון", phone: null }],
+        reminderActions: [{ action: "add", recurrence: { freq: "daily" } }],
+        reminderSavedCount: 1,
+      }),
+    ).toEqual({
+      hasHouseholdPeer: false,
+      directoryContactName: null,
+      undatedTaskAdded: false,
+      nonRecurringReminderAdded: false,
+    });
+  });
+
+  it("peek hasEligibleTipCandidateForTurn does not write TipProgress", async () => {
+    tipFindMany.mockResolvedValue([
+      tipRow({
+        id: "share",
+        key: "shopping_basic_add",
+        topic: "shopping",
+        listType: "shopping",
+        triggerArea: "lists",
+        triggerOp: "add",
+        order: 100,
+        text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
+      }),
+    ]);
+    tipProgressCreate.mockClear();
+    tipProgressUpdate.mockClear();
+    expect(
+      await hasEligibleTipCandidateForTurn({
+        ...basePick,
+        appliedOps: [
+          {
+            area: "lists",
+            op: "add",
+            listType: "shopping",
+            topic: "shopping",
+          },
+        ],
+        modelTipKeys: [],
+        tipExtraFacts: { item_label: "חלב" },
+        contextualGates: { hasHouseholdPeer: true },
+      }),
+    ).toBe(true);
+    expect(tipProgressCreate).not.toHaveBeenCalled();
+    expect(tipProgressUpdate).not.toHaveBeenCalled();
+    expect(composeCatalogTip).not.toHaveBeenCalled();
+  });
+
+  it("A+B: no eligible tip → hasEligible false → PIE quiet (not tip slot)", async () => {
+    tipFindMany.mockResolvedValue([
+      tipRow({
+        id: "share",
+        key: "shopping_basic_add",
+        topic: "shopping",
+        listType: "shopping",
+        triggerArea: "lists",
+        triggerOp: "add",
+        order: 100,
+        text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
+      }),
+    ]);
+    const pick = {
+      ...basePick,
+      appliedOps: [
+        {
+          area: "lists" as const,
+          op: "add" as const,
+          listType: "shopping",
+          topic: "shopping" as const,
+        },
+      ],
+      modelTipKeys: [] as string[],
+      tipExtraFacts: { item_label: "חלב" },
+      contextualGates: { hasHouseholdPeer: false },
+    };
+    expect(await hasEligibleTipCandidateForTurn(pick)).toBe(false);
+    const decision = decidePieArbitration({
+      conversationId: "conv-tips-a",
+      inboundTurnCount: 1,
+      inboundUserText: "תוסיפי חלב",
+      bubbles: [{ text: "הוספתי חלב" }],
+      reminderOfferEligible: false,
+      tipCandidateAvailable: false,
+    });
+    expect(decision.chosenKind).toBeNull();
+    expect(decision.allowTipResolve).toBe(false);
+    expect(decision.reason).toBe("quiet_no_qualified_candidate");
+  });
+
+  it("A+B: eligible complementary tip → hasEligible true → PIE tip slot", async () => {
+    tipFindMany.mockResolvedValue([
+      tipRow({
+        id: "share",
+        key: "shopping_basic_add",
+        topic: "shopping",
+        listType: "shopping",
+        triggerArea: "lists",
+        triggerOp: "add",
+        order: 100,
+        text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
+      }),
+    ]);
+    const pick = {
+      ...basePick,
+      appliedOps: [
+        {
+          area: "lists" as const,
+          op: "add" as const,
+          listType: "shopping",
+          topic: "shopping" as const,
+        },
+      ],
+      modelTipKeys: [] as string[],
+      tipExtraFacts: { item_label: "חלב" },
+      contextualGates: { hasHouseholdPeer: true },
+    };
+    expect(await hasEligibleTipCandidateForTurn(pick)).toBe(true);
+    const decision = decidePieArbitration({
+      conversationId: "conv-tips-b",
+      inboundTurnCount: 1,
+      inboundUserText: "תוסיפי חלב",
+      bubbles: [{ text: "הוספתי חלב" }],
+      reminderOfferEligible: false,
+      tipCandidateAvailable: true,
+    });
+    expect(decision.chosenKind).toBe("capability_opportunity");
+    expect(decision.allowTipResolve).toBe(true);
+  });
+
+  it("B: prefers complementary gated tip over lower-order generic next-step", async () => {
+    tipFindMany.mockResolvedValue([
+      tipRow({
+        id: "generic",
+        key: "shopping_generic_qty_ask",
+        topic: "shopping",
+        listType: "shopping",
+        triggerArea: "lists",
+        triggerOp: "add",
+        tier: "basic",
+        order: 10,
+        text: "רוצה שנוסיף גם כמות ל«{item_label}»?",
+      }),
+      tipRow({
+        id: "share",
+        key: "shopping_basic_add",
+        topic: "shopping",
+        listType: "shopping",
+        triggerArea: "lists",
+        triggerOp: "add",
+        tier: "basic",
+        order: 100,
+        text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
+      }),
+    ]);
+    const turn = await resolveAndRecordTipsForTurn({
+      ...basePick,
+      appliedOps: [
+        {
+          area: "lists",
+          op: "add",
+          listType: "shopping",
+          topic: "shopping",
+        },
+      ],
+      modelTipKeys: [],
+      tipExtraFacts: { item_label: "חלב" },
+      contextualGates: { hasHouseholdPeer: true },
+      recordProgress: false,
+    });
+    expect(turn.tipKeys).toEqual(["shopping_basic_add"]);
+  });
+
+  it("B: fallback to existing order when no complementary tip matches", async () => {
+    tipFindMany.mockResolvedValue([
+      tipRow({
+        id: "generic",
+        key: "shopping_generic_qty_ask",
+        topic: "shopping",
+        listType: "shopping",
+        triggerArea: "lists",
+        triggerOp: "add",
+        tier: "basic",
+        order: 10,
+        text: "רוצה שנוסיף גם כמות ל«{item_label}»?",
+      }),
+    ]);
+    const turn = await resolveAndRecordTipsForTurn({
+      ...basePick,
+      appliedOps: [
+        {
+          area: "lists",
+          op: "add",
+          listType: "shopping",
+          topic: "shopping",
+        },
+      ],
+      modelTipKeys: [],
+      tipExtraFacts: { item_label: "חלב" },
+      contextualGates: { hasHouseholdPeer: true },
+      recordProgress: false,
+    });
+    expect(turn.tipKeys).toEqual(["shopping_generic_qty_ask"]);
+  });
+
+  it("suppressKeys blocks tip candidacy for PIE", async () => {
+    tipFindMany.mockResolvedValue([
+      tipRow({
+        id: "share",
+        key: "shopping_basic_add",
+        topic: "shopping",
+        listType: "shopping",
+        triggerArea: "lists",
+        triggerOp: "add",
+        order: 100,
+        text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
+      }),
+    ]);
+    expect(
+      await hasEligibleTipCandidateForTurn({
+        ...basePick,
+        appliedOps: [
+          {
+            area: "lists",
+            op: "add",
+            listType: "shopping",
+            topic: "shopping",
+          },
+        ],
+        modelTipKeys: [],
+        tipExtraFacts: { item_label: "חלב" },
+        contextualGates: { hasHouseholdPeer: true },
+        suppressKeys: new Set([
+          "capability_opportunity:tip:shopping_basic_add",
+        ]),
+      }),
+    ).toBe(false);
+  });
+
+  it("familiarity using suppresses complementary action tip", async () => {
+    resolveSpeakerCapabilityFamiliarity.mockResolvedValue(
+      new Map([
+        [
+          "shopping_list",
+          {
+            capabilityId: "shopping_list",
+            shown: true,
+            tried: true,
+            using: true,
+            matchCount: 5,
+            matchesInWindow: 5,
+          },
+        ],
+      ]),
+    );
+    tipFindMany.mockResolvedValue([
+      tipRow({
+        id: "share",
+        key: "shopping_basic_add",
+        topic: "shopping",
+        listType: "shopping",
+        triggerArea: "lists",
+        triggerOp: "add",
+        order: 100,
+        text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
+      }),
+    ]);
+    expect(
+      await hasEligibleTipCandidateForTurn({
+        ...basePick,
+        appliedOps: [
+          {
+            area: "lists",
+            op: "add",
+            listType: "shopping",
+            topic: "shopping",
+          },
+        ],
+        modelTipKeys: [],
+        tipExtraFacts: { item_label: "חלב" },
+        contextualGates: { hasHouseholdPeer: true },
+      }),
+    ).toBe(false);
+  });
+
+  it("maxShows exhaustion → no tip candidate", async () => {
+    tipFindMany.mockResolvedValue([
+      tipRow({
+        id: "share",
+        key: "shopping_basic_add",
+        topic: "shopping",
+        listType: "shopping",
+        triggerArea: "lists",
+        triggerOp: "add",
+        order: 100,
+        maxShows: 1,
+        text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
+      }),
+    ]);
+    tipProgressFindMany.mockResolvedValue([
+      {
+        tipId: "share",
+        employeeId: SPEAKER,
+        digitalEmployeeId: LUCY,
+        showCount: 1,
+        lastShownAt: new Date(),
+      },
+    ]);
+    expect(
+      await hasEligibleTipCandidateForTurn({
+        ...basePick,
+        appliedOps: [
+          {
+            area: "lists",
+            op: "add",
+            listType: "shopping",
+            topic: "shopping",
+          },
+        ],
+        modelTipKeys: [],
+        tipExtraFacts: { item_label: "חלב" },
+        contextualGates: { hasHouseholdPeer: true },
+      }),
+    ).toBe(false);
+  });
+
+  it("reminder soft offer still beats tip when both candidates exist", () => {
+    const decision = decidePieArbitration({
+      conversationId: "conv-tips-reminder",
+      inboundTurnCount: 1,
+      inboundUserText: "משימה מחר",
+      bubbles: [{ text: "שמרתי" }],
+      reminderOfferEligible: true,
+      tipCandidateAvailable: true,
+      reminderOpportunityKey: "act_followup:reminder_offer:task-1",
+    });
+    expect(decision.chosenKind).toBe("act_followup");
+    expect(decision.injectReminderOffer).toBe(true);
+    expect(decision.allowTipResolve).toBe(false);
   });
 });
