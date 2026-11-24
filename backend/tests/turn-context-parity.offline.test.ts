@@ -79,6 +79,17 @@ describe("composeTurnContext", () => {
     expect(text).toContain("gender: male");
   });
 
+  it("P0 A1: injects ASKER_PENDING_INVITES when provided", () => {
+    const text = composeTurnContext(
+      parts({
+        askerPendingInvites:
+          "ASKER_PENDING_INVITES\ninvite_id: aaa\nrecipient: דני",
+      }),
+    );
+    expect(text).toContain("ASKER_PENDING_INVITES");
+    expect(text).toContain("invite_id: aaa");
+  });
+
   it("guest receives the same fact blocks as a regular speaker", () => {
     const now = new Date("2026-11-15T02:00:00.000Z");
     const guest = composeTurnContext(

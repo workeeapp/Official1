@@ -1,6 +1,6 @@
 /**
  * Anti-abuse: SenderBlock + external assign rate caps.
- * Opaque button `block_sender:<phone>` and free-text «תחסמי את …».
+ * Opaque button `block_sender:<phone>` only (no free-text NL shortcut).
  */
 import type { PublicEmployee } from "@workee/shared";
 import { prisma } from "../database/prisma.js";
@@ -43,24 +43,6 @@ export function parseBlockSenderCommand(text: string): string | null {
   const phone = raw.slice(BLOCK_SENDER_PREFIX.length).trim();
   const digits = toWhatsAppAddress(phone) || normalizePhoneDigits(phone);
   return digits || null;
-}
-
-/** Free-text: «תחסמי את דני» / «תחסום את 050…». */
-export function parseBlockSenderFreeText(text: string): string | null {
-  const t = text.trim();
-  const m = t.match(
-    /^(?:תחסמי|תחסום|לחסום|חסימת)\s+(?:את\s+)?(.+?)(?:\s+בבקשה)?[.!]?$/u,
-  );
-  if (!m?.[1]) {
-    return null;
-  }
-  const target = m[1].trim();
-  const digits = toWhatsAppAddress(target) || normalizePhoneDigits(target);
-  if (digits && digits.length >= 9) {
-    return digits;
-  }
-  // Name — caller resolves via contacts.
-  return target.length > 0 ? `name:${target}` : null;
 }
 
 export function normalizeBlockPhone(phone: string): string {

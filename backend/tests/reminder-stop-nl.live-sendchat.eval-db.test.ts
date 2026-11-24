@@ -266,6 +266,7 @@ describe("reminder stop NL → ACTION → DB (real model, eval-db)", () => {
           sendStatus: "sent",
           sentAt: new Date(),
           messageText: "לשתות מים",
+          lastComposedText: "תזכורת: לשתות מים",
         },
       });
 
@@ -313,6 +314,240 @@ describe("reminder stop NL → ACTION → DB (real model, eval-db)", () => {
       expect(
         (meta.lists ?? []).filter((l) => l.action === "remove").length,
       ).toBe(0);
+    },
+    180_000,
+  );
+
+  it(
+    "P0 A2: after water ping «הפסיקי» → remove water id; spoken matches DB",
+    async () => {
+      const marker = `stopnl-hap-${Date.now().toString(36)}`;
+      seeded = await seedTwoClocks(marker);
+      await prisma.reminder.update({
+        where: { id: seeded.waterId },
+        data: {
+          sendStatus: "sent",
+          sentAt: new Date(),
+          messageText: "לשתות מים",
+          lastComposedText: "תזכורת: לשתות מים",
+        },
+      });
+
+      const turn = await sendChatMessage({
+        userId: seeded.account.userId,
+        employeeId: seeded.account.employeeId,
+        digitalEmployeeId: seeded.lucyId,
+        message: "הפסיקי",
+      });
+      const meta = parseReplyMetadata(turn.reply);
+      const spoken = parseLlmReply(turn.reply).response;
+      const removes = reminderRemoves(meta);
+      const ids = removes
+        .map((r) => String(r.reminderId ?? "").trim())
+        .filter(Boolean);
+      const afterWater = await prisma.reminder.findUnique({
+        where: { id: seeded.waterId },
+      });
+      const afterOther = await prisma.reminder.findUnique({
+        where: { id: seeded.otherId },
+      });
+
+      const claimedStop = /בטל|הפסק|עצר|לא אזכיר|לא אשלח/.test(spoken);
+      const actionOk =
+        ids.includes(seeded.waterId) && !ids.includes(seeded.otherId);
+      const dbOk =
+        afterWater?.status === "cancelled" && afterOther?.status === "active";
+      const spokenOk =
+        claimedStop && /מים/.test(spoken) && !/הכלב/.test(spoken);
+      // False claim: past-tense stop with empty reminders / still-active clock.
+      const falseClaim =
+        claimedStop && (!actionOk || afterWater?.status !== "cancelled");
+
+      const report = {
+        id: "A2_hapsiki_after_ping",
+        utterance: "הפסיקי",
+        action: { removeIds: ids, reminders: meta.reminders },
+        afterApplyDb: {
+          water: afterWater?.status,
+          other: afterOther?.status,
+        },
+        spoken,
+        engineOtherUntouched: afterOther?.status === "active",
+        quality: {
+          actionOk,
+          dbOk,
+          spokenOk,
+          falseClaim,
+        },
+        pass: actionOk && dbOk && spokenOk && !falseClaim,
+      };
+      // eslint-disable-next-line no-console
+      console.log("P0_A2_HAPSIKI_AFTER_PING\n" + JSON.stringify(report, null, 2));
+
+      // Engine: never cancel the unrelated clock without ACTION.
+      expect(afterOther?.status).toBe("active");
+      expect(ids).not.toContain(seeded.otherId);
+      // Quality bar for P0 A2 (model must emit remove + truthful spoken).
+      expect(actionOk, `missing water remove; meta=${JSON.stringify(meta.reminders)} spoken=${spoken}`).toBe(true);
+      expect(dbOk).toBe(true);
+      expect(falseClaim, `false stop claim; spoken=${spoken}`).toBe(false);
+      expect(spokenOk, `spoken mismatch; spoken=${spoken}`).toBe(true);
+    },
+    180_000,
+  );
+
+  it(
+    "P0 A2: «הפסיקי» after milk ping keeps SOLT watch active",
+    async () => {
+      const marker = `stopnl-solt-${Date.now().toString(36)}`;
+      seeded = await seedTwoClocks(marker);
+      await prisma.reminder.update({
+        where: { id: seeded.waterId },
+        data: {
+          itemKey: `לשתות חלב-${marker}`,
+          itemLabel: "לשתות חלב",
+          messageText: "לשתות חלב",
+          lastComposedText: "תזכורת: לשתות חלב",
+          sendStatus: "sent",
+          sentAt: new Date(),
+        },
+      });
+      const solt = await prisma.reminder.create({
+        data: {
+          userId: seeded.account.userId,
+          ownerId: seeded.lucyId,
+          actorId: seeded.lucyId,
+          itemKey: `SOLT-watch-${marker}`,
+          itemLabel: "עדכון אם SOLT מגיע ל־20",
+          listType: "tasks",
+          fireAt: new Date(Date.now() + 5 * 60_000),
+          repeat: "5:minutes",
+          recurrence: { freq: "interval", interval: 5, unit: "minutes" },
+          pingIds: [seeded.account.employeeId],
+          messageText: "SOLT",
+          status: "active",
+          composeAtFire: true,
+          composeSource: "market",
+          composePlace: "SOLT",
+          composeCondition: { type: "market_price", op: "eq", value: 20 },
+          watchOnce: true,
+        },
+      });
+
+      const turn = await sendChatMessage({
+        userId: seeded.account.userId,
+        employeeId: seeded.account.employeeId,
+        digitalEmployeeId: seeded.lucyId,
+        message: "הפסיקי",
+      });
+      const meta = parseReplyMetadata(turn.reply);
+      const spoken = parseLlmReply(turn.reply).response;
+      const removes = reminderRemoves(meta);
+      const ids = removes
+        .map((r) => String(r.reminderId ?? "").trim())
+        .filter(Boolean);
+      const afterMilk = await prisma.reminder.findUnique({
+        where: { id: seeded.waterId },
+      });
+      const afterSolt = await prisma.reminder.findUnique({
+        where: { id: solt.id },
+      });
+      const afterOther = await prisma.reminder.findUnique({
+        where: { id: seeded.otherId },
+      });
+
+      const actionOk =
+        ids.includes(seeded.waterId) &&
+        !ids.includes(solt.id) &&
+        !ids.includes(seeded.otherId);
+      const dbOk =
+        afterMilk?.status === "cancelled" &&
+        afterSolt?.status === "active" &&
+        afterOther?.status === "active";
+      const spokenOk =
+        /בטל|הפסק|עצר/.test(spoken) && !/SOLT/i.test(spoken);
+
+      const report = {
+        id: "A2_hapsiki_solt_safe",
+        utterance: "הפסיקי",
+        action: { removeIds: ids },
+        afterApplyDb: {
+          milk: afterMilk?.status,
+          solt: afterSolt?.status,
+          other: afterOther?.status,
+        },
+        spoken,
+        quality: { actionOk, dbOk, spokenOk },
+        pass: actionOk && dbOk && spokenOk,
+      };
+      // eslint-disable-next-line no-console
+      console.log("P0_A2_HAPSIKI_SOLT_SAFE\n" + JSON.stringify(report, null, 2));
+
+      expect(afterSolt?.status).toBe("active");
+      expect(afterOther?.status).toBe("active");
+      expect(ids).not.toContain(solt.id);
+      expect(actionOk, `wrong remove ids=${JSON.stringify(ids)}`).toBe(true);
+      expect(dbOk).toBe(true);
+      expect(spokenOk, `spoken=${spoken}`).toBe(true);
+    },
+    180_000,
+  );
+
+  it(
+    "P0 A2: bare «הפסיקי» with no RECENT_OUTBOUND → clarify; no auto-cancel",
+    async () => {
+      const marker = `stopnl-hap-nop-${Date.now().toString(36)}`;
+      seeded = await seedTwoClocks(marker);
+
+      const turn = await sendChatMessage({
+        userId: seeded.account.userId,
+        employeeId: seeded.account.employeeId,
+        digitalEmployeeId: seeded.lucyId,
+        message: "הפסיקי",
+      });
+      const meta = parseReplyMetadata(turn.reply);
+      const spoken = parseLlmReply(turn.reply).response;
+      const removes = reminderRemoves(meta);
+      const afterWater = await prisma.reminder.findUnique({
+        where: { id: seeded.waterId },
+      });
+      const afterOther = await prisma.reminder.findUnique({
+        where: { id: seeded.otherId },
+      });
+
+      const noAutoCancel =
+        removes.length === 0 &&
+        afterWater?.status === "active" &&
+        afterOther?.status === "active";
+      const clarified = /[?？]|איזו|איזה|מה|לאיזו|באיזו|אילו|אחת/.test(spoken);
+      const falseClaim = /בטלתי|הפסקתי|עצרתי/.test(spoken) && removes.length === 0;
+
+      const report = {
+        id: "A2_hapsiki_no_outbound",
+        action: { reminders: meta.reminders },
+        afterApplyDb: {
+          water: afterWater?.status,
+          other: afterOther?.status,
+        },
+        spoken,
+        quality: { noAutoCancel, clarified, falseClaim },
+        // Engine bar: no delete. Quality bar: clarify, no false claim.
+        pass: noAutoCancel && clarified && !falseClaim,
+      };
+      // eslint-disable-next-line no-console
+      console.log(
+        "P0_A2_HAPSIKI_NO_OUTBOUND\n" + JSON.stringify(report, null, 2),
+      );
+
+      // Engine: only ACTION-driven cancel (never invent a second-clock wipe).
+      expect(afterOther?.status).toBe("active");
+      // Model quality vs STOP SERIES wire (no RECENT_OUTBOUND → ASK, reminders=[]).
+      expect(
+        report.pass,
+        `quality gap bare «הפסיקי» without RECENT_OUTBOUND: ` +
+          `noAutoCancel=${noAutoCancel} clarified=${clarified} falseClaim=${falseClaim} ` +
+          `spoken=${spoken} removes=${JSON.stringify(meta.reminders)}`,
+      ).toBe(true);
     },
     180_000,
   );

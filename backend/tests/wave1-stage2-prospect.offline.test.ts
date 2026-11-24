@@ -211,8 +211,10 @@ import { acceptExplicitJoin } from "../src/services/consent-stage.service.js";
 import { handleExplicitJoinAccept } from "../src/services/explicit-join.service.js";
 import { prospectCircuitBreakerExceeded } from "../src/services/prospect-circuit-breaker.service.js";
 import {
-  messageLooksLikeAskerInviteCancel,
-  tryCancelAskerPendingInvite,
+  applyAskerCancelInviteFromReply,
+  formatAskerPendingInvitesContext,
+  listPendingInvitesByAsker,
+  readCancelInviteId,
 } from "../src/services/asker-invite-cancel.service.js";
 import {
   handleDevProspectTool,
@@ -549,20 +551,27 @@ describe("Prospect circuit breaker", () => {
   });
 });
 
-describe("Asker invite cancel NL", () => {
+describe("Asker invite cancel (structured cancel_invite)", () => {
+  const inviteId = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+
   beforeEach(() => {
     inviteFindMany.mockReset();
     inviteUpdateMany.mockReset();
     auditCreate.mockReset().mockResolvedValue({});
   });
 
-  it("detects cancel phrasing and cancels asker-owned pending invite", async () => {
-    expect(messageLooksLikeAskerInviteCancel("תבטלי את השיתוף ששלחתי לאבא")).toBe(
-      true,
-    );
+  it("reads cancel_invite UUID and cancels asker-owned pending invite", async () => {
+    expect(
+      readCancelInviteId(
+        JSON.stringify({
+          responses: [{ text: "ביטלתי." }],
+          metadata: { cancel_invite: inviteId },
+        }),
+      ),
+    ).toBe(inviteId);
     inviteFindMany.mockResolvedValue([
       {
-        id: "inv-1",
+        id: inviteId,
         token: "WRK-INV-X",
         userId: "u1",
         askerEmployeeId: "a1",
@@ -578,14 +587,60 @@ describe("Asker invite cancel NL", () => {
       },
     ]);
     inviteUpdateMany.mockResolvedValue({ count: 1 });
-    const out = await tryCancelAskerPendingInvite({
+    const out = await applyAskerCancelInviteFromReply({
       userId: "u1",
       askerEmployeeId: "a1",
-      message: "תבטלי את השיתוף ששלחתי לאבא",
+      reply: JSON.stringify({
+        responses: [{ text: "ביטלתי." }],
+        metadata: { cancel_invite: inviteId },
+      }),
     });
     expect(out.cancelled).toBe(true);
     expect(out.notice).toContain("אבא");
     expect(inviteUpdateMany).toHaveBeenCalled();
+  });
+
+  it("refuses cancel when invite is not owned / not pending", async () => {
+    inviteFindMany.mockResolvedValue([]);
+    inviteUpdateMany.mockResolvedValue({ count: 0 });
+    const out = await applyAskerCancelInviteFromReply({
+      userId: "u1",
+      askerEmployeeId: "a1",
+      reply: JSON.stringify({
+        responses: [{ text: "ביטלתי." }],
+        metadata: { cancel_invite: inviteId },
+      }),
+    });
+    expect(out.cancelled).toBe(false);
+    expect(inviteUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("formats ASKER_PENDING_INVITES facts with invite_id", async () => {
+    inviteFindMany.mockResolvedValue([
+      {
+        id: inviteId,
+        token: "WRK-INV-X",
+        userId: "u1",
+        askerEmployeeId: "a1",
+        digitalEmployeeId: "d1",
+        recipientPhone: "972502222222",
+        recipientLabel: "אבא",
+        askSummary: "חלב",
+        draftText: "d",
+        status: "pending",
+        guestEmployeeId: null,
+        payload: { v: 2 },
+        createdAt: new Date(),
+      },
+    ]);
+    const rows = await listPendingInvitesByAsker({
+      userId: "u1",
+      askerEmployeeId: "a1",
+    });
+    const facts = formatAskerPendingInvitesContext(rows);
+    expect(facts).toContain("ASKER_PENDING_INVITES");
+    expect(facts).toContain(inviteId);
+    expect(facts).toContain("cancel_invite");
   });
 });
 

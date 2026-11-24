@@ -861,15 +861,15 @@ describe("mission search-first guards in source", () => {
     );
   });
 
-  it("chat auto-resumes a single waiting_user when Lucy omits resume", () => {
+  it("chat does not auto-resume waiting_user from speaker text (P0 A3)", () => {
     const src = readFileSync(
       join(here, "../src/services/chat.service.ts"),
       "utf8",
     );
-    expect(src).toContain("waitingBefore");
-    expect(src).toContain('action: "resume"');
-    expect(src).toContain("waiting_user");
-    expect(src).toContain("isNonMissionAnswerText");
+    expect(src).not.toContain("waitingBefore");
+    expect(src).not.toContain("isNonMissionAnswerText");
+    expect(src).toContain("applyMissionActions");
+    expect(src).toContain("no NL auto-resume");
   });
 
   it("browser UA does not advertise WorkeeMission and exposes observe dig tools", () => {

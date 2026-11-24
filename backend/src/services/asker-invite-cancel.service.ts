@@ -1,5 +1,6 @@
 /**
- * Wave 1 Stage 2 — asker NL cancel → cancelPendingInviteByAsker.
+ * Asker cancel of their own pending WhatsApp invites.
+ * Facts + structured metadata.cancel_invite (invite_id) — no NL shortcut.
  */
 import { prisma } from "../database/prisma.js";
 import {
@@ -8,30 +9,8 @@ import {
 } from "./whatsapp-invite.service.js";
 import { recordAuditEvent } from "./audit.service.js";
 
-const CANCEL_RE =
-  /(?:תבטל[יו]?|בטל[יו]?|לבטל)\s+(?:את\s+)?(?:ההזמנה|השיתוף|השליחה|האחריות)?\s*(?:ששלחתי|ששיתפתי|ששלחת)?\s*(?:ל|עבור)?\s*«?([^»\n]+)?»?/i;
-
-export function messageLooksLikeAskerInviteCancel(text: string): boolean {
-  const t = text.trim();
-  if (!t) {
-    return false;
-  }
-  return (
-    /(?:תבטל|בטל|לבטל)/.test(t) &&
-    /(?:הזמנה|שיתוף|שליחה|אחריות|invite)/i.test(t)
-  );
-}
-
-export function extractAskerCancelRecipientHint(text: string): string | null {
-  const match = text.trim().match(CANCEL_RE);
-  const hint = match?.[1]?.trim() ?? "";
-  if (hint.length >= 2) {
-    return hint;
-  }
-  // Fallback: last token after ל
-  const after = text.trim().match(/ל([א-תA-Za-z0-9]{2,40})\s*$/);
-  return after?.[1]?.trim() ?? null;
-}
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function listPendingInvitesByAsker(input: {
   userId: string;
@@ -62,36 +41,96 @@ export async function listPendingInvitesByAsker(input: {
   }));
 }
 
-export async function tryCancelAskerPendingInvite(input: {
+/**
+ * Injected facts for the asker — same invite family as collab_invite /
+ * decline_invite (thin raw metadata field cancel_invite = invite_id).
+ */
+export function formatAskerPendingInvitesContext(
+  invites: WhatsAppInviteRow[],
+): string {
+  if (invites.length === 0) {
+    return "";
+  }
+  const lines = [
+    "ASKER_PENDING_INVITES (WhatsApp invites YOU sent that are still pending):",
+    "To cancel one: set metadata.cancel_invite to that invite_id (UUID from this block).",
+    "Server verifies you are the asker and status=pending. FORBIDDEN inventing invite_id.",
+    "Leave cancel_invite unset when not cancelling this turn.",
+  ];
+  for (const inv of invites) {
+    lines.push(
+      [
+        `invite_id: ${inv.id}`,
+        `recipient: ${inv.recipientLabel}`,
+        `phone: ${inv.recipientPhone}`,
+        `ask_summary: ${inv.askSummary}`,
+      ].join("\n"),
+    );
+  }
+  return lines.join("\n");
+}
+
+function rawMetadata(reply: string): Record<string, unknown> | null {
+  const start = reply.indexOf("{");
+  const end = reply.lastIndexOf("}");
+  if (start < 0 || end <= start) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(reply.slice(start, end + 1)) as unknown;
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      Array.isArray(parsed) ||
+      !("metadata" in parsed)
+    ) {
+      return null;
+    }
+    const meta = (parsed as { metadata: unknown }).metadata;
+    if (!meta || typeof meta !== "object" || Array.isArray(meta)) {
+      return null;
+    }
+    return meta as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+/** Explicit asker cancel by invite_id only (extends invite metadata family). */
+export function readCancelInviteId(reply: string): string | null {
+  const metadata = rawMetadata(reply);
+  if (!metadata) {
+    return null;
+  }
+  const raw = metadata.cancel_invite;
+  if (typeof raw !== "string") {
+    return null;
+  }
+  const id = raw.trim();
+  return UUID_RE.test(id) ? id : null;
+}
+
+/**
+ * Apply model-emitted cancel_invite after ownership + pending validation.
+ * No NL / message text is consulted.
+ */
+export async function applyAskerCancelInviteFromReply(input: {
   userId: string;
   askerEmployeeId: string;
-  message: string;
-}): Promise<{ cancelled: boolean; notice: string }> {
-  if (!messageLooksLikeAskerInviteCancel(input.message)) {
-    return { cancelled: false, notice: "" };
+  reply: string;
+}): Promise<{ cancelled: boolean; inviteId: string | null; notice: string }> {
+  const inviteId = readCancelInviteId(input.reply);
+  if (!inviteId) {
+    return { cancelled: false, inviteId: null, notice: "" };
   }
   const pending = await listPendingInvitesByAsker({
     userId: input.userId,
     askerEmployeeId: input.askerEmployeeId,
   });
-  if (pending.length === 0) {
-    return {
-      cancelled: false,
-      notice: "אין הזמנה ממתינה לביטול.",
-    };
-  }
-  const hint = extractAskerCancelRecipientHint(input.message)?.toLowerCase();
-  let target = pending[0]!;
-  if (hint) {
-    const matched = pending.find(
-      (row) =>
-        row.recipientLabel.toLowerCase().includes(hint) ||
-        row.askSummary.toLowerCase().includes(hint) ||
-        row.recipientPhone.includes(hint.replace(/\D/g, "")),
-    );
-    if (matched) {
-      target = matched;
-    }
+  const target = pending.find((row) => row.id === inviteId);
+  if (!target) {
+    // Not owned / not pending / unknown — refuse silently (no forged cancel).
+    return { cancelled: false, inviteId, notice: "" };
   }
   const result = await cancelPendingInviteByAsker({
     inviteId: target.id,
@@ -99,10 +138,7 @@ export async function tryCancelAskerPendingInvite(input: {
     askerEmployeeId: input.askerEmployeeId,
   });
   if (result !== "cancelled") {
-    return {
-      cancelled: false,
-      notice: "לא הצלחתי לבטל את ההזמנה — ייתכן שכבר לא ממתינה.",
-    };
+    return { cancelled: false, inviteId: target.id, notice: "" };
   }
   await recordAuditEvent({
     userId: input.userId,
@@ -114,6 +150,7 @@ export async function tryCancelAskerPendingInvite(input: {
   });
   return {
     cancelled: true,
+    inviteId: target.id,
     notice: `ביטלתי את ההזמנה הממתינה ל«${target.recipientLabel}».`,
   };
 }

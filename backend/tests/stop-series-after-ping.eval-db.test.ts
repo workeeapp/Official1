@@ -1,6 +1,5 @@
 /**
- * Regression: bare «הפסיקי» after a milk ping must cancel the milk series,
- * even when the model mistakenly removes a SOLT market watch.
+ * P0 A2: STOP SERIES via model ACTION only — no engine rewrite from «הפסיקי».
  *
  * Run: npm run test:eval-db -- tests/stop-series-after-ping.eval-db.test.ts
  */
@@ -20,15 +19,16 @@ import {
   type HarnessAccount,
 } from "./helpers/eval-live-provider-harness.js";
 
-function stubLlmQueue(payloads: unknown[]) {
-  let i = 0;
+function stubLlm(payload: unknown, sink?: { facts: string; calls: number }) {
   return {
     async createConversation() {
       return `conv-${randomUUID()}`;
     },
-    async createResponse() {
-      const payload = payloads[Math.min(i, payloads.length - 1)]!;
-      i += 1;
+    async createResponse(input: { liveFacts?: string }) {
+      if (sink) {
+        sink.facts = input.liveFacts ?? "";
+        sink.calls += 1;
+      }
       return { reply: JSON.stringify(payload), raw: {} };
     },
   };
@@ -40,7 +40,7 @@ function silenceOutbound() {
   vi.spyOn(reminderFire, "fireDueReminders").mockResolvedValue(0 as never);
 }
 
-describe("stop-series-after-ping (eval-db)", () => {
+describe("stop-series-after-ping (eval-db, P0 A2)", () => {
   let account: HarnessAccount | undefined;
 
   beforeAll(() => {
@@ -56,7 +56,7 @@ describe("stop-series-after-ping (eval-db)", () => {
     }
   });
 
-  it("הפסיקי after milk ping cancels milk, not SOLT watch", async () => {
+  it("model remove of RECENT_OUTBOUND id cancels milk; SOLT watch stays", async () => {
     account = await createHarnessAccount("טל");
     const lucyId = await ensureLucy(account);
     silenceOutbound();
@@ -106,26 +106,23 @@ describe("stop-series-after-ping (eval-db)", () => {
       },
     });
 
-    // Model wrongly cancels the SOLT watch and claims that in prose.
+    const sink = { facts: "", calls: 0 };
     setLlmClientForTests(
-      stubLlmQueue([
+      stubLlm(
         {
-          responses: [
-            {
-              text: "הפסקתי את ההתראה על עדכון אם SOLT מגיע ל־20.",
-            },
-          ],
+          responses: [{ text: "הפסקתי להזכיר לך על לשתות חלב." }],
           metadata: {
             reminders: [
               {
                 action: "remove",
-                reminder_id: solt.id,
-                item: "עדכון אם SOLT מגיע ל־20",
+                reminder_id: milk.id,
+                item: "לשתות חלב",
               },
             ],
           },
         },
-      ]),
+        sink,
+      ),
     );
 
     const result = await sendChatMessage({
@@ -134,6 +131,10 @@ describe("stop-series-after-ping (eval-db)", () => {
       digitalEmployeeId: lucyId,
       message: "הפסיקי",
     });
+
+    expect(sink.calls).toBe(1);
+    expect(sink.facts).toContain("RECENT_OUTBOUND");
+    expect(sink.facts).toContain(milk.id);
 
     const milkAfter = await prisma.reminder.findUnique({
       where: { id: milk.id },
@@ -149,5 +150,51 @@ describe("stop-series-after-ping (eval-db)", () => {
     const spoken = parseLlmReply(result.reply).response;
     expect(spoken).toMatch(/לשתות חלב/);
     expect(spoken).not.toMatch(/SOLT/i);
+  }, 30000);
+
+  it("without model remove ACTION, bare stop does not auto-cancel clocks", async () => {
+    account = await createHarnessAccount("טל");
+    const lucyId = await ensureLucy(account);
+    silenceOutbound();
+
+    const milk = await prisma.reminder.create({
+      data: {
+        userId: account.userId,
+        ownerId: account.employeeId,
+        actorId: lucyId,
+        itemKey: "לשתות חלב",
+        itemLabel: "לשתות חלב",
+        listType: "tasks",
+        fireAt: new Date(Date.now() + 30 * 60_000),
+        repeat: "30:minutes",
+        recurrence: { freq: "interval", interval: 30, unit: "minutes" },
+        pingIds: [account.employeeId],
+        messageText: "לשתות חלב",
+        status: "active",
+        sendStatus: "sent",
+        sentAt: new Date(),
+        lastComposedText: "תזכורת: לשתות חלב",
+      },
+    });
+
+    setLlmClientForTests(
+      stubLlm({
+        responses: [{ text: "על איזו תזכורת לעצור?" }],
+        metadata: { reminders: [] },
+      }),
+    );
+
+    await sendChatMessage({
+      userId: account.userId,
+      employeeId: account.employeeId,
+      digitalEmployeeId: lucyId,
+      message: "הפסיקי",
+    });
+
+    const milkAfter = await prisma.reminder.findUnique({
+      where: { id: milk.id },
+      select: { status: true },
+    });
+    expect(milkAfter?.status).toBe("active");
   }, 30000);
 });

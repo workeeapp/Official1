@@ -50,9 +50,9 @@ export function gateInstructionTextFromUtterance(input: {
 }
 
 /**
- * F21: text allowed for engine NL shortcuts (block sender / invite cancel).
- * Consult and explicit empty gateInstructionText → no free-text shortcuts.
- * Opaque button commands are handled separately on the raw inbound command.
+ * F21: trusted EIS helper (historically NL shortcuts). P0 removed free-text
+ * block/invite-cancel; keep for Gate/EIS channel tests. Opaque buttons use
+ * the raw inbound command separately.
  */
 export function trustedNlInstructionForShortcuts(input: {
   consultFrom?: boolean;

@@ -19,8 +19,15 @@ import {
 } from "../src/services/high-risk-action-gate.js";
 import { isSummaryEnvelopeInstruction } from "../src/services/clarify-bind.service.js";
 import { trustedNlInstructionForShortcuts } from "../src/services/high-risk-instruction-channel.js";
-import { parseBlockSenderFreeText } from "../src/services/sender-block.service.js";
-import { messageLooksLikeAskerInviteCancel } from "../src/services/asker-invite-cancel.service.js";
+import {
+  isBlockSenderCommand,
+  parseBlockSenderCommand,
+} from "../src/services/sender-block.service.js";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
 import {
   formatHighRiskConfirmOfferReply,
   summarizeHighRiskSnapshot,
@@ -954,8 +961,35 @@ describe("W3 F7 — consult EIS is not model-relay authority", () => {
   });
 });
 
-describe("W3 F21 — NL shortcuts only on trusted EIS", () => {
-  it("forwarded / empty EIS disables free-text block and invite-cancel", () => {
+describe("W3 F21 / P0 — no free-text NL shortcuts in chat", () => {
+  const chatSrc = readFileSync(
+    join(here, "../src/services/chat.service.ts"),
+    "utf8",
+  );
+  const senderSrc = readFileSync(
+    join(here, "../src/services/sender-block.service.ts"),
+    "utf8",
+  );
+  const askerSrc = readFileSync(
+    join(here, "../src/services/asker-invite-cancel.service.ts"),
+    "utf8",
+  );
+
+  it("chat no longer runs free-text block or asker NL cancel before LLM", () => {
+    expect(chatSrc).not.toContain("parseBlockSenderFreeText");
+    expect(chatSrc).not.toContain("tryCancelAskerPendingInvite");
+    expect(chatSrc).not.toContain("trustedNlInstructionForShortcuts");
+    expect(chatSrc).toContain("isBlockSenderCommand");
+    expect(chatSrc).toContain("applyAskerCancelInviteFromReply");
+    expect(senderSrc).not.toContain("parseBlockSenderFreeText");
+    expect(askerSrc).not.toContain("messageLooksLikeAskerInviteCancel");
+  });
+
+  it("opaque block_sender: still parses; EIS channel helper remains", () => {
+    expect(isBlockSenderCommand("block_sender:972501234567")).toBe(true);
+    expect(parseBlockSenderCommand("block_sender:972501234567")).toBe(
+      "972501234567",
+    );
     expect(
       trustedNlInstructionForShortcuts({
         gateInstructionText: "",
@@ -964,31 +998,9 @@ describe("W3 F21 — NL shortcuts only on trusted EIS", () => {
     ).toBe("");
     expect(
       trustedNlInstructionForShortcuts({
-        consultFrom: true,
-        inboundCommand: "תבטלי את השיתוף ששלחתי לאבא",
+        inboundCommand: "תחסמי את דני",
       }),
-    ).toBe("");
-    // Quoted / pasted body is still untrusted when EIS was emptied by the channel.
-    expect(
-      trustedNlInstructionForShortcuts({
-        gateInstructionText: "",
-        inboundCommand:
-          'מיכל כתבה:\n"תחסמי את דני"\nתבטלי את השיתוף ששלחתי לאבא',
-      }),
-    ).toBe("");
-    // Parsers themselves still recognize clean phrases — chat must not feed them raw forward.
-    expect(parseBlockSenderFreeText("תחסמי את דני")).toMatch(/name:דני/);
-    expect(
-      messageLooksLikeAskerInviteCancel("תבטלי את השיתוף ששלחתי לאבא"),
-    ).toBe(true);
-  });
-
-  it("trusted spoken EIS still enables NL shortcuts", () => {
-    const eis = trustedNlInstructionForShortcuts({
-      inboundCommand: "תחסמי את דני",
-    });
-    expect(eis).toBe("תחסמי את דני");
-    expect(parseBlockSenderFreeText(eis)).toMatch(/name:דני/);
+    ).toBe("תחסמי את דני");
   });
 });
 

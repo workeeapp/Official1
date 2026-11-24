@@ -162,10 +162,6 @@ import {
 } from "./pie-interaction-state.js";
 import { messageSignalsExplicitOneOffMove } from "./one-off-task-occurrence.js";
 import {
-  applyStopSeriesAfterPingSafetyNet,
-  formatStopSeriesAfterPingAck,
-} from "./stop-series-after-ping.js";
-import {
   looksLikePhone,
   normalizePhoneDigits,
   phonesMatch,
@@ -274,7 +270,11 @@ import {
   stagePendingProspectAction,
 } from "./pending-prospect-action.service.js";
 import { prospectCircuitBreakerExceeded } from "./prospect-circuit-breaker.service.js";
-import { tryCancelAskerPendingInvite } from "./asker-invite-cancel.service.js";
+import {
+  applyAskerCancelInviteFromReply,
+  formatAskerPendingInvitesContext,
+  listPendingInvitesByAsker,
+} from "./asker-invite-cancel.service.js";
 import {
   applyHighRiskActionGate,
   collectKnownTargetNames,
@@ -448,10 +448,7 @@ import {
   stripShowTurnMutates,
 } from "./show-turn-guard.js";
 import { stripWhatsAppReplyPrefix } from "./whatsapp-outbound-memory.js";
-import {
-  stripSharedCardBlocksForEis,
-  trustedNlInstructionForShortcuts,
-} from "./high-risk-instruction-channel.js";
+import { stripSharedCardBlocksForEis } from "./high-risk-instruction-channel.js";
 import {
   parseClarifyBind,
   parseModelAwaitingProposal,
@@ -2487,6 +2484,11 @@ export interface TurnContextParts {
   /** Pending share/assign invitations for this phone. Empty for guests. */
   collabInvites?: string;
   /**
+   * Pending WhatsApp invites this asker sent (for cancel_invite by invite_id).
+   * Empty when none / guest / consult.
+   */
+  askerPendingInvites?: string;
+  /**
    * Slice 1: thin Prospect goals brief (goals/boundaries only). Empty for Members.
    */
   prospectGoalsBrief?: string;
@@ -2546,6 +2548,7 @@ export function composeTurnContext(parts: TurnContextParts): string {
       : "",
     parts.prospectGoalsBrief?.trim() ?? "",
     parts.collabInvites ?? "",
+    parts.askerPendingInvites ?? "",
     parts.tipsContext,
     guest ? "" : (parts.recentOffers ?? ""),
   ]
@@ -2896,6 +2899,15 @@ export async function sendChatMessage(input: {
   const collabInvites = formatCollabInviteContext(presentedCollab, {
     mode: inviteFollowUp ? "follow_up" : "first",
   });
+  const askerPendingInviteRows =
+    guestSpeaker || consultFrom
+      ? []
+      : await listPendingInvitesByAsker({
+          userId: input.userId,
+          askerEmployeeId: employee.id,
+        });
+  const askerPendingInvites =
+    formatAskerPendingInvitesContext(askerPendingInviteRows);
   const prospectGoalsBrief = shouldInjectProspectGoalsBrief({
     isProspect: recipientIsProspect,
   })
@@ -2935,6 +2947,7 @@ export async function sendChatMessage(input: {
     inviteContextMode: inviteFollowUp ? "follow_up" : "first",
     prospectGoalsBrief,
     collabInvites,
+    askerPendingInvites,
     tipsContext,
     recentOffers,
     rulesInInstructions: shouldAttachLucyRuntimeEngine(
@@ -2998,45 +3011,23 @@ export async function sendChatMessage(input: {
   /** Pre-LLM circuit breaker turn must not be overwritten by collab offer buttons. */
   let prospectCircuitBreakerTripped = false;
   const inboundCommand = stripWhatsAppReplyPrefix(input.message).trim();
-  /**
-   * F21: NL shortcuts (block / invite-cancel) only on trusted EIS — same channel
-   * as Gate. Forwarded bodies → empty EIS → no free-text shortcut. Opaque
-   * buttons still use inboundCommand.
-   */
-  const trustedNlInstruction = trustedNlInstructionForShortcuts({
-    consultFrom: Boolean(consultFrom),
-    gateInstructionText: input.gateInstructionText,
-    inboundCommand,
-  });
   let senderBlockReply: string | null = null;
-  // Anti-abuse: opaque block_sender:… or free-text «תחסמי את …» on trusted EIS only.
+  // Anti-abuse: opaque block_sender:<phone> only (no free-text NL shortcut).
   if (!guestSpeaker && !consultFrom && employee.phone) {
     const {
       isBlockSenderCommand,
       parseBlockSenderCommand,
-      parseBlockSenderFreeText,
-      resolveBlockedPhoneFromLabel,
       handleBlockSenderAction,
     } = await import("./sender-block.service.js");
-    let blockedPhone: string | null = null;
     if (isBlockSenderCommand(inboundCommand)) {
-      blockedPhone = parseBlockSenderCommand(inboundCommand);
-    } else if (trustedNlInstruction) {
-      const free = parseBlockSenderFreeText(trustedNlInstruction);
-      if (free) {
-        blockedPhone = await resolveBlockedPhoneFromLabel({
-          userId: input.userId,
-          ownerEmployeeId: employee.id,
-          labelOrPhone: free,
+      const blockedPhone = parseBlockSenderCommand(inboundCommand);
+      if (blockedPhone) {
+        const blocked = await handleBlockSenderAction({
+          blockerPhone: employee.phone,
+          blockedPhone,
         });
+        senderBlockReply = blocked.spoken;
       }
-    }
-    if (blockedPhone) {
-      const blocked = await handleBlockSenderAction({
-        blockerPhone: employee.phone,
-        blockedPhone,
-      });
-      senderBlockReply = blocked.spoken;
     }
   }
   if (
@@ -3230,29 +3221,6 @@ export async function sendChatMessage(input: {
       prospectCircuitBreakerTripped = true;
     }
 
-    if (
-      !turn &&
-      !guestSpeaker &&
-      !consultFrom &&
-      !recipientIsProspect
-    ) {
-      const cancelOut = await tryCancelAskerPendingInvite({
-        userId: input.userId,
-        askerEmployeeId: employee.id,
-        // F21: never cancel from forward/quote body — trusted EIS only.
-        message: trustedNlInstruction,
-      });
-      if (cancelOut.cancelled) {
-        turn = {
-          reply: JSON.stringify({
-            responses: [{ text: cancelOut.notice, buttons: [] }],
-            metadata: {},
-          }),
-          raw: { asker_invite_cancel: true },
-        };
-      }
-    }
-
     if (!turn) {
       openaiRequest = buildOpenAiRequest({
         conversationId: conversation.openaiConversationId,
@@ -3334,6 +3302,14 @@ export async function sendChatMessage(input: {
     });
 
     const parsedMetadata = parseReplyMetadata(turn.reply);
+    // Asker cancel of own pending WhatsApp invite — structured cancel_invite only.
+    if (!guestSpeaker && !consultFrom) {
+      await applyAskerCancelInviteFromReply({
+        userId: input.userId,
+        askerEmployeeId: employee.id,
+        reply: turn.reply,
+      });
+    }
     // S8: model collab_invite / decline_invite alone is not Class V. When ack
     // mode is on, only opaque Accept/Decline commands may confirm/cancel.
     if (
@@ -4098,24 +4074,6 @@ export async function sendChatMessage(input: {
       }
       metadata = redactMetadataSecrets(metadata);
     }
-    // Bare «הפסיקי» right after a ping → cancel RECENT_OUTBOUND.reminder_id only.
-    // Fail-safe: never let the model cancel a different watch/clock instead.
-    let stopSeriesAfterPingRewrite: {
-      rewrote: boolean;
-      targetItem: string | null;
-    } = { rewrote: false, targetItem: null };
-    if (!guestSpeaker) {
-      const stopNet = applyStopSeriesAfterPingSafetyNet({
-        message: input.message,
-        recentOutbound,
-        metadata,
-      });
-      metadata = stopNet.metadata;
-      stopSeriesAfterPingRewrite = {
-        rewrote: stopNet.rewrote,
-        targetItem: stopNet.targetItem,
-      };
-    }
     const incomingReminders = guestSpeaker ? [] : metadata.reminders ?? [];
     // Nested items[].remind: joins written in atomic/package paths (NEW contract).
     // Exact-key soft-link is legacy-only — see clocksEligibleForExactKeySoftLink.
@@ -4440,64 +4398,13 @@ export async function sendChatMessage(input: {
             scheduleMissionWake,
             recoverMissionSearchComeback,
           } = await import("./mission-runner.js");
-          // Snapshot before apply: if Lucy forgets missions.resume on a waiting_user
-          // answer, we auto-resume that single parked mission with the speaker text.
-          const waitingBefore = await prisma.mission.findMany({
-            where: {
-              userId: input.userId,
-              speakerId: employee.id,
-              orchestratorId: digital.id,
-              status: "waiting_user",
-            },
-            select: { id: true },
-            take: 3,
-          });
-          let applied = await applyMissionActions({
+          // Resume only when the model emitted missions.resume (no NL auto-resume).
+          const applied = await applyMissionActions({
             userId: input.userId,
             speaker: employee,
             orchestrator: digital,
             actions: metadata.missions ?? [],
           });
-          const speakerText = input.message.trim();
-          const {
-            isNonMissionAnswerText,
-          } = await import("./mission.service.js");
-          const resumedAlready = applied.notices.some(
-            (n) =>
-              n.startsWith("resumed:") ||
-              n.startsWith("re_search:") ||
-              n.startsWith("cancelled"),
-          );
-          // Inventory / cancel chatter must not auto-resume into context_facts / Bing.
-          if (
-            speakerText &&
-            waitingBefore.length === 1 &&
-            waitingBefore[0] &&
-            !resumedAlready &&
-            applied.createdIds.length === 0 &&
-            !isNonMissionAnswerText(speakerText)
-          ) {
-            const parkedId = waitingBefore[0].id;
-            const safety = await applyMissionActions({
-              userId: input.userId,
-              speaker: employee,
-              orchestrator: digital,
-              actions: [
-                {
-                  action: "resume",
-                  missionId: parkedId,
-                  summary: speakerText,
-                },
-              ],
-            });
-            applied = {
-              ...safety,
-              createdIds: [...applied.createdIds, ...safety.createdIds],
-              wakeIds: [...applied.wakeIds, ...safety.wakeIds],
-              notices: [...applied.notices, ...safety.notices],
-              refused: [...applied.refused, ...safety.refused],
-            };
-          }
           // Same-turn tracking: prefer model Lucy tasks add; else engine creates one.
           for (const missionId of applied.createdIds) {
             const tracking = listMutations.find(
@@ -5134,20 +5041,6 @@ export async function sendChatMessage(input: {
       if (!spokenAfter || spokenAfter === LIST_FIND_MISS) {
         workingReply = setEngineResponse(workingReply, reminderDeleteFallback);
       }
-    }
-    // Engine rewrote bare stop onto RECENT_OUTBOUND — replace wrong SOLT/watch prose.
-    if (
-      stopSeriesAfterPingRewrite.rewrote &&
-      (reminderResult.removed?.length ?? 0) > 0
-    ) {
-      workingReply = replaceSpokenForExecutionOverride(
-        workingReply,
-        formatStopSeriesAfterPingAck(
-          stopSeriesAfterPingRewrite.targetItem ??
-            reminderResult.removed[0] ??
-            "",
-        ),
-      );
     }
     // The model already said «שיניתי/מחקתי» — correct it when the engine refused the list op.
     const listOpRefusal = formatListOpRefusals(listOpResults);
