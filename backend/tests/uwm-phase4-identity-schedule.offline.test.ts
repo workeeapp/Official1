@@ -274,16 +274,48 @@ describe("UWM Phase 4 precise schedule (C1–C4)", () => {
     expect(moved.nextPrecise?.fireAtIso).toBe(
       new Date("2026-06-01T18:00:00Z").toISOString(),
     );
-    expect(moved.notify.shouldNotify).toBe(false);
+    // Wave 1: material eventAt move notifies once (not the pre-phase).
+    expect(moved.notify.shouldNotify).toBe(true);
+    expect(moved.notify.phase).toMatch(/eventAt_changed$/);
+    expect(moved.notify.bodyHe).toMatch(/עדכון מועד/);
 
-    // Fire at new precise time → one notify
-    const fired = await pollWebMonitor({
+    // Same move again → no duplicate change notify
+    const movedAgain = await pollWebMonitor({
       reminderId: "c2",
       userId: "u",
       composeCondition: leagueSpec({
         objectives: [{ id: "p1", kind: "time_before_event", minutesBefore: 60 }],
       }),
       monitorState: moved.monitorState,
+      lastReportSha: moved.notify.fingerprint,
+      watchOnce: false,
+      skipExternalCache: true,
+      now,
+      searchImpl: fixtureSearch(
+        [
+          {
+            title: "Real Madrid vs Betis",
+            url: "https://other.example/betis",
+            sourceUrls: ["https://other.example/betis"],
+            summary: "Real Madrid",
+            locationText: "Madrid",
+            eventAt: "2026-06-01T19:00:00Z",
+            retrievalOk: true,
+          },
+        ],
+        ["https://other.example/betis"],
+      ),
+    });
+    expect(movedAgain.notify.shouldNotify).toBe(false);
+
+    // Fire at new precise time → one pre notify
+    const fired = await pollWebMonitor({
+      reminderId: "c2",
+      userId: "u",
+      composeCondition: leagueSpec({
+        objectives: [{ id: "p1", kind: "time_before_event", minutesBefore: 60 }],
+      }),
+      monitorState: movedAgain.monitorState,
       watchOnce: false,
       skipExternalCache: true,
       preciseOnly: true,
@@ -337,7 +369,7 @@ describe("UWM Phase 4 precise schedule (C1–C4)", () => {
     expect(again.notify.shouldNotify).toBe(false);
   });
 
-  it("C3: cancelled item clears nextPrecise and does not notify", async () => {
+  it("C3: cancelled item clears nextPrecise and notifies once", async () => {
     const now = new Date("2026-06-01T12:00:00Z");
     const seeded = await pollWebMonitor({
       reminderId: "c3",
@@ -393,10 +425,41 @@ describe("UWM Phase 4 precise schedule (C1–C4)", () => {
         ["https://form.example/celta"],
       ),
     });
-    expect(cancelled.notify.shouldNotify).toBe(false);
+    expect(cancelled.notify.shouldNotify).toBe(true);
+    expect(cancelled.notify.phase).toMatch(/:cancelled$/);
+    expect(cancelled.notify.bodyHe).toMatch(/בוטל/);
     expect(cancelled.nextPrecise).toBeNull();
     const st = Object.values(cancelled.monitorState.items)[0];
     expect(st?.status).toBe("cancelled");
+
+    const cancelledAgain = await pollWebMonitor({
+      reminderId: "c3",
+      userId: "u",
+      composeCondition: leagueSpec({
+        objectives: [{ id: "p1", kind: "time_before_event", minutesBefore: 60 }],
+      }),
+      monitorState: cancelled.monitorState,
+      lastReportSha: cancelled.notify.fingerprint,
+      watchOnce: false,
+      skipExternalCache: true,
+      now: new Date("2026-06-01T16:05:00Z"),
+      searchImpl: fixtureSearch(
+        [
+          {
+            title: "Real Madrid vs Celta",
+            url: "https://form.example/celta",
+            sourceUrls: ["https://form.example/celta"],
+            summary: "cancelled",
+            locationText: "Madrid",
+            eventAt: "2026-06-01T17:00:00Z",
+            attributes: { status: "cancelled" },
+            retrievalOk: true,
+          },
+        ],
+        ["https://form.example/celta"],
+      ),
+    });
+    expect(cancelledAgain.notify.shouldNotify).toBe(false);
   });
 
   it("C4: catch-up inside grace notifies once; past grace → missed", async () => {

@@ -174,6 +174,24 @@ function buildBodyHe(
   return `נמצא פריט חדש במעקב: ${item.title}${item.url ? `\n${item.url}` : ""}`;
 }
 
+function buildScheduleChangeBodyHe(
+  item: NormalizedMonitorItem,
+  fromEventAt: string | null | undefined,
+  toEventAt: string | null | undefined,
+): string {
+  if (fromEventAt && toEventAt) {
+    return `עדכון מועד במעקב «${item.title}»: ${fromEventAt} → ${toEventAt}`;
+  }
+  if (toEventAt) {
+    return `אומת מועד במעקב «${item.title}»: ${toEventAt}`;
+  }
+  return `עדכון מועד במעקב «${item.title}»`;
+}
+
+function buildCancelledBodyHe(item: NormalizedMonitorItem): string {
+  return `הפריט במעקב בוטל: ${item.title}${item.summary ? ` — ${item.summary}` : ""}`;
+}
+
 /**
  * Run one UWM poll cycle for a web_monitor Reminder.
  */
@@ -511,13 +529,47 @@ export async function pollWebMonitor(
 
   for (const obj of spec.objectives) {
     for (const item of matched) {
-      // Cancelled from source
+      // Cancelled from source — clear future arms; notify once (not on bootstrap).
       if (
         String(item.attributes?.status ?? "")
           .toLowerCase()
           .includes("cancel")
       ) {
         const prev = state.items[item.itemId];
+        const phase = `${item.itemId}:cancelled`;
+        const fp = `wm:${item.itemId}:cancelled`.slice(0, 64);
+        const notified = { ...(prev?.notified ?? {}) };
+        const already = Boolean(notified[phase] || notified[fp]);
+        if (
+          !input.suppressNotify &&
+          !already &&
+          fp !== lastSha &&
+          prev
+        ) {
+          notified[phase] = nowIso;
+          notified[fp] = nowIso;
+          state.items[item.itemId] = {
+            ...prev,
+            status: "cancelled",
+            lastSeenAt: nowIso,
+            eventAt: item.eventAt ?? prev.eventAt,
+            contentFp: item.contentFp,
+            identityCore: item.identityCore ?? prev.identityCore,
+            evidenceGrade: item.evidenceGrade,
+            notified,
+          };
+          if (state.nextPrecise?.itemId === item.itemId) {
+            state.nextPrecise = null;
+          }
+          notify = {
+            shouldNotify: true,
+            fingerprint: fp,
+            bodyHe: buildCancelledBodyHe(item),
+            item,
+            phase,
+          };
+          break;
+        }
         state.items[item.itemId] = {
           ...(prev ?? {
             firstSeenAt: nowIso,
@@ -531,6 +583,7 @@ export async function pollWebMonitor(
           contentFp: item.contentFp,
           identityCore: item.identityCore ?? prev?.identityCore,
           evidenceGrade: item.evidenceGrade,
+          notified,
         };
         if (state.nextPrecise?.itemId === item.itemId) {
           state.nextPrecise = null;
@@ -594,38 +647,80 @@ export async function pollWebMonitor(
           : {}),
       };
 
-      // Reschedule: material eventAt move before pre-phase fires → clear phase only if unmet
-      if (
-        prev?.eventAt &&
-        item.eventAt &&
-        prev.eventAt !== item.eventAt
-      ) {
-        const delta = Math.abs(
-          Date.parse(item.eventAt) - Date.parse(prev.eventAt),
-        );
-        if (Number.isFinite(delta) && delta >= UWM_REARM_SLACK_MS) {
-          for (const o of spec.objectives) {
-            if (o.kind !== "time_before_event") continue;
-            const mins = o.minutesBefore ?? 60;
-            const phase = phasePre(o.id, mins);
-            // If already notified, do not re-notify; if not yet, keep clear for re-arm
-            if (!st.notified[phase]) {
-              // ensure precise recomputed later
-            }
+      // Reschedule + one-shot user notice on material eventAt change / first arm.
+      // Already-sent pre-phases stay stamped (no re-fire); unmet phases re-arm via computeNextPrecise.
+      let scheduleChangeNotify: UwmPollNotify | null = null;
+      if (prev && item.eventAt) {
+        const prevAt = prev.eventAt ?? null;
+        const nextAt = item.eventAt;
+        const delta =
+          prevAt && nextAt
+            ? Math.abs(Date.parse(nextAt) - Date.parse(prevAt))
+            : null;
+        const materialMove =
+          Boolean(prevAt) &&
+          Boolean(nextAt) &&
+          prevAt !== nextAt &&
+          Number.isFinite(delta) &&
+          (delta as number) >= UWM_REARM_SLACK_MS;
+        const firstArm = !prevAt && Boolean(nextAt);
+        if (materialMove || firstArm) {
+          if (materialMove) {
+            const hist: UwmChangeHistoryEntry = {
+              at: nowIso,
+              aspect: "eventAt",
+              fromFp: aspectFingerprint(
+                { ...item, eventAt: prevAt, contentFp: prev.contentFp },
+                "eventAt",
+              ),
+              toFp: aspectFingerprint(item, "eventAt"),
+              fromEventAt: prevAt,
+              toEventAt: nextAt,
+            };
+            st.changeHistory = [...(st.changeHistory ?? []), hist].slice(-20);
           }
-          const hist: UwmChangeHistoryEntry = {
-            at: nowIso,
-            aspect: "eventAt",
-            fromFp: aspectFingerprint(
-              { ...item, eventAt: prev.eventAt, contentFp: prev.contentFp },
-              "eventAt",
-            ),
-            toFp: aspectFingerprint(item, "eventAt"),
-            fromEventAt: prev.eventAt,
-            toEventAt: item.eventAt,
-          };
-          st.changeHistory = [...(st.changeHistory ?? []), hist].slice(-20);
+          const changeFp = `wm:${item.itemId}:eventAt:${nextAt}`.slice(0, 64);
+          const changePhase = `${item.itemId}:eventAt_changed`;
+          if (
+            !input.suppressNotify &&
+            !st.notified[changeFp] &&
+            changeFp !== lastSha
+          ) {
+            st.notified[changeFp] = nowIso;
+            st.notified[changePhase] = nowIso;
+            scheduleChangeNotify = {
+              shouldNotify: true,
+              fingerprint: changeFp,
+              bodyHe: buildScheduleChangeBodyHe(item, prevAt, nextAt),
+              item,
+              phase: changePhase,
+            };
+          }
         }
+      }
+
+      if (scheduleChangeNotify) {
+        state.items[item.itemId] = {
+          ...st,
+          lastSeenAt: nowIso,
+          contentFp: item.contentFp,
+          identityCore: item.identityCore ?? st.identityCore,
+          eventAt: item.eventAt ?? st.eventAt,
+          evidenceGrade: item.evidenceGrade,
+          provenance: item.provenance,
+          status: "active",
+          ...(item.attributes && Object.keys(item.attributes).length > 0
+            ? { attributes: item.attributes }
+            : {}),
+          boundUrls: [
+            ...new Set([
+              ...(st.boundUrls ?? []),
+              ...(item.url ? [item.url] : []),
+            ]),
+          ],
+        };
+        notify = scheduleChangeNotify;
+        break;
       }
 
       if (obj.kind === "discover_new" && !preciseOnly) {

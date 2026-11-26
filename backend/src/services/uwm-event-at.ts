@@ -1,14 +1,16 @@
 /**
  * Fail-closed eventAt extraction from hosted web_search / page prose.
- * Never invents kickoff from URL path dates (often publication/update).
- * Local wall times require an explicit timezone or strong place cue.
+ * Never invents times from URL path dates (often publication/update).
+ * Local wall times need an explicit timezone, strong place cue, or a
+ * domain-agnostic locale default (Hebrew-dominant prose / *.il sources)
+ * when no conflicting foreign zone is present.
  *
  * Contract: eventAt is always an absolute UTC ISO string (…Z) after normalize.
  * Date-only strings are never eventAt.
  */
 
 export type EventAtExtraction = {
-  /** UTC ISO kickoff (always …Z). */
+  /** UTC ISO instant (always …Z). */
   eventAtIso: string;
   /** Local wall clock that was interpreted (YYYY-MM-DDTHH:mm). */
   localWall: string;
@@ -17,7 +19,11 @@ export type EventAtExtraction = {
   /** Short evidence snippet used for the parse. */
   snippet: string;
   /** How timezone was resolved. */
-  timeZoneSource: "explicit_offset" | "named_zone" | "place_cue";
+  timeZoneSource:
+    | "explicit_offset"
+    | "named_zone"
+    | "place_cue"
+    | "locale_default";
 };
 
 /** Absolute UTC/offset datetime — not date-only, not timezone-less local. */
@@ -117,12 +123,62 @@ const PLACE_ZONE_CUES: Array<{ re: RegExp; zone: string }> = [
     zone: "Europe/Madrid",
   },
   {
-    re: /שעון\s*ישראל|israel\s*time|asia\/jerusalem|שעון\s*ירושלים/i,
+    re: /שעון\s*ישראל|בישראל\b|israel\s*time|asia\/jerusalem|שעון\s*ירושלים/i,
     zone: "Asia/Jerusalem",
   },
   { re: /שעון\s*לונדון|london\s*time|europe\/london\b/i, zone: "Europe/London" },
   { re: /שעון\s*פריז|paris\s*time|europe\/paris\b/i, zone: "Europe/Paris" },
+  {
+    re: /pacific\s*time|\bp\.?\s*t\.?\b|america\/los_angeles|שעון\s*החוף\s*המערבי/i,
+    zone: "America/Los_Angeles",
+  },
+  {
+    re: /eastern\s*time|\be\.?\s*t\.?\b|america\/new_york/i,
+    zone: "America/New_York",
+  },
 ];
+
+/** Foreign zone labels that block Israel locale_default / *.il fallback. */
+const FOREIGN_ZONE_BLOCK_RE =
+  /שעון\s*מדריד|madrid\s*time|europe\/madrid|במדריד|מדריד|madrid|סנטיאגו\s*ברנבאו|bernab[eé]u|realmadrid\.com|שעון\s*לונדון|london\s*time|europe\/london|שעון\s*פריז|paris\s*time|europe\/paris|pacific\s*time|\bp\.?\s*t\.?\b|america\/los_angeles|eastern\s*time|\be\.?\s*t\.?\b|america\/new_york|\bUTC\b|\bGMT\b|europe\/|america\//i;
+
+function sourceHostEndsWithIl(sources: string[] | undefined): boolean {
+  for (const raw of sources ?? []) {
+    const m = String(raw ?? "").match(/https?:\/\/[^\s)>\]]+/i);
+    const url = m?.[0] ?? String(raw ?? "").trim();
+    if (!url) continue;
+    try {
+      const host = new URL(url).hostname.toLowerCase();
+      if (host === "il" || host.endsWith(".il")) return true;
+    } catch {
+      // ignore
+    }
+  }
+  return false;
+}
+
+/**
+ * Domain-agnostic locale fallback when wall clock has no zone label.
+ * Prefer *.il evidence hosts; else Hebrew-dominant prose without foreign zones.
+ */
+export function inferLocaleTimeZone(
+  corpus: string,
+  sources?: string[],
+): {
+  zone: string;
+  source: EventAtExtraction["timeZoneSource"];
+} | null {
+  if (FOREIGN_ZONE_BLOCK_RE.test(corpus)) return null;
+  if (sourceHostEndsWithIl(sources)) {
+    return { zone: "Asia/Jerusalem", source: "place_cue" };
+  }
+  const hebrewChars = (corpus.match(/[\u0590-\u05FF]/g) ?? []).join("").length;
+  const latinChars = (corpus.match(/[A-Za-z]/g) ?? []).join("").length;
+  if (hebrewChars >= 12 && hebrewChars >= latinChars) {
+    return { zone: "Asia/Jerusalem", source: "locale_default" };
+  }
+  return null;
+}
 
 type WallParts = {
   year: number;
@@ -519,7 +575,8 @@ export function extractEventAtFromRetrievalText(input: {
     };
   }
 
-  const fallbackZone = resolveTimeZone(corpus);
+  const fallbackZone =
+    resolveTimeZone(corpus) ?? inferLocaleTimeZone(corpus, input.sources);
   const converted: EventAtExtraction[] = [];
   for (const w of walls) {
     if (w.absoluteIso) continue;
