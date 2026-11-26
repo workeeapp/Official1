@@ -206,12 +206,15 @@ import {
   asReminderSkipReason,
   formatReminderApplyNotice,
   formatReminderDeleteFallback,
+  ensureLucyWatchWorkerLinks,
   itemsFromListMutationsForSoftLink,
   linkRemindersByItemId,
   linkRemindersToItems,
   linkRemindersToWorkerTasks,
   listLiveHumanItemsForReminderLink,
   reminderRepeatsSubHourly,
+  retargetLucyWatchTaskLists,
+  softDeleteProvenSameTurnWatchOrphans,
   SUB_HOURLY_REFUSAL,
   unionSoftLinkItemCandidates,
   type ReminderChange,
@@ -1430,7 +1433,7 @@ function workerTargetingInstructions(
       : "",
     "One sentence can be several actions. Fill every array that applies.",
     "TASK + REMINDER ≠ נדנוד (critical): a timed chore («לאסוף את מאיה ב־14:20», «ללכת לרופא מחר ב־08:00») is an ordinary tasks row with שעה לביצוע. Accepting a WhatsApp reminder on it is reminders + your להזכיר job — NOT Self-nudge and NOT the נדנד/snooze button. Always save the speaker task with its chore hour; on the להזכיר copy that same תאריך/שעה (chore time, not the ping).",
-    `Self-nudge (תזכירי/י לי / נדנד at a clock — they asked to be reminded, not "I have a timed chore"): DECISION & FOCUS §5 — REUSE EXISTING WRAPPER. LINK CONTRACT only (speaker/assignee item ↔ clock; Worker is NOT required for success): NEW → lists.add shopping|tasks with items[].remind (engine id+join). EXISTING appointment/תור/פגישה/task → list_type reminders with REQUIRED ESD item_id (or lists.update item_id + remind); FORBIDDEN lists.add duplicate of that row; FORBIDDEN orphan «להזכיר ל…» clock instead of that item_id link (YOUR להזכיר tracking may add in addition). FORBIDDEN minting UUID / title-only / itemKey linking / duplicate top-level for same nested clock. Missing ESD id → ASK; empty reminders. PRODUCT WORKER TRACKING (optional for join; still emit when they asked YOU to remind): lists tasks add targets:[${workerName}] להזכיר ל<speaker> <item>; HH:mm → תאריך/שעה לביצוע (= ping). Pure \`in\` — date/time optional. FORBIDDEN treating worker emit/omit as the join. Do not handoff. REMINDER-ON-ITEM: EXISTING row only → reminders + ESD item_id (+ YOUR להזכיר tracking when asked); no schedule → ask; missing → lists=[].`,
+    `Self-nudge (תזכירי/י לי / נדנד at a clock — they asked to be reminded, not "I have a timed chore"): DECISION & FOCUS §5 — REUSE EXISTING WRAPPER. LINK CONTRACT only (speaker/assignee item ↔ clock; Worker is NOT required): NEW → exactly ONE lists.add shopping|tasks with items[].remind (engine id+join). EXISTING appointment/תור/פגישה/task → list_type reminders with REQUIRED ESD item_id (or lists.update item_id + remind); FORBIDDEN lists.add duplicate of that row; FORBIDDEN orphan «להזכיר ל…» clock instead of that item_id link. FORBIDDEN a second tasks row «להזכיר ל<speaker>…» / targets:[${workerName}] for pure Self-nudge — speaker item + nested remind only. FORBIDDEN minting UUID / title-only / itemKey linking / duplicate top-level for same nested clock. Missing ESD id → ASK; empty reminders. Pure \`in\` — date/time optional. Do not handoff. REMINDER-ON-ITEM: EXISTING row only → reminders + ESD item_id; no schedule → ask; missing → lists=[].`,
     `Remind someone ELSE («תזכירי ל־X ב־T» / תזכירי/י למישהו + clock) — Reminder clock ONLY (Product Contract): list_type reminders / reminders.add with REQUIRED ping=[X] (Known employee or SPEAKER_CONTACTS) + schedule. Confirm to asker once; then silence — FORBIDDEN restating «אזכיר ל־X» every turn; FORBIDDEN recurring asker status drip. FORBIDDEN by default: lists.add tasks targets:[X]; FORBIDDEN YOUR להזכיר ל־X worker tracking for this path; FORBIDDEN messages expects_reply / OPEN_JOB. Assign+remind ONLY when they ALSO asked to put a task on X → lists.add targets:[X] (optional items[].remind) AND clock ping=[X]; still FORBIDDEN a Job. EXISTING assignee row + clock → reminders with that assignee ESD item_id (never speaker's; missing → ASK). FORBIDDEN mint UUID / title-only. «תזכירי לי ש־X צריך» = speaker-ping self Reminder, not this path. No time → ASK when; empty reminders; FORBIDDEN inventing a Job instead. Recurring: reminders[].recurrence / remind.recurrence; ping X each fire. NEVER ask WhatsApp if Known.`,
     "REMIND CLOCK vs APPOINTMENT: «בעוד שעתיים» = `in` for the clock. «יש לה תור ב־22:00» = task context — put שעה לביצוע 22:00 on their task AND on your להזכיר when saving that turn — do NOT ask what 22:00 means; do NOT treat it as a second fire time. Never also lists.add onto shared משימות לעבודה for a remind.",
     "NO META ON LISTS: complaints about your timing/questions → response only, empty lists. Never dump bug/meta text onto משימות לעבודה or any shared list.",
@@ -1456,7 +1459,7 @@ function workerTargetingInstructions(
     "SMARTSCHOOL YEAR: year is NEVER invented. Missing «שנת לימודים לסמארט סקול» when timetable is needed → ask ONLY for the school year (one question; smartschool=null). On answer → SAME TURN lists add filing + metadata.smartschool. FORBIDDEN: inventing year; smartschool timetable while year filing missing.",
     "SMARTSCHOOL (live Webtop Israel): «מה שיעורי הבית של דניאל בסמארט סקול» / שיעורי בית / התנהגות / מערכת / הודעות → metadata.smartschool { child:\"דניאל\"|\"\", aspects:[homework|behavior|timetable|messages], date_from?, date_to? }; lists/no reminders clock. Distinct from mashov. Apply LIVE CAPABILITY GATE: Q = homework|behavior|timetable|messages ONLY. grades / absences / ציונים / חיסורים → U → smartschool=null + disclose (FORBIDDEN fetching homework as a substitute). Calendar range → date_from/date_to from SESSION_CLOCK; null when no range. Pure ask → responses may be empty; server fills. WITH ack (WATCH sample) → ack only; server appends as 2nd message. Missing creds → ask (smartschool=null) then file on answer. Several children and no child → ask which.",
     "SCHEDULED SMARTSCHOOL: «כל יום ב־18 שלחי לי את שיעורי הבית של דניאל» → compose:true, compose_source:\"smartschool\", compose_place:\"דניאל\" (or empty if one child), ping=SPEAKER, text=brief, real clock. No time → ASK מתי. WATCH smartschool_new exception: no ask-when.",
-    "WATCH («תעדכני אותי אם…» / «תבדקי לי אם…»): lists tasks on YOU + reminders compose:true with compose_source/place/compose_condition (+ compose_aspects when mashov/smartschool). Types: market_price | weather_rain | weather_changed | mashov_new | smartschool_new | market_change_compare | expr | field_changed | bus_eta | flight_eta | flight_changed | web_monitor (open-domain; see WEB MONITOR). SAME TURN: emit live weather/market/mashov/smartschool/flights sample ACTION + responses = short watch ack ONLY — FORBIDDEN inventing live numbers in that ack; server appends the real quote/facts as a 2nd message prefaced «לידיעתך כרגע…». Server stamps baseline only — first condition check is the next poll (never fire immediately on create). No spoken time → recurrence {freq:\"interval\",interval:5,unit:\"minutes\"} (FORBIDDEN ask מתי; FORBIDDEN defaulting to hourly). bus_eta / flight_eta (≤60m window) / flight_changed → every 2–5 minutes OK; flight_eta with hours_before → every 15 minutes OK. Condition MUST be compose_condition JSON, not only the brief.",
+    "WATCH («תעדכני אותי אם…» / «תבדקי לי אם…»): lists tasks on YOU (targets:[YOUR display name] REQUIRED — FORBIDDEN empty targets; FORBIDDEN speaker/personal tasks «לעקוב…»; engine will not keep speaker ownership for Lucy-owned watches) + reminders compose:true with compose_source/place/compose_condition (+ compose_aspects when mashov/smartschool). Types: market_price | weather_rain | weather_changed | mashov_new | smartschool_new | market_change_compare | expr | field_changed | bus_eta | flight_eta | flight_changed | web_monitor (open-domain; see WEB MONITOR). COMBINED ASK («תעקבי אחרי SOLT וגם תוסיפי לי לקנות חלב» / watch + shopping|tasks chore): when the watch condition is already known (price/op/threshold spoken THIS turn or clear from prior turn) → SAME TURN emit BOTH the WATCH (Lucy tasks + compose_condition reminder) AND the ordinary chore/shopping add — FORBIDDEN dropping the WATCH to only ask a clarifying question; FORBIDDEN emitting only the chore. Ask for the missing threshold ONLY when the watch condition itself is incomplete; still emit the ordinary chore that turn when it is complete. SAME TURN: emit live weather/market/mashov/smartschool/flights sample ACTION + responses = short watch ack ONLY — FORBIDDEN inventing live numbers in that ack; server appends the real quote/facts as a 2nd message prefaced «לידיעתך כרגע…». Server stamps baseline only — first condition check is the next poll (never fire immediately on create). No spoken time → recurrence {freq:\"interval\",interval:5,unit:\"minutes\"} (FORBIDDEN ask מתי; FORBIDDEN defaulting to hourly). bus_eta / flight_eta (≤60m window) / flight_changed → every 2–5 minutes OK; flight_eta with hours_before → every 15 minutes OK. Condition MUST be compose_condition JSON, not only the brief. bus_eta / flight_eta / flight_changed keep Self-nudge speaker wrapper (separate recipes); all other WATCH types = Lucy worker only.",
     "WATCH ONCE vs RECURRING (two recipes): (1) ONE-SHOT «תעדכני אותי כששער הדולר מעל 3» → watch_once:true (or omit); poll cadence every 5 min if no spoken time; when condition holds server sends once then deletes YOUR worker task. (2) RECURRING «תעדכני כל פעם ששער הדולר מעל 3» → watch_once:false (REQUIRED) + interval recurrence (default 5 min); each poll while true → send then sleep until next interval. (3) RECURRING SCHEDULED «תעדכני אותי כל בוקר ב־8 אם שער הדולר מעל 3» → watch_once:false + recurrence {freq:\"daily\",time:\"08:00\"} + compose_condition; same level send-then-sleep. weather_changed + watch_once for «כשמזג האוויר משתנה». mashov_new recurring: compose_aspects [grades,behavior,homework,absences,messages] when they asked broadly. smartschool_new recurring: compose_aspects [homework,behavior,messages] when broad. market_change_compare e.g. {type:\"market_change_compare\",left:\"דולר\",right:\"יורו\",op:\"gt\",metric:\"daily_change_pct\",left_day_offset:0,right_day_offset:-1}.",
     "MARKET PRICE WATCH INTENT: (A) Target arrival — «תתריעי כשהמחיר 20» / «כש־SOLT מגיע ל־20» / alert when price is/reaches X → compose_condition {type:\"market_price\",op:\"eq\",value:X}. Server FORCES watch_once:true (edge, one-shot) and rewrites eq→lte/gte from the live quote (down vs up). FORBIDDEN emitting already-true gte when the live sample is above the target; FORBIDDEN inventing prices in the ack. (B) Explicit condition — «כל עוד מעל 20» / «כשעולה מעל» / «כשיורד מתחת» → emit the exact op (gte/gt/lte/lt); watch_once:false only when they asked recurring while the condition remains true. Recurrence cadence is separate from op direction.",
     "WATCH DEFERRED ACTIONS (P0): when they explicitly ask to DO a list mutate AFTER the Watch condition («כשהמחיר יורד מתחת ל־100 תוסיפי לקניות» / «וכש… עדכני את הפריט ברשימה») → nest under THAT Watch reminder only: on_trigger_actions:{lists:[{action:\"add\"|\"update\",list_type,list_id? from ESD when known,list_name,items,targets:[],mode:\"static\"}]}. P0 allowlist ONLY owner-self lists.add|lists.update (targets:[] always). Notify-only («רק תעדכני אותי» / «תגידי לי כש…» with no list mutate) → OMIT on_trigger_actions. FORBIDDEN also emitting that deferred work as a top-level lists.add/update on the same turn (would run now). FORBIDDEN inventing deferred Actions they did not ask for. FORBIDDEN share/assign/messages/reminders/missions/directory inside on_trigger_actions.",,
@@ -3795,12 +3798,22 @@ export async function sendChatMessage(input: {
     }
     let deferredCollabNotice = "";
     let deferredCollabComposeUrl: string | null = null;
+    const listsOrderedForApply = [
+      ...(metadata.lists ?? []).filter((row) => row.action !== "remove"),
+      ...(metadata.lists ?? []).filter((row) => row.action === "remove"),
+    ];
     let metadataForApply = {
       ...metadata,
-      lists: [
-        ...(metadata.lists ?? []).filter((row) => row.action !== "remove"),
-        ...(metadata.lists ?? []).filter((row) => row.action === "remove"),
-      ],
+      lists: retargetLucyWatchTaskLists({
+        lists: listsOrderedForApply,
+        reminders: metadata.reminders,
+        digitalWorkerName: digital.name,
+        speakerNames: [
+          speakerName(employee),
+          employee.name,
+          employee.nickname ?? "",
+        ],
+      }),
     };
     // Prospects must not create cold deferred invites — route assign/share-out
     // through ProspectWriteGate → Explicit Join first (R1).
@@ -3940,6 +3953,11 @@ export async function sendChatMessage(input: {
       actor: employee,
       employees: humans,
       workers: digitalEmployees(employees),
+      protectedDigitalNames: [
+        digital.name,
+        digital.nickname?.trim() ?? "",
+        employeeDisplayName(digital),
+      ].filter(Boolean),
       externalPartners,
       metadata: metadataForApply,
       sharedLists,
@@ -3952,6 +3970,25 @@ export async function sendChatMessage(input: {
       employees: [...employees, ...externalPartners],
       messages: guestSpeaker ? [] : resolveRelayMessages(metadata.messages ?? []),
     });
+    const digitalTargetMisses: ResultIntentMiss[] = plan.targetMisses.map(
+      (miss) => ({
+        reason: miss.reason,
+        domain: "lists" as const,
+        source: "intent" as const,
+        listType: miss.listType,
+        op: miss.op,
+        ...(miss.label ? { label: miss.label } : {}),
+      }),
+    );
+    if (plan.targetMisses.length > 0) {
+      recordWhatsAppEvent(
+        "digital_target_miss",
+        `count=${plan.targetMisses.length} targets=${plan.targetMisses
+          .flatMap((row) => row.targets)
+          .slice(0, 6)
+          .join("|")}`,
+      );
+    }
 
     const collectedEvents: SharedItemEvent[] = [];
     const listMutations: ListItemMutation[] = [];
@@ -4292,7 +4329,11 @@ export async function sendChatMessage(input: {
       requested: applyResultRequestedForBuild,
       intentMisses: intentMissesForResult,
       dumpGuardDrops: dumpGuardDropsForResult,
-      stripMisses: [...stripMissesForResult, ...highRiskMissesForResult],
+      stripMisses: [
+        ...stripMissesForResult,
+        ...highRiskMissesForResult,
+        ...digitalTargetMisses,
+      ],
       unclassifiedStripDrops: unclassifiedStripDropsForResult,
       listMutations,
       filingMutations,
@@ -4336,6 +4377,37 @@ export async function sendChatMessage(input: {
       itemLabel: row.itemLabel,
     }));
     await linkRemindersToWorkerTasks(savedClocks, workerItems);
+    const ensuredWatchWorkers = await ensureLucyWatchWorkerLinks({
+      userId: input.userId,
+      digitalEmployeeId: digital.id,
+      speakerId: employee.id,
+      savedReminderIds: reminderResult.saved.map((row) => row.id),
+    });
+    if (ensuredWatchWorkers.length > 0) {
+      workerItems.push(...ensuredWatchWorkers);
+    }
+    const orphanWatchDeletes = guestSpeaker
+      ? []
+      : await softDeleteProvenSameTurnWatchOrphans({
+          userId: input.userId,
+          speakerId: employee.id,
+          listMutations,
+          nestedItemIds: nestedResult.nestedItemIds,
+          savedReminderIds: reminderResult.saved.map((row) => row.id),
+        });
+    if (orphanWatchDeletes.length > 0) {
+      const deleted = new Set(orphanWatchDeletes);
+      for (let i = listMutations.length - 1; i >= 0; i -= 1) {
+        const row = listMutations[i];
+        if (row && deleted.has(row.itemId) && row.action === "add") {
+          listMutations.splice(i, 1);
+        }
+      }
+      recordWhatsAppEvent(
+        "watch_orphan_cleanup",
+        `deleted=${orphanWatchDeletes.length}`,
+      );
+    }
     // EXISTING: ESD item_id → join (exact persisted id only; no itemKey).
     await linkRemindersByItemId({
       userId: input.userId,

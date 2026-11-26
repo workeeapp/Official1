@@ -228,33 +228,113 @@ export function formatLinkedReminderHint(
   return when ? `, ותזכורת ${when}` : ", ותזכורת";
 }
 
+export type ResolveActionTargetsResult = {
+  targets: PublicEmployee[];
+  /** Named protected digital targets that did not resolve in the pool. */
+  unresolvedProtectedDigital: string[];
+};
+
+/** Display names of protected household digitals (fail-closed resolve). */
+export function protectedDigitalTargetNames(
+  workers: ReadonlyArray<PublicEmployee>,
+): string[] {
+  const out: string[] = [];
+  for (const worker of workers) {
+    if (!isDigitalEmployee(worker) || worker.protected !== true) {
+      continue;
+    }
+    for (const raw of [
+      employeeDisplayName(worker),
+      worker.nickname?.trim() ?? "",
+      worker.name.trim(),
+    ]) {
+      const name = raw.trim();
+      if (name && !out.includes(name)) {
+        out.push(name);
+      }
+    }
+  }
+  return out;
+}
+
+function isProtectedDigitalToken(
+  raw: string,
+  protectedNames: ReadonlyArray<string>,
+): boolean {
+  const needle = normalizeName(raw);
+  if (!needle) {
+    return false;
+  }
+  return protectedNames.some((name) => normalizeName(name) === needle);
+}
+
+/**
+ * Resolve named targets. Empty → speaker. Unknown human names → speaker
+ * fallback (legacy). A named **protected digital** that is not in the pool
+ * never falls back to the speaker — callers must treat
+ * `unresolvedProtectedDigital` as an explicit miss.
+ */
+export function resolveActionTargetsDetailed(
+  rawTargets: string[],
+  employees: PublicEmployee[],
+  actorId: string,
+  extras: PublicEmployee[] = [],
+  protectedDigitalNames: ReadonlyArray<string> = [],
+): ResolveActionTargetsResult {
+  const actor = employees.find((employee) => employee.id === actorId);
+  const fallback = actor ? [actor] : [];
+
+  if (rawTargets.length === 0) {
+    return { targets: fallback, unresolvedProtectedDigital: [] };
+  }
+
+  if (rawTargets.some((target) => ALL_TARGET_TOKENS.test(target.trim()))) {
+    return { targets: employees, unresolvedProtectedDigital: [] };
+  }
+
+  const pool = [...employees, ...extras];
+  const matched = new Map<string, PublicEmployee>();
+  const unresolvedProtectedDigital: string[] = [];
+  for (const raw of rawTargets) {
+    const employee = matchEmployee(raw, pool);
+    if (employee) {
+      matched.set(employee.id, employee);
+      continue;
+    }
+    if (isProtectedDigitalToken(raw, protectedDigitalNames)) {
+      const label = raw.trim();
+      if (label && !unresolvedProtectedDigital.includes(label)) {
+        unresolvedProtectedDigital.push(label);
+      }
+    }
+  }
+
+  if (matched.size > 0) {
+    return {
+      targets: [...matched.values()],
+      unresolvedProtectedDigital,
+    };
+  }
+  if (unresolvedProtectedDigital.length > 0) {
+    return { targets: [], unresolvedProtectedDigital };
+  }
+  return { targets: fallback, unresolvedProtectedDigital: [] };
+}
+
 export function resolveActionTargets(
   rawTargets: string[],
   employees: PublicEmployee[],
   actorId: string,
   extras: PublicEmployee[] = [],
+  protectedDigitalNames: ReadonlyArray<string> = [],
 ): PublicEmployee[] {
-  const actor = employees.find((employee) => employee.id === actorId);
-  const fallback = actor ? [actor] : [];
-
-  if (rawTargets.length === 0) {
-    return fallback;
-  }
-
-  if (rawTargets.some((target) => ALL_TARGET_TOKENS.test(target.trim()))) {
-    return employees;
-  }
-
-  const pool = [...employees, ...extras];
-  const matched = new Map<string, PublicEmployee>();
-  for (const raw of rawTargets) {
-    const employee = matchEmployee(raw, pool);
-    if (employee) {
-      matched.set(employee.id, employee);
-    }
-  }
-
-  return matched.size > 0 ? [...matched.values()] : fallback;
+  return resolveActionTargetsDetailed(
+    rawTargets,
+    employees,
+    actorId,
+    extras,
+    protectedDigitalNames,
+  ).targets;
 }
 
 export function resolveSpokenMetadata(
@@ -899,6 +979,11 @@ export function planTargetedActions(input: {
   employees: PublicEmployee[];
   workers?: PublicEmployee[];
   /**
+   * Extra protected-digital display names for fail-closed resolve (e.g. the
+   * active chat worker) even when `workers` is incomplete.
+   */
+  protectedDigitalNames?: string[];
+  /**
    * Registered non-guest humans on other accounts, resolved from SPEAKER_CONTACTS
    * phones. Named targets may match them; «כולם» does not include them.
    */
@@ -921,6 +1006,17 @@ export function planTargetedActions(input: {
     metadata: LlmMetadata;
     partnerNames: string[];
   }>;
+  /**
+   * List rows that named a protected digital who was not in the resolve pool —
+   * never applied to the speaker.
+   */
+  targetMisses: Array<{
+    reason: "unresolved_protected_digital";
+    targets: string[];
+    listType: string;
+    label: string;
+    op: string;
+  }>;
   /** Kept for callers. isGuest no longer sets this; resource checks decide. */
   guestMutationBlocked: boolean;
 } {
@@ -929,12 +1025,27 @@ export function planTargetedActions(input: {
     metadata: LlmMetadata;
     visibility: ItemVisibility;
   }> = [];
+  const targetMisses: Array<{
+    reason: "unresolved_protected_digital";
+    targets: string[];
+    listType: string;
+    label: string;
+    op: string;
+  }> = [];
   const notificationBuckets = new Map<
     string,
     { metadata: LlmMetadata; partnerNames: string[] }
   >();
   const externalPartners = input.externalPartners ?? [];
   const resolvePool = [...input.employees, ...externalPartners];
+  const protectedDigitalNames = [
+    ...new Set([
+      ...protectedDigitalTargetNames(input.workers ?? []),
+      ...(input.protectedDigitalNames ?? [])
+        .map((name) => name.trim())
+        .filter(Boolean),
+    ]),
+  ];
 
   /** Co-partners for a notify, excluding the actor and the recipient (never «לך ומיכל» to מיכל). */
   const partnerLabel = (targets: PublicEmployee[], recipientId: string) =>
@@ -1200,12 +1311,32 @@ export function planTargetedActions(input: {
       continue;
     }
 
-    const targets = resolveActionTargets(
+    const resolved = resolveActionTargetsDetailed(
       normalizedList.targets,
       input.employees,
       input.actor.id,
       [...(input.workers ?? []), ...externalPartners],
+      protectedDigitalNames,
     );
+    if (
+      resolved.targets.length === 0 &&
+      resolved.unresolvedProtectedDigital.length > 0
+    ) {
+      const label =
+        normalizedList.items
+          .map((item) => llmItemLabel(item) || taskTitleOf(item))
+          .map((value) => value.trim())
+          .find(Boolean) ?? "";
+      targetMisses.push({
+        reason: "unresolved_protected_digital",
+        targets: resolved.unresolvedProtectedDigital,
+        listType: normalizedList.listType,
+        label,
+        op: normalizedList.action,
+      });
+      continue;
+    }
+    const targets = resolved.targets;
     const others = targets.filter((target) => target.id !== input.actor.id);
     // A digital worker is never a share partner. A named custom list whose
     // only other target is Lucy is two personal rows, not one shared shell.
@@ -1541,6 +1672,7 @@ export function planTargetedActions(input: {
         ];
       },
     ),
+    targetMisses,
     guestMutationBlocked: false,
   };
 }

@@ -1,4 +1,5 @@
 import type {
+  LlmListAction,
   LlmReminderAction,
   LlmWebMonitorCondition,
   PublicEmployee,
@@ -166,6 +167,442 @@ export function asReminderSkipReason(reason: string | undefined): ReminderSkipRe
 
 export const SUB_HOURLY_REFUSAL =
   "אי אפשר לקבוע חזרה כל פחות מ־5 דקות או בשניות. הכי תכוף שאפשר הוא כל 5 דקות.";
+
+/**
+ * Self-nudge watches keep a speaker (or assignee) wrapper + clock.
+ * All other compose_condition types are Lucy-owned tracking: worker task on
+ * the digital employee only — never a speaker «לעקוב» row.
+ */
+const SELF_NUDGE_WATCH_CONDITION_TYPES = new Set([
+  "bus_eta",
+  "flight_eta",
+  "flight_changed",
+]);
+
+export function isLucyOwnedWatchConditionType(
+  type: string | null | undefined,
+): boolean {
+  const normalized = String(type ?? "")
+    .trim()
+    .toLowerCase();
+  if (!normalized) {
+    return false;
+  }
+  return !SELF_NUDGE_WATCH_CONDITION_TYPES.has(normalized);
+}
+
+function listItemHasNestedRemind(item: unknown): boolean {
+  if (!item || typeof item !== "object" || Array.isArray(item)) {
+    return false;
+  }
+  const remind = (item as { remind?: unknown }).remind;
+  if (Array.isArray(remind)) {
+    return remind.length > 0;
+  }
+  // Model may emit a single nested remind object (Self-nudge).
+  return Boolean(remind && typeof remind === "object");
+}
+
+function listRowTargetsSpeakerOrEmpty(
+  targets: unknown,
+  speakerTokens: ReadonlySet<string>,
+): boolean {
+  const list = Array.isArray(targets) ? targets : [];
+  if (list.length === 0) {
+    return true;
+  }
+  return list.every((raw) => {
+    const token = String(raw ?? "")
+      .trim()
+      .toLowerCase();
+    return Boolean(token) && speakerTokens.has(token);
+  });
+}
+
+/**
+ * Count item-level retarget candidates on a Lucy-watch turn:
+ * tasks add/update with empty/speaker-only targets, items without nested remind.
+ * Multi-item rows count each such item. Already-Lucy targets are not candidates.
+ */
+export function countLucyWatchRetargetCandidates(input: {
+  lists: LlmListAction[] | null | undefined;
+  digitalWorkerName: string;
+  speakerNames: ReadonlyArray<string>;
+}): { candidateItems: number; candidateRowIndexes: number[] } {
+  const lists = input.lists ?? [];
+  const workerName = input.digitalWorkerName.trim().toLowerCase();
+  const speakerTokens = new Set(
+    input.speakerNames
+      .map((name) => name.trim().toLowerCase())
+      .filter(Boolean),
+  );
+  const candidateRowIndexes: number[] = [];
+  let candidateItems = 0;
+  lists.forEach((row, index) => {
+    if (row.action !== "add" && row.action !== "update") {
+      return;
+    }
+    if (row.listType !== "tasks") {
+      return;
+    }
+    const targets = Array.isArray(row.targets) ? row.targets : [];
+    const alreadyLucy =
+      workerName.length > 0 &&
+      targets.length > 0 &&
+      targets.every(
+        (raw) =>
+          String(raw ?? "")
+            .trim()
+            .toLowerCase() === workerName,
+      );
+    if (alreadyLucy) {
+      return;
+    }
+    if (!listRowTargetsSpeakerOrEmpty(targets, speakerTokens)) {
+      return;
+    }
+    const items = Array.isArray(row.items) ? row.items : [];
+    let rowCandidates = 0;
+    for (const item of items) {
+      if (listItemHasNestedRemind(item)) {
+        continue;
+      }
+      rowCandidates += 1;
+    }
+    if (rowCandidates === 0) {
+      return;
+    }
+    candidateItems += rowCandidates;
+    candidateRowIndexes.push(index);
+  });
+  return { candidateItems, candidateRowIndexes };
+}
+
+/**
+ * WATCH create turn: empty / speaker-only tasks without nested remind would land
+ * on the speaker via resolveActionTargets. Retarget ONLY when the whole turn has
+ * exactly one such item-level candidate (one row, one item). Multiple candidates
+ * (several rows or several items in one row) → no retarget; ensure creates the
+ * Lucy worker instead. Self-nudge remind / bus-flight watches left alone.
+ */
+export function retargetLucyWatchTaskLists(input: {
+  lists: LlmListAction[] | null | undefined;
+  reminders: LlmReminderAction[] | null | undefined;
+  digitalWorkerName: string;
+  speakerNames: ReadonlyArray<string>;
+}): LlmListAction[] {
+  const lists = input.lists ?? [];
+  if (lists.length === 0) {
+    return lists;
+  }
+  const workerName = input.digitalWorkerName.trim();
+  if (!workerName) {
+    return lists;
+  }
+  const hasLucyWatch = (input.reminders ?? []).some((row) => {
+    if (row.action !== "add" && row.action !== "update") {
+      return false;
+    }
+    const condition = conditionFromReminderJson(
+      "composeCondition" in row ? row.composeCondition : null,
+    );
+    return isLucyOwnedWatchConditionType(condition?.type);
+  });
+  if (!hasLucyWatch) {
+    return lists;
+  }
+  const { candidateItems, candidateRowIndexes } =
+    countLucyWatchRetargetCandidates({
+      lists,
+      digitalWorkerName: workerName,
+      speakerNames: input.speakerNames,
+    });
+  // Only when this turn has exactly one tasks add/update row AND that row is a
+  // single item-level candidate. Another tasks row (already-Lucy tracking, a
+  // chore, etc.) → no retarget; ensure still creates/links the worker.
+  const tasksMutateRows = lists.filter(
+    (row) =>
+      (row.action === "add" || row.action === "update") &&
+      row.listType === "tasks",
+  ).length;
+  if (
+    candidateItems !== 1 ||
+    candidateRowIndexes.length !== 1 ||
+    tasksMutateRows !== 1
+  ) {
+    return lists;
+  }
+  const onlyIndex = candidateRowIndexes[0]!;
+  const onlyRow = lists[onlyIndex]!;
+  const items = Array.isArray(onlyRow.items) ? onlyRow.items : [];
+  if (items.length !== 1) {
+    return lists;
+  }
+  return lists.map((row, index) =>
+    index === onlyIndex ? { ...row, targets: [workerName] } : row,
+  );
+}
+
+async function linkExistingLucyWatchWorker(input: {
+  clockId: string;
+  workerItemId: string;
+  ownerId?: string | null;
+  pingIds: unknown;
+}): Promise<WorkerTaskRef | null> {
+  if (!prisma.employeeListItem?.update || !prisma.reminder?.update) {
+    return null;
+  }
+  const task = await prisma.employeeListItem.update({
+    where: { id: input.workerItemId },
+    data: { reminderId: input.clockId },
+  });
+  await prisma.reminder.update({
+    where: { id: input.clockId },
+    data: { workerItemId: input.workerItemId },
+  });
+  await shareWorkerTaskWithPingRecipients({
+    workerItemId: input.workerItemId,
+    ownerId: input.ownerId,
+    pingIds: input.pingIds,
+  });
+  return {
+    id: input.workerItemId,
+    itemKey: task?.itemKey ?? "",
+  };
+}
+
+/**
+ * Prefer an existing unlinked Lucy task when identification is unambiguous:
+ * (1) already points at this clock via reminderId (heal reverse FK),
+ * (2) exact itemKey match among free Lucy tasks,
+ * (3) lone free Lucy task only when this is the sole clock needing a worker.
+ * Multiple ambiguous matches → null (caller creates).
+ */
+export async function findLinkableLucyWatchWorker(input: {
+  digitalEmployeeId: string;
+  clock: { id: string; itemKey: string; itemLabel: string };
+  usedWorkerIds: ReadonlySet<string>;
+  soleClockNeedingWorker: boolean;
+}): Promise<{ id: string; itemKey: string } | null> {
+  if (!prisma.employeeListItem?.findMany || !prisma.reminder?.findMany) {
+    return null;
+  }
+  const heal = await prisma.employeeListItem.findFirst({
+    where: {
+      reminderId: input.clock.id,
+      deletedAt: null,
+      list: {
+        employeeId: input.digitalEmployeeId,
+        listType: "tasks",
+        deletedAt: null,
+      },
+    },
+    select: { id: true, itemKey: true },
+  });
+  if (heal && !input.usedWorkerIds.has(heal.id)) {
+    return heal;
+  }
+
+  const lucyTasks = await prisma.employeeListItem.findMany({
+    where: {
+      deletedAt: null,
+      reminderId: null,
+      list: {
+        employeeId: input.digitalEmployeeId,
+        listType: "tasks",
+        deletedAt: null,
+      },
+    },
+    select: { id: true, itemKey: true },
+  });
+  if (lucyTasks.length === 0) {
+    return null;
+  }
+  const claimed = await prisma.reminder.findMany({
+    where: {
+      workerItemId: { in: lucyTasks.map((row) => row.id) },
+      status: "active",
+    },
+    select: { workerItemId: true },
+  });
+  const claimedSet = new Set(
+    claimed
+      .map((row) => row.workerItemId)
+      .filter((id): id is string => typeof id === "string" && Boolean(id)),
+  );
+  const free = lucyTasks.filter(
+    (row) => !claimedSet.has(row.id) && !input.usedWorkerIds.has(row.id),
+  );
+  if (free.length === 0) {
+    return null;
+  }
+  const want =
+    itemKey(input.clock.itemKey) || itemKey(input.clock.itemLabel) || "";
+  if (want) {
+    const exact = free.filter((row) => itemKey(row.itemKey) === want);
+    if (exact.length === 1) {
+      return exact[0]!;
+    }
+    if (exact.length > 1) {
+      return null;
+    }
+  }
+  if (input.soleClockNeedingWorker && free.length === 1) {
+    return free[0]!;
+  }
+  return null;
+}
+
+/**
+ * After same-turn link: Lucy-owned watches still missing worker_item_id get
+ * link-or-create (existing unlinked Lucy task when unambiguous, else create).
+ */
+export async function ensureLucyWatchWorkerLinks(input: {
+  userId: string;
+  digitalEmployeeId: string;
+  speakerId?: string | null;
+  savedReminderIds: ReadonlyArray<string>;
+}): Promise<WorkerTaskRef[]> {
+  const linkedOrCreated: WorkerTaskRef[] = [];
+  if (
+    input.savedReminderIds.length === 0 ||
+    !prisma.reminder?.findMany ||
+    !prisma.employeeList?.findFirst ||
+    !prisma.employeeListItem?.create ||
+    !prisma.reminder?.update
+  ) {
+    return linkedOrCreated;
+  }
+  const rows = await prisma.reminder.findMany({
+    where: {
+      id: { in: [...input.savedReminderIds] },
+      userId: input.userId,
+      status: "active",
+    },
+    select: {
+      id: true,
+      itemKey: true,
+      itemLabel: true,
+      composeCondition: true,
+      workerItemId: true,
+      ownerId: true,
+      pingIds: true,
+    },
+  });
+  const needingWorker = rows.filter((row) => {
+    if (row.workerItemId) {
+      return false;
+    }
+    const condition = conditionFromReminderJson(row.composeCondition);
+    return isLucyOwnedWatchConditionType(condition?.type);
+  });
+  if (needingWorker.length === 0) {
+    return linkedOrCreated;
+  }
+  let list = await prisma.employeeList.findFirst({
+    where: {
+      employeeId: input.digitalEmployeeId,
+      listType: "tasks",
+      name: "",
+      deletedAt: null,
+    },
+  });
+  if (!list) {
+    list = await prisma.employeeList.create({
+      data: {
+        employeeId: input.digitalEmployeeId,
+        listType: "tasks",
+        name: "",
+      },
+    });
+  }
+  if (!list?.id) {
+    return linkedOrCreated;
+  }
+  const usedWorkerIds = new Set<string>();
+  const soleClockNeedingWorker = needingWorker.length === 1;
+  for (const clock of needingWorker) {
+    try {
+      const existing = await findLinkableLucyWatchWorker({
+        digitalEmployeeId: input.digitalEmployeeId,
+        clock: {
+          id: clock.id,
+          itemKey: clock.itemKey,
+          itemLabel: clock.itemLabel,
+        },
+        usedWorkerIds,
+        soleClockNeedingWorker,
+      });
+      if (existing) {
+        const linked = await linkExistingLucyWatchWorker({
+          clockId: clock.id,
+          workerItemId: existing.id,
+          ownerId: clock.ownerId,
+          pingIds: clock.pingIds,
+        });
+        if (linked) {
+          usedWorkerIds.add(linked.id);
+          linkedOrCreated.push(linked);
+        }
+        continue;
+      }
+      const title =
+        (typeof clock.itemLabel === "string" && clock.itemLabel.trim()) ||
+        (typeof clock.itemKey === "string" && clock.itemKey.trim()) ||
+        "מעקב";
+      const key = itemKey(title) || title;
+      const item = await prisma.employeeListItem.create({
+        data: {
+          listId: list.id,
+          itemKey: key,
+          data: { "שם משימה": title } as Prisma.InputJsonValue,
+          scope: "personal",
+          visibleTo: [],
+          reminderId: clock.id,
+          ...(input.speakerId ? { addedById: input.speakerId } : {}),
+        },
+      });
+      await prisma.reminder.update({
+        where: { id: clock.id },
+        data: { workerItemId: item.id },
+      });
+      await shareWorkerTaskWithPingRecipients({
+        workerItemId: item.id,
+        ownerId: clock.ownerId,
+        pingIds: clock.pingIds,
+      });
+      usedWorkerIds.add(item.id);
+      linkedOrCreated.push({ id: item.id, itemKey: key });
+    } catch (error) {
+      if (!isMissingTableError(error)) {
+        throw error;
+      }
+    }
+  }
+  return linkedOrCreated;
+}
+
+/**
+ * Same-turn orphan cleanup. Ownership root is fail-closed resolve + retarget +
+ * ensureLucyWatchWorkerLinks — not title match and not "one speaker task beside
+ * one Lucy watch" (that would delete a legitimate same-turn chore).
+ * Without an unambiguous apply-identity proof that the speaker row is a duplicate
+ * WATCH companion, this is intentionally a no-op.
+ */
+export async function softDeleteProvenSameTurnWatchOrphans(_input: {
+  speakerId: string;
+  listMutations: ReadonlyArray<{
+    action: string;
+    itemId: string;
+    employeeId: string;
+    listType: string;
+  }>;
+  nestedItemIds: ReadonlyArray<string>;
+  savedReminderIds: ReadonlyArray<string>;
+  userId: string;
+}): Promise<string[]> {
+  return [];
+}
 
 /**
  * Default reminders[].watch_once when the model omits it and compose_condition

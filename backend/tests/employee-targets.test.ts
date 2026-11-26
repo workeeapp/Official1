@@ -16,6 +16,7 @@ import {
   planSelfJobDeliveries,
   planTargetedActions,
   resolveActionTargets,
+  resolveActionTargetsDetailed,
   resolveRelayMessages,
   resolveSpokenMetadata,
   buildCollabByListKey,
@@ -235,6 +236,87 @@ describe("employee targets", () => {
       shani,
     ]);
     expect(resolveActionTargets(["כולם"], employees, amit.id)).toEqual(employees);
+  });
+
+  it("does not fall back to speaker when a protected digital name is unresolved", () => {
+    const detailed = resolveActionTargetsDetailed(
+      ["לוסי"],
+      employees,
+      amit.id,
+      [],
+      ["לוסי"],
+    );
+    expect(detailed.targets).toEqual([]);
+    expect(detailed.unresolvedProtectedDigital).toEqual(["לוסי"]);
+    expect(
+      resolveActionTargets(["לוסי"], employees, amit.id, [], ["לוסי"]),
+    ).toEqual([]);
+  });
+
+  it("still falls back to speaker for unknown non-digital names", () => {
+    expect(resolveActionTargets(["דניאל"], employees, amit.id)).toEqual([amit]);
+  });
+
+  it("planTargetedActions: unresolved Lucy target is a miss, not a speaker apply", () => {
+    const plan = planTargetedActions({
+      actor: amit,
+      employees,
+      workers: [],
+      protectedDigitalNames: ["לוסי"],
+      metadata: {
+        lists: [
+          {
+            action: "add",
+            listType: "tasks",
+            listName: "",
+            items: [{ "שם משימה": "לעקוב אם SOLT יורד מתחת ל־0.01" }],
+            targets: ["לוסי"],
+          },
+        ],
+        filing: [],
+      },
+    });
+    expect(plan.applications).toEqual([]);
+    expect(plan.targetMisses).toEqual([
+      expect.objectContaining({
+        reason: "unresolved_protected_digital",
+        targets: ["לוסי"],
+        listType: "tasks",
+      }),
+    ]);
+  });
+
+  it("planTargetedActions: Lucy in workers still lands on Lucy (replay parity)", () => {
+    const lucy: PublicEmployee = {
+      id: "lucy-replay-1",
+      kind: "digital",
+      name: "לוסי",
+      surname: "",
+      nickname: "לוסי",
+      email: null,
+      phone: null,
+      protected: true,
+    };
+    const plan = planTargetedActions({
+      actor: amit,
+      employees,
+      workers: [lucy],
+      metadata: {
+        lists: [
+          {
+            action: "add",
+            listType: "tasks",
+            listName: "",
+            items: [{ "שם משימה": "לעקוב אם SOLT יורד מתחת ל־0.01" }],
+            targets: ["לוסי"],
+          },
+        ],
+        filing: [],
+      },
+    });
+    expect(plan.targetMisses).toEqual([]);
+    expect(plan.applications).toHaveLength(1);
+    expect(plan.applications[0]?.employeeId).toBe(lucy.id);
   });
 
   it("plans Tal's shopping item and a notification without a speaker assignment note", () => {
