@@ -5,6 +5,21 @@ alwaysApply: true
 
 # Architecture
 
+**Product/engineering plan:** For Lucy vision, stage order, External Intelligence, Natural Intelligence, pilot readiness, and the current next task, read and follow `docs/LUCY_MASTER_ROADMAP.md` (always-apply rule `lucy-master-roadmap`). Do not invent a parallel roadmap or a parallel external-intelligence / recommendation stack.
+
+## Simplicity First. Complexity Only When Proven Necessary.
+
+Simplicity leads every product, architecture, and implementation decision.
+
+1. Prefer the simplest solution that delivers the required behavior.
+2. Exhaust existing mechanisms before adding new ones.
+3. Do not duplicate information, STATE, layers, abstractions, or Prompt rules without proven need.
+4. Do not solve hypothetical problems with extra complexity.
+5. Do not expand scope beyond what is required.
+6. Add complexity only when a real, proven problem remains after the simple solution is exhausted.
+7. When several solutions meet the requirement, prefer the one with less code, less maintenance, and fewer failure points.
+8. Do not trade away correctness, security, or user experience for simplicity.
+
 Keep a strict separation of concerns:
 
 ```text

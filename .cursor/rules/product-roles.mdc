@@ -1,0 +1,54 @@
+---
+description: Model / PIE / Backend / Tips roles + unified Initial/Ongoing onboarding intelligence
+alwaysApply: true
+---
+
+# Product Roles — Contextual Help
+
+These roles sit **on top of** Model → ACTION → Engine. They do not replace that loop, Architecture Simplicity First, or Security.
+
+**Roadmap:** Stage goals for Continuous Onboarding, Proactive Discovery, Tips, Unified Proactive Slot, Memory Evolution, **External Intelligence**, and **Natural Intelligence & Personal Assistant Experience** live in `docs/LUCY_MASTER_ROADMAP.md` — read it before planning related work.
+
+## Unified Contextual Intelligence — Initial + Ongoing Onboarding
+
+Initial Onboarding and Ongoing Onboarding are **not** two separate intelligence systems. They are two stages of the same capability: Lucy understands the speaker, their context, and how they use the product, and judges how she can add value.
+
+| Stage | Focus |
+|-------|--------|
+| **Initial** | Help the speaker discover what Lucy can do for them, understand their needs, and lead naturally to a first valuable act — not a capability catalog, not a forced demo task. |
+| **Ongoing** | Keep finding relevant opportunities from real usage; offer complementary capabilities when they truly help. Do not re-offer what was declined, already tried, or is already routine. |
+
+**Silence is allowed.** Not every act needs a follow-up offer. There is no quota and no duty to promote capabilities.
+
+Do **not** invent separate mechanisms, profiles, or duplicated info layers for Initial vs Ongoing. Reuse the same Model / PIE / Backend / Tips split and existing facts (usage, familiarity, suppressions, apply outcomes). Same bar as Architecture Simplicity First.
+
+## Model = Contextual Intelligence
+
+The model understands the speaker and the real conversation: context, actual usage, familiarity with Lucy’s capabilities, prior attempts, preferences, and reactions. It judges **what** might help, **when** and **how** to offer it — and when to **offer nothing**. Product decisions and offers live in prompts + ACTION / metadata; the server does not re-interpret free text to invent help.
+
+## PIE = Timing & Arbitration
+
+PIE owns timing, cadence, priority, suppression, and preventing colliding or redundant initiatives in a turn. It arbitrates among candidates the system already produced. It does **not** replace the model’s contextual understanding or invent product meaning from the utterance.
+
+## Backend = Truth & Enforcement
+
+The backend owns facts, persisted state, capability availability, permissions, consent, enforcement, and real apply outcomes. It validates and executes the ACTION, injects live saved data, and records durable progress / opportunities. It does not “understand” chat to decide what the user meant.
+
+## Tips = Supporting Mechanism
+
+Tip catalogs, mappings, and complementary next-step candidates are **aids**. They feed or follow model/PIE decisions. They are not a substitute for the model’s contextual judgment, and must not become a capability brochure or engine-driven intent parser.
+
+## Simplicity First
+
+Do not add rules, state, mappings, or layers without a proven need. Prefer exhausting Model / PIE / Backend / Tips as they already work (same bar as Architecture: complexity only when proven necessary).
+
+## Quick check
+
+| Need | Put it in |
+|------|-----------|
+| What the user means / whether to offer help | Model |
+| Whether this turn may show an initiative / which one wins | PIE |
+| What is true, allowed, or already applied | Backend |
+| Catalog / complementary candidate text | Tips (support only) |
+| Initial vs Ongoing as separate engines / profiles / memory stacks | **Forbidden** — same intelligence, stage only |
+| Fix offers/response by server NL regex / scrubbing prose | **Forbidden** — see Model → Action → Engine (No Server-Side Language Logic) |

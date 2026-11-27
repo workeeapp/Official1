@@ -1,0 +1,34 @@
+---
+description: Canonical Lucy Master Roadmap — read before planning Lucy work; cumulative status and work rules
+alwaysApply: true
+---
+
+# Lucy Master Roadmap (canonical)
+
+**Canonical document:** [`docs/LUCY_MASTER_ROADMAP.md`](../../docs/LUCY_MASTER_ROADMAP.md)
+
+Before planning or starting any **new** Lucy product/engineering task (features, evals, prompts, memory, tips, discovery, onboarding, PIE initiatives, **External Intelligence**, **Natural Intelligence / personal assistant experience**, privacy, Soft Try, pilot readiness), **read that document first** and treat it as the source of truth for vision, architecture principles, stage order, current status, and next task.
+
+Do **not** invent a parallel roadmap or discard prior decisions when focusing on a narrow task. Update the master roadmap’s status / findings / next-task sections after each completed task (documentation update only when the task ends — not mid-flight scope creep).
+
+## Work rules (mandatory)
+
+1. **Cumulative plan** — Keep prior decisions. Narrow tasks must still fit the master vision and stage dependencies.
+2. **Before proposing a task** — Check stage fit, dependencies on earlier stages, and whether the active next task is already set (do not jump ahead).
+3. **Named personas** (photographer, parent, student, small-business owner, …) are **test fixtures only** — never production branching logic.
+4. **Reuse before build** — Prefer EmployeeFiling/ESD, HELP_MEMORY, InteractionOpportunity, InitiativePreference, PIE, existing prompts, and existing **External Lookup / live domains / Compose / Cache / UWM** over new tables, engines, recommendation stacks, or pattern-detection subsystems. UWM is one external source inside External Intelligence — not a replacement for it. Evidence of a real gap is required first; run the relevant Audit (EI-Audit / NI-Audit / P2) before designing new infrastructure.
+5. **Evidence** — Every task needs risk-appropriate tests (offline / integration / Live LLM / production-path / WhatsApp). State what was proven and what was not. Distinguish deterministic PIE/offline / DB evidence from live `sendChatMessage` evidence; do not overstate live Soft Try activation as privacy or personalization proof.
+6. **No Commit / Push / Deploy** without explicit user approval.
+7. **After each task** — Update the master roadmap status, findings, decisions, risks, and the next task. Do not create a second plan document for the same stream.
+
+## Active gate (do not override casually)
+
+See **§7 סטטוס נוכחי** in the master roadmap. As of last doc update:
+
+- **P1.7 is closed** (Steps 1–5 complete; Step 6 intentionally not run).
+- **G6 Speaker Privacy Boundary is closed** — ambient filings are speaker-scoped (own + shared-with-me); owner seeAll still applies to lists/tasks/clocks; about-person path preserved. Do **not** reopen G6 without new evidence.
+- **Natural Intelligence & Personal Assistant Experience** is a documented core pillar (§3א) — **NI-Audit is required before any implementation**; the audit itself is **not** approved to start until the user explicitly authorizes it.
+- **No active approved next implementation or audit task.** Do **not** start G1, G2, G4, G5, NI-Audit, EI-Audit, Tips overhaul, or Stage 2+ production work until the user explicitly approves the next task.
+- Proposed sequence (awaiting approval): G1 → G2 → NI-Audit → G4 → G5 → Tips/Onboarding → External Intelligence / Pilot Readiness. NI-Audit may map work into existing stages instead of a new build stage — avoid duplication.
+
+This rule does **not** replace `architecture.mdc`, `model-understands.mdc`, `product-roles.mdc`, or `security.mdc` — it points to the product/engineering plan those rules sit under.
