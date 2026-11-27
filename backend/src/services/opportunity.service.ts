@@ -15,6 +15,7 @@ import {
 import {
   applyExplicitSuppressForOpportunityKey,
   expireOpportunity,
+  liftExplicitSuppressForOpportunityKey,
   loadSuppressKeys,
   recordOpportunityOffered,
   resolveOpportunityAccepted,
@@ -441,7 +442,12 @@ export function evaluateValidModelComplementaryOffer(input: {
   member?: boolean;
 }): ModelComplementaryOfferVerdict {
   const opportunity = input.opportunity;
-  if (!opportunity || opportunity.accept || opportunity.decline_kind) {
+  if (
+    !opportunity ||
+    opportunity.accept ||
+    opportunity.decline_kind ||
+    opportunity.lift
+  ) {
     return { valid: false, reason: "no_preview_offer" };
   }
   const preview = opportunity.preview?.trim() ?? "";
@@ -584,6 +590,7 @@ export async function applySoftTryDeclineDecision(input: {
   }
 
   if (kind === "suppress") {
+    // B1: suppress may create Soft Try ledger without a prior offered row.
     const result = await applyExplicitSuppressForOpportunityKey({
       scope: input.scope,
       opportunityKey,
@@ -645,6 +652,49 @@ export async function applySoftTryDeclineDecision(input: {
     kind,
     opportunityKey,
     reason: ok ? "ignored_7d" : "ignore_failed",
+  };
+}
+
+export type SoftTryLiftResult = {
+  applied: boolean;
+  opportunityKey: string | null;
+  reason: string;
+};
+
+/**
+ * B1: Lift indefinite Soft Try suppress for a validated capability key
+ * (preference reversal), including ledger-only rows.
+ */
+export async function applySoftTryLiftDecision(input: {
+  scope: PieStateScope;
+  opportunity: LlmOpportunity | null | undefined;
+  now?: Date;
+}): Promise<SoftTryLiftResult> {
+  const opportunity = input.opportunity;
+  if (!opportunity?.lift || !opportunity.capability) {
+    return {
+      applied: false,
+      opportunityKey: null,
+      reason: "no_lift",
+    };
+  }
+  const opportunityKey = softTryOpportunityKey(opportunity.capability);
+  const result = await liftExplicitSuppressForOpportunityKey({
+    scope: input.scope,
+    opportunityKey,
+    now: input.now,
+  });
+  if (!result) {
+    return {
+      applied: false,
+      opportunityKey,
+      reason: "no_active_suppress",
+    };
+  }
+  return {
+    applied: true,
+    opportunityKey,
+    reason: "lifted",
   };
 }
 
@@ -714,8 +764,8 @@ export async function settleMemberOpportunity(input: {
   if (!opportunity) {
     return none();
   }
-  // A3 decline is applied separately (applySoftTryDeclineDecision) — not settle.
-  if (opportunity.decline_kind) {
+  // A3 decline / B1 lift are applied separately — not settle.
+  if (opportunity.decline_kind || opportunity.lift) {
     return none();
   }
   const hide = opportunity.preview?.trim() || null;

@@ -1871,7 +1871,7 @@
                   "object",
                   "null"
                 ],
-                "description": "Member Soft Try. Mutually exclusive modes: (1) preview+capability complementary offer; (2) accept=offer_id when they accept that Soft Try; (3) decline_kind once|defer|suppress + capability when they decline Soft Try (once=close this offer; defer=not now / not relevant → 7d ignore; suppress=don't suggest this Soft Try again). Never combine preview, accept, and decline_kind. No mutations on a preview-only turn.",
+                "description": "Member Soft Try. Mutually exclusive modes: (1) preview+capability complementary offer; (2) accept=offer_id when they accept that Soft Try; (3) decline_kind once|defer|suppress + capability when they decline Soft Try (once=close this offer; defer=not now / not relevant → 7d ignore; suppress=don't suggest this Soft Try again — may apply with no prior Soft Try when they explicitly refuse proactive Soft Try for that capability); (4) lift=true + capability when they reverse an indefinite Soft Try suppress. Never combine preview, accept, decline_kind, and lift. No mutations on a preview-only turn.",
                 "properties": {
                   "capability": {
                     "type": "string",
@@ -1902,12 +1902,16 @@
                       "defer",
                       "suppress"
                     ],
-                    "description": "Soft Try decline: once=expire this offer (no 30d suppress); defer=ignore 7d; suppress=indefinite Soft Try for that capability."
+                    "description": "Soft Try decline: once=expire this offer (no 30d suppress); defer=ignore 7d; suppress=indefinite Soft Try for that capability (explicit proactive aversion; OK with no prior Soft Try offer)."
                   },
                   "decline": {
                     "type": "string",
                     "maxLength": 36,
                     "description": "Optional Soft Try InteractionOpportunity id or RECENT_OFFERS offer_id when declining a specific open Soft Try."
+                  },
+                  "lift": {
+                    "type": "boolean",
+                    "description": "Preference reversal: lift indefinite Soft Try suppress for capability. Requires capability; mutually exclusive with preview/accept/decline_kind. Pair with filing update/remove of the prior preference."
                   }
                 }
               },

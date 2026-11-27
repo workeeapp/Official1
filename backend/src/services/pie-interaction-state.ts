@@ -770,15 +770,25 @@ export async function applyExplicitSuppressForOpportunityKey(input: {
     },
     orderBy: { updatedAt: "desc" },
   });
+  // B1: known Soft Try soft: keys may create an indefinite ledger with no prior
+  // offer (explicit proactive aversion). Tips / FI / reminder_offer never cold-create.
   if (!prior) {
-    return null;
+    if (!opportunityKey.startsWith(SOFT_TRY_OPPORTUNITY_KEY_PREFIX)) {
+      return null;
+    }
+    const capability = opportunityKey
+      .slice(SOFT_TRY_OPPORTUNITY_KEY_PREFIX.length)
+      .trim();
+    if (!capability) {
+      return null;
+    }
   }
 
   await upsertExplicitSuppressLedger({
     scope: input.scope,
     opportunityKey,
-    kind: (input.kind ?? prior.kind ?? "capability_opportunity") as string,
-    offeredAt: prior.offeredAt,
+    kind: (input.kind ?? prior?.kind ?? "capability_opportunity") as string,
+    offeredAt: prior?.offeredAt ?? now,
     conversationId: input.conversationId,
     now,
   });
@@ -848,11 +858,32 @@ export async function liftExplicitScopedSuppress(input: {
   if (!key) {
     return null;
   }
+  return liftExplicitSuppressForOpportunityKey({
+    scope: input.scope,
+    opportunityKey: key,
+    now,
+  });
+}
+
+/**
+ * B1: Lift indefinite Soft Try suppress for an exact speaker×digital×key,
+ * including ledger-only rows (no prior offered Soft Try required).
+ */
+export async function liftExplicitSuppressForOpportunityKey(input: {
+  scope: Pick<PieStateScope, "employeeId" | "digitalEmployeeId">;
+  opportunityKey: string;
+  now?: Date;
+}): Promise<{ opportunityKey: string } | null> {
+  const now = input.now ?? new Date();
+  const opportunityKey = input.opportunityKey.trim();
+  if (!opportunityKey) {
+    return null;
+  }
   const row = await prisma.interactionOpportunity.findFirst({
     where: {
       employeeId: input.scope.employeeId,
       digitalEmployeeId: input.scope.digitalEmployeeId,
-      opportunityKey: key,
+      opportunityKey,
       suppressIndefinite: true,
     },
     orderBy: { updatedAt: "desc" },

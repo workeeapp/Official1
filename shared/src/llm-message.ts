@@ -764,10 +764,13 @@ export type OpportunityCapability = (typeof OPPORTUNITY_CAPABILITIES)[number];
 export const OPPORTUNITY_DECLINE_KINDS = ["once", "defer", "suppress"] as const;
 export type OpportunityDeclineKind = (typeof OPPORTUNITY_DECLINE_KINDS)[number];
 
-/** One proactive offer, accept of a prior offer, or Soft Try decline. */
+/**
+ * One proactive offer, accept of a prior offer, Soft Try decline, or Soft Try
+ * suppress lift (preference reversal).
+ */
 export interface LlmOpportunity {
   capability?: OpportunityCapability;
-  /** Model-written preview. Not catalog copy. Omitted on accept / decline. */
+  /** Model-written preview. Not catalog copy. Omitted on accept / decline / lift. */
   preview?: string;
   /**
    * Intended target: an existing item id, or the title of a row not saved yet.
@@ -783,12 +786,20 @@ export interface LlmOpportunity {
   decline_kind?: OpportunityDeclineKind;
   /** Optional InteractionOpportunity id or RECENT_OFFERS offer_id. */
   decline?: string;
+  /**
+   * B1: Lift indefinite Soft Try suppress for `capability` (preference reversal).
+   * Mutually exclusive with preview / accept / decline_kind.
+   */
+  lift?: true;
 }
 
 const OPPORTUNITY_ACCEPT_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/** metadata.opportunity — preview, accept, or Soft Try decline (mutually exclusive). */
+/**
+ * metadata.opportunity — preview, accept, Soft Try decline, or Soft Try lift
+ * (mutually exclusive).
+ */
 export function parseOpportunity(
   meta: Record<string, unknown>,
 ): LlmOpportunity | null {
@@ -815,6 +826,12 @@ export function parseOpportunity(
   const subjectRaw =
     typeof record.subject === "string" ? record.subject.trim() : "";
   const subject = subjectRaw ? subjectRaw.slice(0, 200) : undefined;
+
+  // lift must be boolean true when present; other values fail closed.
+  if (record.lift != null && record.lift !== true && record.lift !== false) {
+    return null;
+  }
+  const lift = record.lift === true;
 
   const declineKindRaw =
     typeof record.decline_kind === "string"
@@ -844,8 +861,8 @@ export function parseOpportunity(
   }
 
   if (declineKind) {
-    // Decline path: capability required; never combine with preview / accept.
-    if (!capability || accept || preview) {
+    // Decline path: capability required; never combine with preview / accept / lift.
+    if (!capability || accept || preview || lift) {
       return null;
     }
     return {
@@ -853,6 +870,14 @@ export function parseOpportunity(
       decline_kind: declineKind,
       ...(decline ? { decline } : {}),
     };
+  }
+
+  if (lift) {
+    // Lift path: capability required; never combine with preview / accept / decline.
+    if (!capability || accept || preview || decline) {
+      return null;
+    }
+    return { capability, lift: true };
   }
 
   if (!capability && !accept) {

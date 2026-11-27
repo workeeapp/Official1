@@ -69,7 +69,23 @@ describe("S2 OPPORTUNITY complementary ownership", () => {
     expect(instructions).toMatch(/defer = «לא עכשיו»/);
     expect(instructions).toMatch(/suppress = «אל תציעי לי את זה שוב»/);
     expect(instructions).toMatch(
-      /Never combine preview\|accept with decline_kind/,
+      /Never combine preview\|accept\|decline_kind\|lift/,
+    );
+  });
+
+  it("B1: durable preference vs Soft Try suppress vs lift in OPPORTUNITY", () => {
+    expect(instructions).toMatch(/CAPABILITY PREFERENCE/);
+    expect(instructions).toMatch(
+      /Positive preference alone[\s\S]*FORBIDDEN emitting decline_kind suppress/,
+    );
+    expect(instructions).toMatch(
+      /Explicit proactive aversion[\s\S]*decline_kind:"suppress"/,
+    );
+    expect(instructions).toMatch(
+      /Changed mind \/ preference reversal[\s\S]*lift:true/,
+    );
+    expect(instructions).toMatch(
+      /Ordinary «לא תודה» stays once — never invent a durable filing\/suppress/,
     );
   });
 
