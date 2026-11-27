@@ -538,9 +538,18 @@ export function startWhatsAppSubmissionSweep(): void {
   const tick = async () => {
     try {
       const { sendWhatsAppText } = await import("./whatsapp-send.js");
-      await expireHeldSubmissions((phone, text) =>
-        sendWhatsAppText(phone, text, { ignoreSession: true }),
-      );
+      // Proactive expiry notice: session-gated. Cold phones get no Graph send
+      // (no template queue); the held request is already expired.
+      await expireHeldSubmissions(async (phone, text) => {
+        const result = await sendWhatsAppText(phone, text);
+        if (result !== "sent") {
+          console.error(
+            "WhatsApp submission expiry notify skipped",
+            `result=${result} phone=…${phone.replace(/\D/g, "").slice(-4)}`,
+          );
+        }
+        return result;
+      });
     } catch (error) {
       console.error(
         "WhatsApp submission sweep failed",

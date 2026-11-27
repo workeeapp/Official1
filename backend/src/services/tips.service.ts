@@ -601,7 +601,16 @@ export async function sendTipForUser(
         : "Static tip preview could not substitute placeholders (need sample FACTS)",
     );
   }
-  await sendWhatsAppText(phone, text, { ignoreSession: true });
+  // Admin tip preview: session-gated (no cold free-form bypass).
+  const result = await sendWhatsAppText(phone, text);
+  if (result === "no_session") {
+    throw new ValidationError(
+      "Tips preview phone has no open WhatsApp session (24h window)",
+    );
+  }
+  if (result !== "sent") {
+    throw new ValidationError("Tips preview WhatsApp send failed");
+  }
 }
 
 function audienceMatches(

@@ -274,7 +274,7 @@ export async function sendWhatsAppButtons(
     await sendWhatsAppPayload(
       to,
       (destination) => whatsappButtonsBody(destination, WHATSAPP_BUTTONS_FOLLOWUP_BODY, buttons),
-      { ignoreSession: true },
+      options,
     );
     return textResult;
   }

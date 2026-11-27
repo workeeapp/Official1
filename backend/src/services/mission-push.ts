@@ -78,9 +78,8 @@ export async function pushMissionMessageAsLucy(input: {
   const phone = speaker?.phone?.trim() ?? "";
   if (phone && getEnv().WHATSAPP_ACCESS_TOKEN?.trim()) {
     try {
-      const result = await sendWhatsAppButtons(phone, text, buttons, {
-        ignoreSession: true,
-      });
+      // Proactive: respect Meta 24h session (no ignoreSession bypass).
+      const result = await sendWhatsAppButtons(phone, text, buttons);
       recordWhatsAppEvent(
         "mission_push",
         `result=${result} phone=…${phone.replace(/\D/g, "").slice(-4)}`,

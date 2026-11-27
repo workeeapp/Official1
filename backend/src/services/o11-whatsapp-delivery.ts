@@ -31,9 +31,9 @@ export async function deliverO11WhatsApp(input: {
     // Ledger unavailable — fall through to direct send.
   }
   try {
-    const result = await sendWhatsAppText(input.destination, input.text, {
-      ignoreSession: true,
-    });
+    // Proactive / system: no ignoreSession — cold free-form is unauthorized.
+    // Limitation: no template fallback; attempt stays failed until a later path.
+    const result = await sendWhatsAppText(input.destination, input.text);
     if (attemptId) {
       await completeDeliveryAttempt({
         attemptId,

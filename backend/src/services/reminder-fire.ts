@@ -159,13 +159,13 @@ import {
   listReminderAttachments,
   toChatAttachmentRef,
 } from "./attachment.service.js";
-import { jobMetaFrom } from "./job-meta.js";
 import { nextCandleLighting } from "./jewish.js";
 
 /** Plain one-shot WhatsApp failure: try again after this delay. Not a completion. */
 export const ONE_SHOT_DELIVERY_RETRY_MS = 120_000;
 const ONE_SHOT_DELIVERY_RETRY_CAP = 6;
-const ONE_SHOT_DELIVERY_BACKOFF_MS = 6 * 60 * 60 * 1000;
+/** Transport-fail backoff after retry cap; also parks `no_session` proactive fires. */
+export const ONE_SHOT_DELIVERY_BACKOFF_MS = 6 * 60 * 60 * 1000;
 /**
  * WhatsApp accepted the send, and settlement has not finished.
  * A later tick completes the clock without sending again.
@@ -523,10 +523,44 @@ export async function settleFiredReminder(
   options?: {
     forceDone?: boolean;
     retryWhenFailed?: boolean;
+    /**
+     * Meta 24h window closed — keep active, park with backoff, do not
+     * consume a recurring occurrence or burn one-shot retry attempts.
+     */
+    deferForSession?: boolean;
     /** UWM Phase 4 dual schedule: override recurrence next when set. */
     nextFireAtOverride?: Date | null;
   },
 ): Promise<void> {
+  if (options?.deferForSession === true && !options?.forceDone) {
+    const retryAt = new Date(now.getTime() + ONE_SHOT_DELIVERY_BACKOFF_MS);
+    await prisma.reminder.update({
+      where: { id: reminder.id },
+      data: {
+        status: "active",
+        sendStatus: "failed",
+        sentAt: null,
+        fireAt: retryAt,
+      },
+    });
+    scheduleSoon(retryAt);
+    if (reminder.userId) {
+      await recordAuditEvent({
+        userId: reminder.userId,
+        actorEmployeeId: reminder.actorId,
+        action: "reminder_fire",
+        entityType: "Reminder",
+        entityId: reminder.id,
+        summary: `reminder deferred — WhatsApp session closed: ${reminder.itemLabel ?? reminder.id}`,
+        detail: {
+          sendStatus: "no_session",
+          retryAt: retryAt.toISOString(),
+        },
+      });
+    }
+    return;
+  }
+
   const sentAt = sendStatus === "sent" ? now : null;
   const firedCount = (reminder.occurrencesFired ?? 0) + 1;
   const nextAt = options?.forceDone
@@ -811,6 +845,10 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
     }
     const dests = pingIds(reminder.pingIds);
     const sendResults: boolean[] = [];
+    /** True when at least one WhatsApp dest hit a closed 24h session. */
+    let sawNoSession = false;
+    /** True when at least one WhatsApp dest failed for a non-session reason. */
+    let sawTransportFail = false;
 
     let outboundBody = reminder.messageText;
     let busEtaDefaultBody: string | null = null;
@@ -821,7 +859,11 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
     let uwmNextFireAtOverride: Date | null | undefined = undefined;
     const settleReminder = async (
       status: "sent" | "failed",
-      extra?: { forceDone?: boolean; retryWhenFailed?: boolean },
+      extra?: {
+        forceDone?: boolean;
+        retryWhenFailed?: boolean;
+        deferForSession?: boolean;
+      },
     ) => {
       await settleFiredReminder(reminder, now, status, {
         ...extra,
@@ -1532,9 +1574,8 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
             destDelivered = true;
           } else {
             try {
-              const result = await sendWhatsAppButtons(phone, text, buttons, {
-                ignoreSession: true,
-              });
+              // Proactive free-form: never ignoreSession (Meta 24h window).
+              const result = await sendWhatsAppButtons(phone, text, buttons);
               if (result === "sent") {
                 destDelivered = true;
                 if (attemptId) {
@@ -1544,23 +1585,34 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
                   });
                 }
                 if (files.length > 0) {
-                  const delivered = await deliverAttachmentsToPhone(phone, files, {
-                    ignoreSession: true,
-                  });
+                  const delivered = await deliverAttachmentsToPhone(phone, files);
                   recordWhatsAppEvent(
                     "reminder_files",
                     `sent=${delivered.sent} failed=${delivered.failed}`,
                   );
                 }
-              } else if (attemptId) {
-                await completeDeliveryAttempt({
-                  attemptId,
-                  status: "failed",
-                  lastError: String(result),
-                });
+              } else if (result === "no_session") {
+                sawNoSession = true;
+                if (attemptId) {
+                  await completeDeliveryAttempt({
+                    attemptId,
+                    status: "failed",
+                    lastError: "no_session",
+                  });
+                }
+              } else {
+                sawTransportFail = true;
+                if (attemptId) {
+                  await completeDeliveryAttempt({
+                    attemptId,
+                    status: "failed",
+                    lastError: String(result),
+                  });
+                }
               }
             } catch (error) {
               // Crash/timeout after a possible Graph accept → unknown (no auto-resend).
+              sawTransportFail = true;
               if (attemptId) {
                 await completeDeliveryAttempt({
                   attemptId,
@@ -1582,18 +1634,19 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
             error instanceof Error ? error.message : "unknown",
           );
           try {
-            const result = await sendWhatsAppButtons(phone, text, buttons, {
-              ignoreSession: true,
-            });
+            const result = await sendWhatsAppButtons(phone, text, buttons);
             if (result === "sent") {
               destDelivered = true;
               if (files.length > 0) {
-                await deliverAttachmentsToPhone(phone, files, {
-                  ignoreSession: true,
-                });
+                await deliverAttachmentsToPhone(phone, files);
               }
+            } else if (result === "no_session") {
+              sawNoSession = true;
+            } else {
+              sawTransportFail = true;
             }
           } catch (sendError) {
+            sawTransportFail = true;
             console.error(
               "Reminder WhatsApp failed",
               sendError instanceof Error ? sendError.message : "unknown",
@@ -1604,12 +1657,13 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
       sendResults.push(destDelivered);
     }
 
-    const sendStatus =
+    const allDelivered =
       dests.length > 0 &&
       sendResults.length > 0 &&
-      sendResults.every(Boolean)
-        ? "sent"
-        : "failed";
+      sendResults.every(Boolean);
+    const deferForSession =
+      !allDelivered && sawNoSession && !sawTransportFail;
+    const sendStatus: "sent" | "failed" = allDelivered ? "sent" : "failed";
 
     if (conditionShaAfterSend && sendStatus === "sent") {
       await prisma.reminder.update({
@@ -1656,7 +1710,7 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
         "composeCondition" in reminder ? reminder.composeCondition : null,
       ),
     );
-    if (sendStatus === "failed" && !skipSend) {
+    if (sendStatus === "failed" && !skipSend && !deferForSession) {
       await notifyAskerOfReliableDeliveryFailure({
         reminder,
         employees,
@@ -1665,6 +1719,14 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
         now,
         reason: "delivery_failed",
       });
+    }
+    if (deferForSession) {
+      recordWhatsAppEvent(
+        "reminder_no_session_defer",
+        `id=${reminder.id} item=${reminder.itemLabel}`,
+      );
+      await settleReminder("failed", { deferForSession: true });
+      continue;
     }
     await settleReminder(sendStatus, {
       forceDone:
@@ -1678,6 +1740,86 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
   }
 
   return due.length;
+}
+
+/**
+ * After an inbound opens the Meta 24h window: pull parked session-deferred
+ * (sendStatus=failed, future fireAt) clocks for this speaker forward and let
+ * fireDueReminders / claimDueReminder / DeliveryAttempt dedupe the send.
+ */
+export async function nudgeSessionDeferredReminders(input: {
+  userId: string;
+  employeeId: string;
+  phone: string;
+}): Promise<number> {
+  if (getEnv().NODE_ENV === "test" || !prisma.reminder) {
+    return 0;
+  }
+  const now = new Date();
+  const phone = input.phone.trim();
+  const employeeId = input.employeeId.trim();
+  if (!input.userId.trim() || (!phone && !employeeId)) {
+    return 0;
+  }
+  let rows: Array<{ id: string; pingIds: unknown; fireAt: Date }>;
+  try {
+    rows = await prisma.reminder.findMany({
+      where: {
+        userId: input.userId,
+        status: "active",
+        sendStatus: "failed",
+        fireAt: { gt: now },
+      },
+      select: { id: true, pingIds: true, fireAt: true },
+    });
+  } catch (error) {
+    if (isMissingTableError(error)) {
+      return 0;
+    }
+    throw error;
+  }
+  let nudged = 0;
+  for (const row of rows) {
+    const dests = pingIds(row.pingIds);
+    const targetsSpeaker = dests.some(
+      (dest) =>
+        dest === employeeId ||
+        (phone.length > 0 &&
+          (dest === phone || phonesMatch(dest, phone))),
+    );
+    if (!targetsSpeaker) {
+      continue;
+    }
+    const moved = await prisma.reminder.updateMany({
+      where: {
+        id: row.id,
+        status: "active",
+        sendStatus: "failed",
+        fireAt: { gt: now },
+      },
+      data: { fireAt: now },
+    });
+    if (moved.count === 1) {
+      nudged += 1;
+    }
+  }
+  if (nudged > 0) {
+    recordWhatsAppEvent(
+      "reminder_session_nudge",
+      `user=${input.userId.slice(0, 8)} count=${nudged}`,
+    );
+    scheduleSoon(now);
+    // Same tick: claimDueReminder + DeliveryAttempt prevent duplicate Graph.
+    try {
+      await fireDueReminders(now);
+    } catch (error) {
+      console.error(
+        "Session-nudge fireDueReminders failed",
+        error instanceof Error ? error.message : "unknown",
+      );
+    }
+  }
+  return nudged;
 }
 
 export function scheduleSoon(fireAt: Date): void {

@@ -47,6 +47,7 @@ import {
 } from "./whatsapp-outbound-memory.js";
 import { isKnownShowButtonCommand } from "./show-button-dump.js";
 import { markWhatsAppInbound } from "./whatsapp-window.js";
+import { nudgeSessionDeferredReminders } from "./reminder-fire.js";
 import {
   batchGateInstructionText,
   SHARED_CONTACTS_MARKER,
@@ -845,6 +846,17 @@ async function runWhatsAppTurn(incoming: InboundWhatsAppText[]): Promise<void> {
         }
       }
     }
+    // After speaker is final: re-arm clocks parked for a closed 24h window.
+    void nudgeSessionDeferredReminders({
+      userId: speaker.userId,
+      employeeId: speaker.employeeId,
+      phone: from,
+    }).catch((error) => {
+      console.error(
+        "Session-deferred reminder nudge failed",
+        error instanceof Error ? error.message : "unknown",
+      );
+    });
     const employees = await listEmployeesForUser(speaker.userId);
     const digitals = digitalEmployees(employees);
     const digital = whatsAppDigitalForTurn(
