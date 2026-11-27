@@ -25,11 +25,14 @@ vi.mock("../src/database/prisma.js", () => ({
 }));
 
 import {
+  evaluateValidModelComplementaryOffer,
+  formatSpeakerHelpMemory,
   persistedRowsFromApply,
   presentOpportunityReply,
   settleMemberOpportunity,
   subjectConfirmed,
 } from "../src/services/opportunity.service.js";
+import { tipOpportunityKey } from "../src/services/pie-interaction-state.js";
 
 const userId = "11111111-1111-4111-8111-111111111111";
 const speakerId = "22222222-2222-4222-8222-222222222222";
@@ -306,5 +309,174 @@ describe("opportunity gate", () => {
         },
       ]),
     ).toBe(false);
+  });
+});
+
+describe("S3 model complementary apply gate", () => {
+  const appliedLists = [
+    {
+      capability: "lists" as const,
+      id: itemId,
+      title: "חלב",
+      created: true,
+    },
+  ];
+
+  it("validates post-mutate complementary when apply supports it", () => {
+    expect(
+      evaluateValidModelComplementaryOffer({
+        opportunity: {
+          capability: "share",
+          preview: "רוצה לשתף את הקניות עם עמית?",
+        },
+        mutateRequested: true,
+        applied: appliedLists,
+        member: true,
+      }),
+    ).toEqual({ valid: true, reason: "ok" });
+  });
+
+  it("invalid offer (failed mutate) does not count as valid — tips may fallback", () => {
+    const verdict = evaluateValidModelComplementaryOffer({
+      opportunity: {
+        capability: "share",
+        preview: "רוצה לשתף?",
+      },
+      mutateRequested: true,
+      applied: [],
+      member: true,
+    });
+    expect(verdict.valid).toBe(false);
+    expect(verdict.reason).toBe("mutate_not_applied");
+  });
+
+  it("using capability blocks complementary Soft Try", () => {
+    expect(
+      evaluateValidModelComplementaryOffer({
+        opportunity: {
+          capability: "share",
+          preview: "רוצה לשתף?",
+        },
+        mutateRequested: true,
+        applied: appliedLists,
+        member: true,
+        usingCapabilityIds: new Set(["list_share"]),
+      }).reason,
+    ).toBe("capability_using");
+  });
+
+  it("active tip suppress blocks complementary Soft Try", () => {
+    expect(
+      evaluateValidModelComplementaryOffer({
+        opportunity: {
+          capability: "share",
+          preview: "רוצה לשתף?",
+        },
+        mutateRequested: true,
+        applied: appliedLists,
+        member: true,
+        suppressKeys: new Set([tipOpportunityKey("shopping_adv_share")]),
+      }).valid,
+    ).toBe(false);
+  });
+
+  it("quiet Soft Try without mutate is not a tip-blocking complementary", () => {
+    expect(
+      evaluateValidModelComplementaryOffer({
+        opportunity: {
+          capability: "reminders",
+          preview: "אפשר להזכיר מחר ב־9.",
+        },
+        mutateRequested: false,
+        applied: [],
+        member: true,
+      }),
+    ).toEqual({ valid: false, reason: "not_post_mutate_complementary" });
+  });
+
+  it("settle hides complementary preview when apply support is required but missing", async () => {
+    resetAudit();
+    const result = await settleMemberOpportunity({
+      ...base,
+      requireAppliedSupport: true,
+      applied: [],
+      opportunity: {
+        capability: "share",
+        preview: "לא אחרי כשל",
+        subject: "חלב",
+      },
+    });
+    expect(result.showPreview).toBeNull();
+    expect(result.hidePreview).toBe("לא אחרי כשל");
+    expect(rows).toHaveLength(0);
+  });
+});
+
+describe("SPEAKER_HELP_MEMORY format (S1)", () => {
+  it("emits using, tried, and active tip suppressions only", () => {
+    const block = formatSpeakerHelpMemory({
+      familiarity: [
+        {
+          capabilityId: "shopping_list",
+          tried: true,
+          using: true,
+        },
+        {
+          capabilityId: "tasks_list",
+          tried: true,
+          using: false,
+        },
+        {
+          capabilityId: "filing_store",
+          tried: false,
+          using: false,
+        },
+      ],
+      suppressKeys: [
+        tipOpportunityKey("shopping_basic_add"),
+        "act_followup:reminder_offer:x",
+        "capability_opportunity:tip:",
+      ],
+    });
+    expect(block).toBe(
+      [
+        "SPEAKER_HELP_MEMORY:",
+        "- shopping_list: using",
+        "- tasks_list: tried",
+        "- tip:shopping_basic_add: suppressed",
+      ].join("\n"),
+    );
+    expect(block).not.toMatch(/tip_shown|x\d|counter/i);
+    expect(block).not.toContain("filing_store");
+    expect(block).not.toContain("act_followup");
+  });
+
+  it("returns empty when there is nothing useful", () => {
+    expect(
+      formatSpeakerHelpMemory({
+        familiarity: [
+          { capabilityId: "shopping_list", tried: false, using: false },
+        ],
+        suppressKeys: ["fi_first_try:abc"],
+      }),
+    ).toBe("");
+  });
+
+  it("caps lines without inventing history", () => {
+    const familiarity = Array.from({ length: 12 }, (_, i) => ({
+      capabilityId: `cap_${i}`,
+      tried: true,
+      using: false,
+    }));
+    const block = formatSpeakerHelpMemory({
+      familiarity,
+      maxLines: 3,
+    });
+    expect(block.split("\n")).toEqual([
+      "SPEAKER_HELP_MEMORY:",
+      "- cap_0: tried",
+      "- cap_1: tried",
+      "- cap_2: tried",
+    ]);
   });
 });

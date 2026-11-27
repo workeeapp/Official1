@@ -79,6 +79,25 @@ describe("composeTurnContext", () => {
     expect(text).toContain("gender: male");
   });
 
+  it("S1: injects SPEAKER_HELP_MEMORY after tips and before RECENT_OFFERS", () => {
+    const text = composeTurnContext(
+      parts({
+        tipsContext: "AVAILABLE_TIPS:\n- shopping_basic_add",
+        speakerHelpMemory:
+          "SPEAKER_HELP_MEMORY:\n- shopping_list: using\n- tip:shopping_basic_add: suppressed",
+        recentOffers: "RECENT_OFFERS:\n- offer_id: abc capability: lists",
+      }),
+    );
+    const tipsAt = text.indexOf("AVAILABLE_TIPS:");
+    const helpAt = text.indexOf("SPEAKER_HELP_MEMORY:");
+    const offersAt = text.indexOf("RECENT_OFFERS:");
+    expect(tipsAt).toBeGreaterThanOrEqual(0);
+    expect(helpAt).toBeGreaterThan(tipsAt);
+    expect(offersAt).toBeGreaterThan(helpAt);
+    expect(text).toContain("- shopping_list: using");
+    expect(text).toContain("- tip:shopping_basic_add: suppressed");
+  });
+
   it("P0 A1: injects ASKER_PENDING_INVITES when provided", () => {
     const text = composeTurnContext(
       parts({
@@ -88,6 +107,13 @@ describe("composeTurnContext", () => {
     );
     expect(text).toContain("ASKER_PENDING_INVITES");
     expect(text).toContain("invite_id: aaa");
+  });
+
+  it("S1: omits SPEAKER_HELP_MEMORY when empty", () => {
+    const text = composeTurnContext(
+      parts({ speakerHelpMemory: "", recentOffers: "" }),
+    );
+    expect(text).not.toContain("SPEAKER_HELP_MEMORY");
   });
 
   it("guest receives the same fact blocks as a regular speaker", () => {

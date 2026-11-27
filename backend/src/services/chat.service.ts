@@ -320,11 +320,15 @@ import {
   resolveAndRecordTipsForTurn,
 } from "./tips.service.js";
 import {
+  evaluateValidModelComplementaryOffer,
   formatRecentOffersForSpeaker,
+  formatSpeakerHelpMemoryForSpeaker,
   persistedRowsFromApply,
   presentOpportunityReply,
   settleMemberOpportunity,
+  softTryDisplaySlotTaken,
 } from "./opportunity.service.js";
+import { resolveSpeakerCapabilityFamiliarity } from "./capability-evidence.js";
 import {
   collectCelebrationRemoves,
   runDeleteCelebration,
@@ -1283,7 +1287,7 @@ export function buildLucyInstructions(input: {
           : "SPEAKER_CONTACTS is the speaker's personal phone book. Names there resolve without asking for a number. A registered Workee member in that book (any team) can be a share/assign/message/reminder target the same as Known employees; guests remain view-only.",
         guestSpeaker
           ? ""
-          : "OPPORTUNITY (Members only): silence is the default. A quiet turn is not a request to suggest something. Offer only when this turn's live facts or the current conversation show a clear benefit for this speaker. A row that merely lacks a field is not a benefit. When you do: one natural continuation in metadata.opportunity.preview (conditional Hebrew, a concrete preview of a result you can already produce). Set capability to lists, reminders, filing, or share. Leave response as the answer only — do not repeat the preview there, do not use metadata.tips for it, and do not emit a save. If RECENT_OFFERS already lists that capability, stay silent. Prospects do not emit opportunity. When the speaker accepts that specific preview, emit the normal action for that capability and metadata.opportunity.accept set to that offer_id. A new request they started on their own has no accept id.",
+          : "OPPORTUNITY (Members only): silence is the default — not every act needs a follow-up offer; there is no quota and no duty to promote capabilities. A quiet turn is not a request to suggest something. Same contextual judgment for first discovery and ongoing use (not a catalog, not a forced demo). CHANNEL SPLIT (critical): response / responses = only the ordinary answer to the speaker (what you did / asked to finish the request). A complementary Soft Try is NEVER written in response — only in metadata.opportunity.preview (+ capability). After a mutate you emit THIS turn: if EMPLOYEE_SAVED_DATA + SPEAKER_HELP_MEMORY show one complementary next step that truly helps → set metadata.opportunity.preview (conditional Hebrew, a concrete preview of a result you can already produce) + capability lists|reminders|filing|share, and keep that preview OUT of response; otherwise opportunity null and stay silent about extra offers. FORBIDDEN: putting «רוצה לשתף…» / «רוצה שאוסיף…» / any complementary yes-offer wording in response or responses when it belongs in opportunity.preview; FORBIDDEN repeating the preview in response; FORBIDDEN inventing a complementary offer when none is valid. FORBIDDEN re-offering what SPEAKER_HELP_MEMORY marks using / tip:…: suppressed, or a capability already listed in RECENT_OFFERS. Complementary is yours via opportunity.preview only — not a tip key and not metadata.tips (AVAILABLE_TIPS / tip ladder are system fallback only). Soft Try on a quiet turn with no mutate stays the same: offer only when live facts or this conversation show a clear benefit; a row that merely lacks a field is not a benefit; still use opportunity.preview only (never response). Do not emit a save for the offer. Prospects do not emit opportunity. When the speaker accepts that specific preview, emit the normal action for that capability and metadata.opportunity.accept set to that offer_id. A new request they started on their own has no accept id.",
         guestSpeaker
           ? ""
           : "RECENT_OUTBOUND is the latest reminder/scheduled message YOU already sent to this speaker (includes reminder_id of that clock series). If they ask about מה ששלחת / הסיכום / ההודעה האחרונה / מה שכתבת about that digest, use that text and talk to THIS speaker. Do not claim you sent nothing when it is listed. Do not resend unless they ask. FORBIDDEN: invent דני (or any other person) as who to ask/send — example names are not real; only message someone the speaker named this turn. Snooze / תזכירי לי בעוד / עוד פעם / בעוד X / «נדנדי לי…» about that block → Option B ONLY: YOUR «לשלוח נדנוד…» task + ONE new one-shot reminders.add (in≈10 minutes / REMINDER_SNOOZE) ping=speaker; reminders.add item/text = RECENT_OUTBOUND.item / original chore ONLY (FORBIDDEN «לשלוח נדנוד» inside the clock title) — FORBIDDEN mutating the source series fireAt/recurrence; FORBIDDEN speaker-wrapper lists.add for the chore. Bare נדנדי לי שוב right after that outbound = same Option B for that item. Do not revive a done clock — add a new one-shot. Missing delay → ASK כמה. CRITICAL EXCLUSION: «סמן כבוצע» / «סמן כבוצע: <title>» after that outbound is Done (occurrence_done / interval ack / lists.remove) — FORBIDDEN routing Mark-done into snooze / לשלוח נדנוד / reminders.add one-shot / REMINDER_SNOOZE. STOP SERIES right after that outbound: bare «אל תזכירי לי» / «אל תזכירי לי יותר» / «תפסיקי» / «תפסיקי להזכיר לי את זה» / «בטלי» / «את זה» (no other chore named) → reminders.remove with RECENT_OUTBOUND.reminder_id copied exactly (see STOP SERIES / RIGHT AFTER PING) — FORBIDDEN inventing an id or guessing by title; FORBIDDEN blanket ASK when reminder_id is present.",
@@ -1462,7 +1466,7 @@ function workerTargetingInstructions(
     "WATCH («תעדכני אותי אם…» / «תבדקי לי אם…»): lists tasks on YOU (targets:[YOUR display name] REQUIRED — FORBIDDEN empty targets; FORBIDDEN speaker/personal tasks «לעקוב…»; engine will not keep speaker ownership for Lucy-owned watches) + reminders compose:true with compose_source/place/compose_condition (+ compose_aspects when mashov/smartschool). Types: market_price | weather_rain | weather_changed | mashov_new | smartschool_new | market_change_compare | expr | field_changed | bus_eta | flight_eta | flight_changed | web_monitor (open-domain; see WEB MONITOR). COMBINED ASK («תעקבי אחרי SOLT וגם תוסיפי לי לקנות חלב» / watch + shopping|tasks chore): when the watch condition is already known (price/op/threshold spoken THIS turn or clear from prior turn) → SAME TURN emit BOTH the WATCH (Lucy tasks + compose_condition reminder) AND the ordinary chore/shopping add — FORBIDDEN dropping the WATCH to only ask a clarifying question; FORBIDDEN emitting only the chore. Ask for the missing threshold ONLY when the watch condition itself is incomplete; still emit the ordinary chore that turn when it is complete. SAME TURN: emit live weather/market/mashov/smartschool/flights sample ACTION + responses = short watch ack ONLY — FORBIDDEN inventing live numbers in that ack; server appends the real quote/facts as a 2nd message prefaced «לידיעתך כרגע…». Server stamps baseline only — first condition check is the next poll (never fire immediately on create). No spoken time → recurrence {freq:\"interval\",interval:5,unit:\"minutes\"} (FORBIDDEN ask מתי; FORBIDDEN defaulting to hourly). bus_eta / flight_eta (≤60m window) / flight_changed → every 2–5 minutes OK; flight_eta with hours_before → every 15 minutes OK. Condition MUST be compose_condition JSON, not only the brief. bus_eta / flight_eta / flight_changed keep Self-nudge speaker wrapper (separate recipes); all other WATCH types = Lucy worker only.",
     "WATCH ONCE vs RECURRING (two recipes): (1) ONE-SHOT «תעדכני אותי כששער הדולר מעל 3» → watch_once:true (or omit); poll cadence every 5 min if no spoken time; when condition holds server sends once then deletes YOUR worker task. (2) RECURRING «תעדכני כל פעם ששער הדולר מעל 3» → watch_once:false (REQUIRED) + interval recurrence (default 5 min); each poll while true → send then sleep until next interval. (3) RECURRING SCHEDULED «תעדכני אותי כל בוקר ב־8 אם שער הדולר מעל 3» → watch_once:false + recurrence {freq:\"daily\",time:\"08:00\"} + compose_condition; same level send-then-sleep. weather_changed + watch_once for «כשמזג האוויר משתנה». mashov_new recurring: compose_aspects [grades,behavior,homework,absences,messages] when they asked broadly. smartschool_new recurring: compose_aspects [homework,behavior,messages] when broad. market_change_compare e.g. {type:\"market_change_compare\",left:\"דולר\",right:\"יורו\",op:\"gt\",metric:\"daily_change_pct\",left_day_offset:0,right_day_offset:-1}.",
     "MARKET PRICE WATCH INTENT: (A) Target arrival — «תתריעי כשהמחיר 20» / «כש־SOLT מגיע ל־20» / alert when price is/reaches X → compose_condition {type:\"market_price\",op:\"eq\",value:X}. Server FORCES watch_once:true (edge, one-shot) and rewrites eq→lte/gte from the live quote (down vs up). FORBIDDEN emitting already-true gte when the live sample is above the target; FORBIDDEN inventing prices in the ack. (B) Explicit condition — «כל עוד מעל 20» / «כשעולה מעל» / «כשיורד מתחת» → emit the exact op (gte/gt/lte/lt); watch_once:false only when they asked recurring while the condition remains true. Recurrence cadence is separate from op direction.",
-    "WATCH DEFERRED ACTIONS (P0): when they explicitly ask to DO a list mutate AFTER the Watch condition («כשהמחיר יורד מתחת ל־100 תוסיפי לקניות» / «וכש… עדכני את הפריט ברשימה») → nest under THAT Watch reminder only: on_trigger_actions:{lists:[{action:\"add\"|\"update\",list_type,list_id? from ESD when known,list_name,items,targets:[],mode:\"static\"}]}. P0 allowlist ONLY owner-self lists.add|lists.update (targets:[] always). Notify-only («רק תעדכני אותי» / «תגידי לי כש…» with no list mutate) → OMIT on_trigger_actions. FORBIDDEN also emitting that deferred work as a top-level lists.add/update on the same turn (would run now). FORBIDDEN inventing deferred Actions they did not ask for. FORBIDDEN share/assign/messages/reminders/missions/directory inside on_trigger_actions.",,
+    "WATCH DEFERRED ACTIONS (P0): when they explicitly ask to DO a list mutate AFTER the Watch condition («כשהמחיר יורד מתחת ל־100 תוסיפי לקניות» / «וכש… עדכני את הפריט ברשימה») → nest under THAT Watch reminder only: on_trigger_actions:{lists:[{action:\"add\"|\"update\",list_type,list_id? from ESD when known,list_name,items,targets:[],mode:\"static\"}]}. P0 allowlist ONLY owner-self lists.add|lists.update (targets:[] always). Notify-only («רק תעדכני אותי» / «תגידי לי כש…» with no list mutate) → OMIT on_trigger_actions. FORBIDDEN also emitting that deferred work as a top-level lists.add/update on the same turn (would run now). FORBIDDEN inventing deferred Actions they did not ask for. FORBIDDEN share/assign/messages/reminders/missions/directory inside on_trigger_actions.",
     "WEB MONITOR (open-domain, generic): ongoing «תעדכני אותי כש… / לפני כל… / כשיש… / אם יתפרסם… / אם ישתנה…» when NO matching live typed feed (market/weather/bus_eta/flight_*/mashov/smartschool) → ONE reminders row with compose:true, watch_once:false, recurrence {freq:\"interval\",interval:3,unit:\"hours\"} (or longer), compose_condition:{type:\"web_monitor\",intent,canonical_query,constraints?,objectives:[{id,kind,minutes_before?,change_aspects?,match_predicate?}],preferred_sources?,evidence_min?}. kinds: discover_new | detect_change | time_before_event (minutes_before required). MULTIPLE objectives allowed in ONE Watch (e.g. discover_new + time_before_event, or discover_new + detect_change) — FORBIDDEN one Watch per future item. canonical_query = self-contained search query. Notify-only → OMIT on_trigger_actions. FORBIDDEN inventing sports_match/concert/tv domain types; FORBIDDEN same-turn web_lookup alone when they asked ongoing monitoring; FORBIDDEN missions.create for plain monitor. Typed live watches still preferred when the request clearly matches them. CREATE-TURN TIMED REMINDER «בדקי מתי האירוע הבא של X ותזכירי לי N לפני» → SAME single web_monitor with discover_new + time_before_event (minutes_before:N); FORBIDDEN schedule_anchor external_event duplicate; FORBIDDEN inventing event ISO/times in spoken; spoken = short ack only («שמרתי מעקב…») — server bootstrap poll + engine notice append the real event/reminder times from DB (or honest «אין מועד מאומת»).",
     "WATCH EXPR (arithmetic on catalog fields): «טמפרטורה בפתח תקווה כפול 2 = 50» → compose_condition {type:\"expr\",compare:\"eq\",left:{op:\"mul\",args:[{field:\"weather.temp_now\",place:\"פתח תקווה\"},{const:2}]},right:{const:50}}; compose_source weather. «יורו + דולר קטן מכ־10» → expr compare approx/lt with market.price fields (symbols יורו/דולר). Ops: add|sub|mul|div|pct. Compare: lt|lte|gt|gte|eq|approx (כ־ → approx). Fields: weather.temp_now|temp_max|temp_min|is_rain; market.price|change_pct|change_abs. «כשהטמפרטורה משתנה» on a number → field_changed {field:\"weather.temp_now\",place:…}. FORBIDDEN putting the math only in the brief.",
     "PLACES (live local): תמצאי לי חשמלאי בפתח תקווה / מסעדות באזור השרון / מה המסעדות באזור שלי / איפה יש חניון ליד הקניון → metadata.places { query, place, near?, geo_mode?: soft_place|area_restrict, aspects, intent:\"business\"|omit }. Soft city (פתח תקווה / בתי קפה בפתח תקווה) → geo_mode omit|soft_place + place + near empty (NOT every city becomes hard). Near a unique saved label from THIS turn's EMPLOYEE_SAVED_DATA / SPEAKER_CONTACTS («ליד העבודה» / «ליד הבית» / «ליד סבתא») → place=that exact label (or id), near empty — server biases from the saved row; FORBIDDEN inventing nicknames not in saved data; FORBIDDEN near=speaker when they named a saved place. Inside-region (באזור השרון / בתוך גוש דן) → geo_mode:area_restrict + place=region + near empty (server locationRestriction; FORBIDDEN near=speaker; FORBIDDEN stale PENDING_LOCATION override). Near-me / clear pin deixis («מכאן» / «מהמיקום ששלחתי» / «כאן» meaning the pin) → near=speaker. «שם» / «ליד המקום הזה» after a place named in recent chat (ignore intervening reminder noise) when that place is the clearer referent and no competing pin → re-emit that place in place, near empty — not automatic near=speaker. When THIS turn has BOTH PENDING_LOCATION and LAST_LIVE_LOCATION and bare «שם»/unclear deixis fits either → ASK (places=null) — FORBIDDEN preferring LAST_LIVE merely because it is AVAILABLE; clear pin OR clear prior-place/name cue → act, do not ask. Parking examples: איפה יש חניון ליד הקניון? / תמצא לי חניה קרובה / איפה אפשר להחנות ליד המסעדה? / יש חניון בתשלום באזור?; ordinary business תמצא לי מסעדה ליד הקניון. Parking-place asks → intent:\"parking\" (server forces included_type parking + parkingOptions; FORBIDDEN inventing public/private ownership): איפה יש חניון ליד הקניון? → { query:\"חניון\", place:\"קניון\"|area, intent:\"parking\" }; תמצא לי חניה קרובה → { query:\"חניה\", near:\"speaker\"|place, intent:\"parking\" }; איפה אפשר להחנות ליד המסעדה? → { query:\"חניה\", place:\"מסעדה\"|area, intent:\"parking\" }; יש חניה חינם באזור? → { query:\"חניה\", place|near, intent:\"parking\", parking_cost:\"free\" }; יש חניון בתשלום באזור? → { query:\"חניון\", place|near, intent:\"parking\", parking_cost:\"paid\" }. מה המסעדות באזור שלי + PENDING_LOCATION → places { query:\"מסעדות\", place:\"\", near:\"speaker\", intent:\"business\"|omit }. Filters via fields (not stuffed into query): open_now:true for פתוח עכשיו; min_rating 0–5 exact (e.g. 4.1) for דירוג מעל X; parking_cost free|paid for חניה חינם/בתשלום (server local-filters ParkingOptions; FORBIDDEN stuffing חינם/בתשלום only into query); included_type ∈ restaurant|cafe|bakery|supermarket|pharmacy|hair_care|parking; radius_meters for near-me bias only (NOT a hard fence). Business attribute aspects only when asked: parking|accessibility|outdoor|children|payment (FORBIDDEN inventing missing attrs as no). יש חניה במסעדה? / attribute of a named business → intent business + aspects [parking], NOT intent parking. LIVE CAPABILITY (F/Q/V/U) before emitting: F = map to structured fields (open_now, min_rating, parking_cost, included_type, intent?, geo_mode?); Q = only search params the Places API supports; V = residual semantic filter when returned fields (name/address/rating/parkingOptions/…) are expected to evidence the ask → require_live_select:true; U = cannot verify (e.g. בטיחות/ownership) → NEVER require_live_select for U alone, NEVER invent verification; disclose the limit in response; if remaining F/Q/V still useful continue (e.g. חניון חינם ובטוח → parking_cost:\"free\" + disclose safety unverified, require_live_select:false); if U blocks any useful answer → explain BEFORE fetch (places=null). Distinguish אין תוצאה במסננים המבוקשים vs לא ניתן לוודא קריטריון שאינו נתמך. FORBIDDEN presenting results as if an unsupported criterion was checked. Named venue address/phone («מה הכתובת של מסעדת צ'אקרה» / «מה הטלפון של …») → places { query: that venue name (incl. מסעדת/בית קפה when spoken), place:\"\"|known city, aspects:[address]|[phone]|[summary] } THIS turn — city optional (server searches ישראל). FORBIDDEN ack-only «בודקת את הכתובת…» without metadata.places (server cannot append a 2nd bubble). Pure ask → responses may be empty; server fills. WITH ack → ack only + places ACTION; server appends places as 2nd message. FORBIDDEN inventing phones/addresses. Missing query → ask; places=null. Category without city («חשמלאי») → ask where OR near=speaker with pin; places=null until place/pin. Near-me without pin → ask to share WhatsApp location.",
@@ -2496,6 +2500,11 @@ export interface TurnContextParts {
    */
   prospectGoalsBrief?: string;
   tipsContext: string;
+  /**
+   * Minimal using / tried / active tip-suppressed facts for contextual help.
+   * Empty when none. Same intelligence for Initial + Ongoing — no separate profile.
+   */
+  speakerHelpMemory?: string;
   /** Open Member previews still inside the cooldown. Empty when none. */
   recentOffers?: string;
   /**
@@ -2553,6 +2562,7 @@ export function composeTurnContext(parts: TurnContextParts): string {
     parts.collabInvites ?? "",
     parts.askerPendingInvites ?? "",
     parts.tipsContext,
+    guest ? "" : (parts.speakerHelpMemory?.trim() ?? ""),
     guest ? "" : (parts.recentOffers ?? ""),
   ]
     .filter(Boolean)
@@ -2876,6 +2886,16 @@ export async function sendChatMessage(input: {
             speakerId: employee.id,
           }),
         )) ?? "");
+  const speakerHelpMemory =
+    guestSpeaker || consultFrom
+      ? ""
+      : ((await withoutFailingTurn("speaker_help_memory_failed", () =>
+          formatSpeakerHelpMemoryForSpeaker({
+            userId: input.userId,
+            speakerId: employee.id,
+            digitalEmployeeId: digital.id,
+          }),
+        )) ?? "");
   const recipientIsProspect =
     !guestSpeaker && (await isUserProspect(input.userId));
   // Invite Opening Context is Prospect first-exposure only — never for Members.
@@ -2952,6 +2972,7 @@ export async function sendChatMessage(input: {
     collabInvites,
     askerPendingInvites,
     tipsContext,
+    speakerHelpMemory,
     recentOffers,
     rulesInInstructions: shouldAttachLucyRuntimeEngine(
       digital,
@@ -6765,13 +6786,74 @@ export async function sendChatMessage(input: {
       suppressKeys: pieState.suppressKeys,
       contextualGates: tipContextualGates,
     };
+    const appliedForOpportunity = persistedRowsFromApply({
+      lists: listMutations,
+      filings: filingMutations,
+      reminders: [
+        ...reminderResult.saved.map((row) => ({
+          id: row.id,
+          title: row.itemLabel || row.item || "",
+          created: true,
+        })),
+        ...(reminderResult.changes ?? [])
+          .filter((row) => row.id)
+          .map((row) => ({
+            id: row.id!,
+            title: row.label || "",
+            created: false,
+          })),
+      ],
+    });
+    const mutateRequested =
+      (metadata.lists?.length ?? 0) > 0 ||
+      (metadata.filing?.length ?? 0) > 0 ||
+      (metadata.reminders?.length ?? 0) > 0 ||
+      (metadata.directory?.length ?? 0) > 0;
+    const memberForOpportunity =
+      !guestSpeaker && !consultFrom && !recipientIsProspect;
+    let usingCapabilityIds: Set<string> | undefined;
+    if (
+      memberForOpportunity &&
+      mutateRequested &&
+      metadata.opportunity?.preview &&
+      !metadata.opportunity.accept
+    ) {
+      const familiarity =
+        (await withoutFailingTurn("opportunity_familiarity_failed", () =>
+          resolveSpeakerCapabilityFamiliarity({
+            userId: input.userId,
+            employeeId: employee.id,
+            digitalEmployeeId: digital.id,
+            now: turnNow,
+          }),
+        )) ?? null;
+      if (familiarity) {
+        usingCapabilityIds = new Set(
+          [...familiarity.values()]
+            .filter((row) => row.using)
+            .map((row) => row.capabilityId),
+        );
+      }
+    }
+    const modelOfferVerdict = evaluateValidModelComplementaryOffer({
+      opportunity: metadata.opportunity ?? null,
+      mutateRequested,
+      applied: appliedForOpportunity,
+      suppressKeys: pieState.suppressKeys,
+      usingCapabilityIds,
+      member: memberForOpportunity,
+    });
+    const validModelOffer = modelOfferVerdict.valid;
+
     // A: PIE tip slot only when a gated next-step tip would actually emit.
-    const tipCandidateAvailable =
+    // Tips stay A+B fallback when the model Soft Try is missing or invalid.
+    const tipPeekEligible =
       guestSpeaker || consultFrom
         ? false
         : ((await withoutFailingTurn("tips_peek_failed", () =>
             hasEligibleTipCandidateForTurn(tipPickInput),
           )) ?? false);
+    const tipCandidateAvailable = tipPeekEligible && !validModelOffer;
 
     const pieDecision = decidePieArbitration({
       conversationId: conversation.id,
@@ -6786,6 +6868,7 @@ export async function sendChatMessage(input: {
         prospectAssignJoinGated ||
         prospectCircuitBreakerTripped,
       tipCandidateAvailable,
+      modelOpportunityAvailable: validModelOffer,
       fiCandidate: fiCandidate
         ? {
             kind: fiCandidate.kind,
@@ -7076,45 +7159,37 @@ export async function sendChatMessage(input: {
     tipTurn.texts.length = 0;
     tipTurn.texts.push(...tipTextsForReply);
 
-    // Soft Try: Member quiet-turn preview. Hide withheld preview from the
-    // spoken reply; append showPreview only after notice composition when the
-    // tip/initiative slot is still free (PIE tip / soft / raise / FI / consent
-    // already occupy the slot).
+    // Soft Try: Member complementary preview. Hide withheld preview from the
+    // spoken reply; append showPreview only when PIE granted the discovery
+    // slot (`allowModelOpportunity`) and no higher initiative already shown.
+    // Invalid Soft Try must not bypass Quiet / cadence / suppress / tip win —
+    // slotTaken always includes !allowModelOpportunity (not only when valid).
+    const complementaryPreviewPending = Boolean(
+      mutateRequested &&
+        metadata.opportunity?.preview?.trim() &&
+        !metadata.opportunity.accept,
+    );
     const opportunityAside =
       (await withoutFailingTurn("opportunity_failed", () =>
         settleMemberOpportunity({
           userId: input.userId,
           speakerId: employee.id,
           digitalEmployeeId: digital.id,
-          member: !guestSpeaker && !consultFrom && !recipientIsProspect,
-          slotTaken:
-            tipTurn.texts.length > 0 ||
-            Boolean(highRiskOffer) ||
-            metadata.confirm === true ||
-            softShownFinal ||
-            raiseShownFinal ||
-            consentShownFinal ||
-            fiShownFinal ||
+          member: memberForOpportunity,
+          slotTaken: softTryDisplaySlotTaken({
+            tipShown: tipTurn.texts.length > 0,
+            highRiskOffer: Boolean(highRiskOffer),
+            confirm: metadata.confirm === true,
+            softShown: softShownFinal,
+            raiseShown: raiseShownFinal,
+            consentShown: consentShownFinal,
+            fiShown: fiShownFinal,
             reminderShown,
-          opportunity: metadata.opportunity ?? null,
-          applied: persistedRowsFromApply({
-            lists: listMutations,
-            filings: filingMutations,
-            reminders: [
-              ...reminderResult.saved.map((row) => ({
-                id: row.id,
-                title: row.itemLabel || row.item || "",
-                created: true,
-              })),
-              ...(reminderResult.changes ?? [])
-                .filter((row) => row.id)
-                .map((row) => ({
-                  id: row.id!,
-                  title: row.label || "",
-                  created: false,
-                })),
-            ],
+            allowModelOpportunity: pieDecision.allowModelOpportunity,
           }),
+          opportunity: metadata.opportunity ?? null,
+          applied: appliedForOpportunity,
+          requireAppliedSupport: complementaryPreviewPending,
         }),
       )) ?? { showPreview: null, hidePreview: null, offerId: null };
     const spokenReply = presentOpportunityReply(workingReply, {
@@ -7156,6 +7231,10 @@ export async function sendChatMessage(input: {
         hide: null,
         show: opportunityAside.showPreview,
       });
+      // Model complementary Soft Try claimed the PIE discovery slot — count cadence.
+      if (pieDecision.allowModelOpportunity) {
+        notePieInitiativeEmitted(conversation.id, turnRef);
+      }
     }
     if (inviteComposeUrl) {
       reply = setEngineWhatsappComposeUrl(reply, inviteComposeUrl);

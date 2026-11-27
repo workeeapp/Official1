@@ -1,0 +1,77 @@
+/**
+ * S2 — Model-led complementary Soft Try ownership in runtime OPPORTUNITY.
+ * Pins prompt behavior only (no Prisma / OpenAI / LIVE).
+ */
+import { describe, expect, it } from "vitest";
+import { buildDefaultEvalFixtures } from "../src/eval/eval-prompt-source.js";
+import { buildLucyInstructions } from "../src/services/chat.service.js";
+
+const { employees, worker } = buildDefaultEvalFixtures("טל", {
+  includeMichal: false,
+});
+const instructions = buildLucyInstructions({
+  digital: worker,
+  employees,
+  speaker: "טל",
+  speakerIsOwner: true,
+  guestSpeaker: false,
+  pendingInvite: null,
+  consultFrom: "",
+});
+
+describe("S2 OPPORTUNITY complementary ownership", () => {
+  it("keeps silence as default and allows choosing nothing", () => {
+    expect(instructions).toContain("OPPORTUNITY (Members only)");
+    expect(instructions).toMatch(/silence is the default/);
+    expect(instructions).toMatch(
+      /not every act needs a follow-up offer|no quota and no duty to promote/,
+    );
+  });
+
+  it("owns post-mutate complementary via opportunity + SPEAKER_HELP_MEMORY", () => {
+    expect(instructions).toMatch(
+      /After a mutate you emit THIS turn:.*SPEAKER_HELP_MEMORY/s,
+    );
+    expect(instructions).toMatch(
+      /metadata\.opportunity\.preview.*capability lists\|reminders\|filing\|share/s,
+    );
+    expect(instructions).toMatch(/otherwise opportunity null/);
+  });
+
+  it("splits response answer vs opportunity.preview (no complementary in response)", () => {
+    expect(instructions).toContain("CHANNEL SPLIT");
+    expect(instructions).toMatch(
+      /complementary Soft Try is NEVER written in response/i,
+    );
+    expect(instructions).toMatch(
+      /FORBIDDEN: putting «רוצה לשתף…»[\s\S]*in response or responses/,
+    );
+    expect(instructions).toMatch(/opportunity\.preview only/);
+  });
+
+  it("forbids re-offer of using / suppressed / RECENT_OFFERS", () => {
+    expect(instructions).toContain(
+      "FORBIDDEN re-offering what SPEAKER_HELP_MEMORY marks using / tip:…: suppressed",
+    );
+    expect(instructions).toContain("RECENT_OFFERS");
+  });
+
+  it("keeps tip ladder as system fallback, not model complementary", () => {
+    expect(instructions).toMatch(
+      /not a tip key and not metadata\.tips|AVAILABLE_TIPS \/ tip ladder are system fallback/,
+    );
+  });
+
+  it("keeps quiet Soft Try without mutate", () => {
+    expect(instructions).toMatch(
+      /Soft Try on a quiet turn with no mutate stays the same/,
+    );
+  });
+
+  it("does not invent a separate Initial vs Ongoing onboarding engine in prompt", () => {
+    expect(instructions).toMatch(
+      /Same contextual judgment for first discovery and ongoing use/,
+    );
+    expect(instructions).not.toMatch(/INITIAL_ONBOARDING_PROFILE|ONGOING_ONBOARDING_STATE/);
+  });
+});

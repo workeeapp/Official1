@@ -46,6 +46,12 @@ export type PieArbitrationDecision = {
   injectInviteDirectPresent: boolean;
   /** Allow tip resolver to emit (still subject to tip next-step filter). */
   allowTipResolve: boolean;
+  /**
+   * Allow post-apply-validated model complementary Soft Try to claim the
+   * discovery slot (same cadence / quiet / priority as tips). Does not bypass
+   * reminder / invite / FI / consent.
+   */
+  allowModelOpportunity: boolean;
   /** Never enable legacy prospect auto-pick. */
   allowProspectAuto: boolean;
   /** Why Quiet / why this pick — for tests and logs. */
@@ -61,6 +67,7 @@ function emptyDecision(
     injectFirstInteraction: false,
     injectInviteDirectPresent: false,
     allowTipResolve: false,
+    allowModelOpportunity: false,
     allowProspectAuto: false,
     ...partial,
   };
@@ -278,6 +285,12 @@ export function decidePieArbitration(input: {
   /** Tip resolver has at least one next-step-eligible candidate ready. */
   tipCandidateAvailable?: boolean;
   /**
+   * Validated model complementary Soft Try (post-ApplyResult). Competes for the
+   * same discovery slot as tips; loses to reminder / invite / FI / consent /
+   * cadence / quiet.
+   */
+  modelOpportunityAvailable?: boolean;
+  /**
    * Soft FI candidate (cold / member). Invite uses inviteDirectPresent instead.
    * Soft FI is discovery — Quiet / open Ask / other Act block it.
    */
@@ -418,6 +431,15 @@ export function decidePieArbitration(input: {
       chosenKind: fiKind,
       injectFirstInteraction: true,
       reason: `first_interaction_${fiKind}`,
+    });
+  }
+
+  // Model complementary Soft Try wins the discovery slot over Tips fallback.
+  if (input.modelOpportunityAvailable) {
+    return emptyDecision({
+      chosenKind: "capability_opportunity",
+      allowModelOpportunity: true,
+      reason: "model_complementary_offer",
     });
   }
 

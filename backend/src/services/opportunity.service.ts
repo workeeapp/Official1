@@ -2,6 +2,12 @@ import { randomUUID } from "node:crypto";
 import type { LlmOpportunity, LlmSpokenBubble, OpportunityCapability } from "@workee/shared";
 import { OPPORTUNITY_CAPABILITIES, parseLlmReply } from "@workee/shared";
 import { prisma } from "../database/prisma.js";
+import { getCapability } from "./capability-catalog.js";
+import {
+  resolveSpeakerCapabilityFamiliarity,
+  type CapabilityFamiliarity,
+} from "./capability-evidence.js";
+import { loadSuppressKeys, tipOpportunityKey } from "./pie-interaction-state.js";
 import {
   setEngineResponse,
   setEngineSpokenBubbles,
@@ -9,6 +15,12 @@ import {
 
 /** Same capability is not offered again inside this window. */
 export const OPPORTUNITY_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
+/** Prefix for tip suppress keys in InteractionOpportunity. */
+const TIP_SUPPRESS_PREFIX = "capability_opportunity:tip:";
+
+/** Hard cap — HELP_MEMORY stays a short fact block, not a history dump. */
+export const SPEAKER_HELP_MEMORY_MAX_LINES = 8;
 
 const OFFER_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -186,6 +198,75 @@ export async function formatRecentOffersForSpeaker(input: {
 }
 
 /**
+ * Minimal SPEAKER_HELP_MEMORY lines from existing familiarity + active tip
+ * suppressions. No counters, tip_shown history, or new tables.
+ */
+export function formatSpeakerHelpMemory(input: {
+  familiarity: Iterable<Pick<CapabilityFamiliarity, "capabilityId" | "tried" | "using">>;
+  suppressKeys?: Iterable<string> | null;
+  maxLines?: number;
+}): string {
+  const max = Math.max(0, input.maxLines ?? SPEAKER_HELP_MEMORY_MAX_LINES);
+  const lines: string[] = [];
+  const fam = [...input.familiarity];
+  for (const row of fam) {
+    if (row.using) {
+      lines.push(`- ${row.capabilityId}: using`);
+    }
+  }
+  for (const row of fam) {
+    if (!row.using && row.tried) {
+      lines.push(`- ${row.capabilityId}: tried`);
+    }
+  }
+  for (const key of input.suppressKeys ?? []) {
+    const raw = String(key ?? "").trim();
+    if (!raw.startsWith(TIP_SUPPRESS_PREFIX)) {
+      continue;
+    }
+    const tipKey = raw.slice(TIP_SUPPRESS_PREFIX.length).trim();
+    if (!tipKey) {
+      continue;
+    }
+    lines.push(`- tip:${tipKey}: suppressed`);
+  }
+  const clipped = lines.slice(0, max);
+  if (clipped.length === 0) {
+    return "";
+  }
+  return ["SPEAKER_HELP_MEMORY:", ...clipped].join("\n");
+}
+
+/** Load using/tried + active tip suppressions for this speaker↔worker. */
+export async function formatSpeakerHelpMemoryForSpeaker(input: {
+  userId: string;
+  speakerId: string;
+  digitalEmployeeId: string;
+  now?: Date;
+}): Promise<string> {
+  const now = input.now ?? new Date();
+  const [familiarity, suppressKeys] = await Promise.all([
+    resolveSpeakerCapabilityFamiliarity({
+      userId: input.userId,
+      employeeId: input.speakerId,
+      digitalEmployeeId: input.digitalEmployeeId,
+      now,
+    }),
+    loadSuppressKeys({
+      scope: {
+        employeeId: input.speakerId,
+        digitalEmployeeId: input.digitalEmployeeId,
+      },
+      now,
+    }),
+  ]);
+  return formatSpeakerHelpMemory({
+    familiarity: familiarity.values(),
+    suppressKeys,
+  });
+}
+
+/**
  * Share counts only when apply proved a saved audience change or a new shared row.
  * Model targets alone are not proof.
  */
@@ -245,6 +326,122 @@ export function persistedRowsFromApply(input: {
   return rows;
 }
 
+/**
+ * Catalog capability ids that mean the Soft Try domain is already routine.
+ * Reuses existing familiarity — no separate Initial/Ongoing profile.
+ */
+const USING_IDS_BY_OPPORTUNITY: Record<
+  OpportunityCapability,
+  readonly string[]
+> = {
+  lists: [
+    "shopping_list",
+    "tasks_list",
+    "custom_list",
+    "meetings_calendar",
+    "standing_tasks",
+  ],
+  share: ["list_share", "directory_share"],
+  filing: ["filing_store", "filing_media"],
+  reminders: ["reminder_one_shot", "reminder_recurring", "reminder_watch"],
+};
+
+/** Applied rows that can support a complementary Soft Try for this capability. */
+export function appliedSupportsComplementaryCapability(
+  capability: OpportunityCapability,
+  applied: readonly PersistedOpportunityRow[],
+): boolean {
+  if (applied.length === 0) {
+    return false;
+  }
+  if (capability === "share") {
+    return applied.some(
+      (row) =>
+        row.capability === "lists" ||
+        row.capability === "share" ||
+        row.capability === "filing",
+    );
+  }
+  if (capability === "lists") {
+    return applied.some((row) => row.capability === "lists");
+  }
+  if (capability === "filing") {
+    return applied.some(
+      (row) => row.capability === "filing" || row.capability === "lists",
+    );
+  }
+  if (capability === "reminders") {
+    return applied.some(
+      (row) =>
+        row.capability === "reminders" || row.capability === "lists",
+    );
+  }
+  return false;
+}
+
+export type ModelComplementaryOfferVerdict = {
+  valid: boolean;
+  reason: string;
+};
+
+/**
+ * Post-ApplyResult gate for a model complementary Soft Try.
+ * Invalid offers must not block Tips A+B fallback.
+ */
+export function evaluateValidModelComplementaryOffer(input: {
+  opportunity: LlmOpportunity | null | undefined;
+  /** True when this turn's ACTION requested a mutate (lists / filing / reminders / directory). */
+  mutateRequested: boolean;
+  applied: readonly PersistedOpportunityRow[];
+  suppressKeys?: ReadonlySet<string> | null;
+  usingCapabilityIds?: ReadonlySet<string> | null;
+  member?: boolean;
+}): ModelComplementaryOfferVerdict {
+  const opportunity = input.opportunity;
+  if (!opportunity || opportunity.accept) {
+    return { valid: false, reason: "no_preview_offer" };
+  }
+  const preview = opportunity.preview?.trim() ?? "";
+  if (!preview || !opportunity.capability) {
+    return { valid: false, reason: "incomplete_opportunity" };
+  }
+  if (input.member === false) {
+    return { valid: false, reason: "not_member" };
+  }
+  if (!input.mutateRequested) {
+    return { valid: false, reason: "not_post_mutate_complementary" };
+  }
+  if (
+    !appliedSupportsComplementaryCapability(
+      opportunity.capability,
+      input.applied,
+    )
+  ) {
+    return { valid: false, reason: "mutate_not_applied" };
+  }
+  const using = input.usingCapabilityIds;
+  if (using && using.size > 0) {
+    const blocked = USING_IDS_BY_OPPORTUNITY[opportunity.capability].some((id) =>
+      using.has(id),
+    );
+    if (blocked) {
+      return { valid: false, reason: "capability_using" };
+    }
+  }
+  const suppress = input.suppressKeys;
+  if (suppress && suppress.size > 0) {
+    for (const capId of USING_IDS_BY_OPPORTUNITY[opportunity.capability]) {
+      const tipKeys = getCapability(capId)?.tipKeys ?? [];
+      for (const tipKey of tipKeys) {
+        if (suppress.has(tipOpportunityKey(tipKey))) {
+          return { valid: false, reason: "tip_suppressed" };
+        }
+      }
+    }
+  }
+  return { valid: true, reason: "ok" };
+}
+
 /** True only when the persisted rows confirm the stored subject. */
 export function subjectConfirmed(
   subject: string,
@@ -270,6 +467,39 @@ function none(hide: string | null = null): OpportunityAside {
 }
 
 /**
+ * Production Soft Try display gate after PIE arbitration.
+ *
+ * Soft Try is an opportunity source — PIE alone authorizes display. Any
+ * higher-priority initiative already shown, or `allowModelOpportunity !== true`
+ * (Quiet / cadence / suppress / reminder / FI / consent / raise / tip win),
+ * must take the slot so settle cannot bypass PIE.
+ */
+export function softTryDisplaySlotTaken(input: {
+  tipShown: boolean;
+  highRiskOffer: boolean;
+  confirm: boolean;
+  softShown: boolean;
+  raiseShown: boolean;
+  consentShown: boolean;
+  fiShown: boolean;
+  reminderShown: boolean;
+  /** PIE decision: Soft Try may claim the discovery slot. */
+  allowModelOpportunity: boolean;
+}): boolean {
+  return (
+    input.tipShown ||
+    input.highRiskOffer ||
+    input.confirm ||
+    input.softShown ||
+    input.raiseShown ||
+    input.consentShown ||
+    input.fiShown ||
+    input.reminderShown ||
+    input.allowModelOpportunity !== true
+  );
+}
+
+/**
  * Gate one Member offer. Does not write lists, filings, or reminders.
  * The preview is shown only after the offer row is stored.
  */
@@ -282,6 +512,11 @@ export async function settleMemberOpportunity(input: {
   opportunity: LlmOpportunity | null;
   applied: PersistedOpportunityRow[];
   now?: Date;
+  /**
+   * When true, a new preview Soft Try requires applied rows that support the
+   * capability (post-mutate complementary). Failed mutate → hide, no store.
+   */
+  requireAppliedSupport?: boolean;
 }): Promise<OpportunityAside> {
   const opportunity = input.opportunity;
   if (!opportunity) {
@@ -341,6 +576,15 @@ export async function settleMemberOpportunity(input: {
 
   if (!opportunity.capability || !hide) {
     return none();
+  }
+  if (
+    input.requireAppliedSupport &&
+    !appliedSupportsComplementaryCapability(
+      opportunity.capability,
+      input.applied,
+    )
+  ) {
+    return none(hide);
   }
   const open = await latestOffer({
     userId: input.userId,

@@ -146,6 +146,53 @@ describe("PIE-1 arbitration", () => {
     expect(decision.reason).toBe("quiet_no_qualified_candidate");
   });
 
+  it("S3: validated model offer wins discovery over tip fallback", () => {
+    const decision = decidePieArbitration({
+      conversationId: CONV,
+      inboundTurnCount: 1,
+      inboundUserText: "תוסיפי חלב",
+      bubbles: [{ text: "הוספתי חלב." }],
+      reminderOfferEligible: false,
+      tipCandidateAvailable: true,
+      modelOpportunityAvailable: true,
+    });
+    expect(decision.chosenKind).toBe("capability_opportunity");
+    expect(decision.allowModelOpportunity).toBe(true);
+    expect(decision.allowTipResolve).toBe(false);
+    expect(decision.reason).toBe("model_complementary_offer");
+  });
+
+  it("S3: reminder still beats model complementary offer", () => {
+    const decision = decidePieArbitration({
+      conversationId: CONV,
+      inboundTurnCount: 1,
+      inboundUserText: "תוסיפי משימה מחר",
+      bubbles: [{ text: "הוספתי." }],
+      reminderOfferEligible: true,
+      tipCandidateAvailable: true,
+      modelOpportunityAvailable: true,
+    });
+    expect(decision.injectReminderOffer).toBe(true);
+    expect(decision.allowModelOpportunity).toBe(false);
+    expect(decision.allowTipResolve).toBe(false);
+  });
+
+  it("S3: quiet preference blocks model complementary like tips", () => {
+    const decision = decidePieArbitration({
+      conversationId: CONV,
+      inboundTurnCount: 1,
+      inboundUserText: "תוסיפי חלב",
+      bubbles: [{ text: "הוספתי." }],
+      reminderOfferEligible: false,
+      tipCandidateAvailable: true,
+      modelOpportunityAvailable: true,
+      preferenceMode: "quiet",
+    });
+    expect(decision.allowModelOpportunity).toBe(false);
+    expect(decision.allowTipResolve).toBe(false);
+    expect(decision.reason).toBe("session_quiet");
+  });
+
   it("«הצג משימות» LIST nav is not a Raise", () => {
     const nav = {
       label: "הצג משימות",
