@@ -7,7 +7,7 @@ alwaysApply: true
 
 These roles sit **on top of** Model → ACTION → Engine. They do not replace that loop, Architecture Simplicity First, or Security.
 
-**Roadmap:** Stage goals for Continuous Onboarding, Proactive Discovery, Tips, Unified Proactive Slot, Memory Evolution, **External Intelligence**, and **Natural Intelligence & Personal Assistant Experience** live in `docs/LUCY_MASTER_ROADMAP.md` — read it before planning related work.
+**Roadmap:** Central objective **Unified Personal Intelligence** (§1.1) plus stage goals for Continuous Onboarding, Proactive Discovery, Tips, Unified Proactive Slot, Memory Evolution, **External Intelligence**, and **Natural Intelligence & Personal Assistant Experience** live in `docs/LUCY_MASTER_ROADMAP.md` — read it before planning related work. Proactive help must not regress established Act flows (§2.1).
 
 ## Unified Contextual Intelligence — Initial + Ongoing Onboarding
 

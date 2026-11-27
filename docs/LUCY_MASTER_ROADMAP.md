@@ -3,10 +3,10 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-28 (NI-Audit complete — read-only; NI implementation not approved)  
+**עדכון אחרון:** 2026-11-28 (Unified Personal Intelligence — roadmap alignment + Unified Intelligence Audit; G4 paused; WIP preserved uncommitted)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
-**סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
+**סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
 
 ---
 
@@ -15,6 +15,23 @@
 Lucy אינה רק מנהלת משימות, תזכורות ורשימות.
 
 Lucy היא עוזרת אישית ומשפחתית חכמה, שמכירה בהדרגה את המשתמש, מבינה את העולם שהוא מנהל, מזהה צרכים והזדמנויות לעזרה, ופועלת בצורה יזומה, אישית ולא מציקה.
+
+### 1.1 Unified Personal Intelligence (מטרת־על מרכזית)
+
+Lucy **אינה** אוסף יכולות מנותקות. היא פועלת כעוזרת אישית אחת שלומדת ברציפות, עם הבנה מאוחדת של כל משתמש.
+
+שש אחריויות מחוברות — **לא** שישה מנועים / מוצרים נפרדים:
+
+| # | אחריות | משמעות |
+|---|--------|--------|
+| 1 | **Understand** | לפרש כוונה, הקשר, צרכים, שגרות, קשיים, העדפות ושינויים מתוך שיחה |
+| 2 | **Remember** | לשמור מידע שימושי, לעדכן ידע קיים, ולהבחין בין עמיד לזמני |
+| 3 | **Know current state** | להבין משימות/רשימות/תזכורות/workflows/יכולות ומידע חיצוני רלוונטי שכבר קיים |
+| 4 | **Act** | לבצע בקשות נכון דרך מנגנונים קיימים, בהרשאה מתאימה, עם מינימום שאלות מיותרות |
+| 5 | **Proactively help** | לזהות צרכים שלא סופקו ולהציע יכולות רלוונטיות ברגע הנכון |
+| 6 | **Learn** | להתאים לפי קבלה, דחייה, תיקונים, התנהגות ונסיבות משתנות |
+
+Conversational Intelligence, Natural Intelligence, Memory Evolution, Soft Try, Tips, Discovery, PIE ו-External Intelligence הם **פנים של אותה מטרה** — לא תוכניות מקבילות שמתחרות זו בזו.
 
 היא צריכה:
 
@@ -27,8 +44,9 @@ Lucy היא עוזרת אישית ומשפחתית חכמה, שמכירה בהד
 - לזכור מידע שימושי ולהשתמש בו בהמשך, בלי לשמור כל אמירה ובלי להפוך כל שיחה לשאלון.
 - להבין ולהשתמש במידע **מחוץ** למה שהמשתמש אמר במפורש ומחוץ למסד הנתונים הפנימי — דרך APIs מחוברים ומודיעין רשת — ולהפוך אותו לעזרה מעשית או לפעולה מאושרת.
 - לדבר כמו עוזרת אישית מודעת־הקשר (טבעיות, אישיות מתונה, הצעות מעשיות בזמן הנכון) — לא כמו צ׳אטבוט כללי או אוסף תבניות.
+- **לשמר ולשפר** התנהגות תפעולית קיימת (קניות, משימות, תזכורות, תיוקים, שיתוף) תוך העמקת האינטליגנציה — ראה §2.1.
 
-**מבחן ההצלחה:** המשתמש מרגיש ש-Lucy מבינה יותר ויותר את חייו, מזהה מה יכול לעזור לו, וחוסכת ממנו מאמץ אמיתי.
+**מבחן ההצלחה:** המשתמש מרגיש ש-Lucy מבינה יותר ויותר את חייו, מזהה מה יכול לעזור לו, וחוסכת ממנו מאמץ אמיתי — בלי שאיבדה את היכולת לבצע בקשות יומיומיות נכון.
 
 ---
 
@@ -45,6 +63,20 @@ Lucy היא עוזרת אישית ומשפחתית חכמה, שמכירה בהד
 9. **Generic by design:** אין לוגיקה ייעודית לפרסונות מסוימות. צלמת, הורה עובד, סטודנט או בעל עסק הם תרחישי בדיקה בלבד. המוצר חייב לעבוד עבור משתמשים ונסיבות שלא הכרנו מראש.
 10. **Evidence before architecture:** אין להוסיף טבלאות, מנועי זיכרון, מנגנוני המלצה או תשתיות Retrieval חדשות ללא Audit והוכחה שהמנגנונים הקיימים אינם מספיקים.
 11. **Provenance & confirmation:** להבחין בין עובדה מאומתת ממקור חיצוני לבין מידע לא ודאי; לכבד הרשאות/הסכמה/גבולות שירות; לא לטעון שפעולה חיצונית בוצעה בלי אישור Backend.
+12. **Unified Personal Intelligence:** כל עבודת Lucy נמדדת מול §1.1 — חיבור Understand→Remember→Know state→Act→Proactive→Learn במנגנונים הקיימים, לא כשכבות מקבילות.
+
+### 2.1 Non-regression of existing capabilities (קריטריון רוחבי מחייב)
+
+יוזמה וזיכרון **משלימים** ביצוע — לא מחליפים אותו ולא מפריעים לו.
+
+כל workstream עתידי (כולל Soft Try / G4, Voice, Tips, G5, EI) חייב לשמר:
+
+- בקשות קניות ברורות («אני צריכה לקנות חלב, ביצים ולחם» / «צריך לקנות X» / «תוסיפי … לקניות») → ACTION קניות קיים; **לא** משימה גנרית, **לא** תזכורת אוטומטית, **לא** Soft Try / שאלה «רוצה רשימת קניות?».
+- משימות, תזכורות, תיוקים, שיתוף ו-multi-turn קיימים ממשיכים לעבוד.
+- Lucy יודעת מה כבר מנוהל למשתמש (ESD) ונמנעת מכפילות פעולות/הצעות.
+- Quiet / suppress / InitiativePreference לא חוסמים בקשה ישירה.
+
+**ראיות נדרשות:** offline + Live production-path עם **מצב DB שנשמר** (לא רק ACTION שהמודל הציע), בנפרד מראיות Soft Try.
 
 עקרונות אלה משלימים (ולא מחליפים) את `.cursor/rules/architecture.mdc`, `model-understands.mdc`, `product-roles.mdc` ו-`security.mdc`.
 
@@ -79,7 +111,7 @@ Lucy צריכה:
 
 ## 3א. Natural Intelligence & Personal Assistant Experience
 
-**סטטוס:** עמוד ליבה מחייב — **NI-Audit הושלם (read-only, 2026-11-28)**. יישום NI **לא מאושר**. ממצאים ב־§7 «NI-Audit». יישום עתידי רק אחרי אישור מפורש (ייתכן שייכנס ל־G4 / Tips / G5 במקום שלב Build נפרד).
+**סטטוס:** עמוד ליבה מחייב תחת **Unified Personal Intelligence (§1.1)** — **NI-Audit הושלם (read-only, 2026-11-28)**; **Unified Intelligence Audit הושלם (2026-11-28)**. יישום NI / G4 **לא מאושר** (G4 מושהה). ממצאים ב־§7. יישום עתידי רק אחרי אישור מפורש.
 
 זו יכולת מוצר מרכזית, לא ליטוש UX אופציונלי. שני מסלולים מחוברים אך נפרדים:
 
@@ -281,7 +313,7 @@ Lucy חייבת להבין ולהשתמש במידע מעבר למה שהמשת�
 - Audit של EmployeeFiling, ESD, HELP_MEMORY, InteractionOpportunity, InitiativePreference וכל מקורות המידע הקיימים (חלקית בוצע ב-P2 audit read-only; יישום רק אחרי אישור).
 - טיפול במידע סותר, תיקונים, מידע שהתיישן ושינויים בחיי המשתמש.
 - בדיקת יכולת השליפה וההזרמה של מידע רלוונטי למודל.
-- **G4 — Soft Try / Personalization:** אחרי G1/G2 ו־NI-Audit findings — לא כמנוע מקביל.
+- **G4 — Soft Try / Personalization:** אחרי G1/G2, NI-Audit ו־Unified Intelligence Audit — לא כמנוע מקביל; כפוף ל־§2.1 non-regression; **מושהה** עד אישור מוצר.
 
 **Conversational Intelligence היא חלק מרכזי משלב זה:** לא רק לשמור מה שהמשתמש ביקש לשמור, אלא ללמוד מתוך שיחות רגילות ולזהות מה עשוי להיות חשוב בעתיד.
 
@@ -483,7 +515,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **NI-Audit הושלם (read-only).** אין משימת יישום פעילה מאושרת. המשימה הבאה = **רק** משימת roadmap שתאושר במפורש (מועמד: **NI-P0 Voice** או **G4 Soft Try personalization** לפי §7 NI-Audit — **לא מאושר**). לא להתחיל יישום NI / G4 / G5 / EI-Audit / G2 P1 ללא אישור.
+**שער פעיל:** **Unified Intelligence Audit הושלם (read-only, 2026-11-28)** + יישור Roadmap ל־**Unified Personal Intelligence** (§1.1 / §2.1). **G4 הושהה** — WIP מקור/פרומפט נשמר uncommitted; **אין** להמשיך יישום בלי אישור מפורש אחרי הסקירה. אין משימת יישום פעילה מאושרת. המשימה הבאה = **רק** אחרי אישור מוצר (ראה המלצת Audit למטה).
 
 **הושלם:**
 
@@ -494,6 +526,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 - **G1 Audit + G1 P0 (סגור, 2026-11-27).**
 - **G2 Audit + G2 P0 (סגור, 2026-11-27).**
 - **NI-Audit (סגור, 2026-11-28)** — ראה §7 «NI-Audit».
+- **Unified Intelligence Audit + Roadmap alignment (סגור, 2026-11-28)** — ראה §7 «Unified Intelligence Audit».
 
 ### G1 — ממצאי Audit (Production Architecture, read-only) — נשמרו
 
@@ -667,18 +700,105 @@ G1/G2 memory ✅; G6 privacy ✅; Conversational Intelligence = אותו עמו�
 | Live `sendChatMessage` | תזכורת ישירה תחת quiet; שיתוף ישיר תחת quiet; הורה Q1/Q2 | P1.3 / P1.4 / P1.6 / P1.7 Parent Q1/Q2 |
 | Fixture צלמת תחת quiet | **לא נבדק במפורש** — נסגר כלא נדרש | — |
 
+### Unified Intelligence Audit — ממצאים (read-only, 2026-11-28)
+
+**היקף:** Audit + יישור Roadmap בלבד. אין שינויי schema. G4 source/prompt WIP קיים ב־working tree **נשמר ולא נכלל** ביחידה זו. **יישום לא מאושר.**
+
+#### 1) מפת ארכיטקטורה והתנהגות (production path)
+
+```text
+Speaker (web / WhatsApp webhook)
+  → sendChatMessage
+  → liveFacts: ESD (lists/tasks/filings/clocks) + HELP_MEMORY + RECENT_OFFERS + session envelope
+  → Model (instructions = worker DB prompt + Lucy runtime extras)
+  → structured ACTION in metadata (lists / filing / reminders / directory / messages / opportunity / …)
+  → Engine apply (Prisma) + PIE arbitration (one initiative slot)
+  → spoken reply (+ Soft Try preview append only when settle allows)
+  → next turn: updated ESD / HELP_MEMORY / suppressions
+```
+
+| אחריות §1.1 | שכבה שמחזיקה אותה היום | חיבור בפועל |
+|-------------|-------------------------|-------------|
+| Understand | Model (+ prompts Stage A / VOICE / soft signals) | שרת **לא** מפרש NL |
+| Remember | EmployeeFiling + ESD; G1/G2 prompts | apply → next-turn facts |
+| Know current state | ESD lists/tasks/clocks + HELP_MEMORY + live domains | מוזרק כל תור |
+| Act | ACTION → employee-records / reminders / … | DDA + authorization ladder |
+| Proactively help | Soft Try (`opportunity.preview`) + Tips (`tip:`) + STRUCTURED LIST OFFER + post-save reminder | PIE בורר; ערוצים עדיין מתחרים |
+| Learn | decline/suppress/lift + HELP_MEMORY using/tried + preference filings | Offline+Live חלקי; Soft Try personalization לא הודגם |
+
+**הבחנה בקשה ישירה מול יוזמה:** Stage A §5 / B-IMPLICIT-SAVE / explicit request → Act עכשיו. Soft Try / STRUCTURED LIST OFFER / Tips → רק כשאין בקשה שממלאת את הצורך. Quiet + soft:suppress חוסמים יוזמה; בקשה ישירה חייבת לעבור (מוכח Offline + Live P1.3/P1.4/P1.6).
+
+#### 2) מטריצת יכולות (ראיות קיימות)
+
+| יכולת | סטטוס | ראיה | הערות |
+|-------|--------|------|--------|
+| Shopping explicit add (`תוסיפי חלב/יוגורט לקניות`) | **working** | Live model corpus `shopping-add-milk` / `shopping-add-yogurt` (ACTION); core-pack 34/34 | בעיקר ACTION; לא תמיד assert DB |
+| Shopping need (`צריך לקנות חלב…`) | **working** (ACTION) | `freeze-f7-need-milk-no-reminder`; adaptive A3 | Multi-item «חלב, ביצים ולחם» + DB persist — **unverified** בסוויטת persist ייעודית (נכתבה, לא רצה) |
+| Shopping bought → remove | **working** | `list-buy-milk` / `list-buy-eggs` | |
+| Tasks / reminders / filing basics | **working** | core-pack + G1/G2 Live | |
+| Durable soft-signal file | **working** | G1 P0 Live | |
+| Filing update / no twin | **working** (prompt) | G2 P0 Live | Engine upsert = P1 מותנה |
+| G6 ambient privacy | **working** | Live Soft Try privacy + DB suites | |
+| Soft Try plumbing / suppress / decline | **working** | P1.3–P1.6 offline+Live | |
+| Soft Try personalization by ESD | **partial / unverified as success** | P1.7: לא הודגם | NI-B1 |
+| List/workflow offer via Soft Try channel | **partial / broken vs contract** | P1.7 prose offers in `response` | NI-B2; STRUCTURED LIST OFFER עדיין `responses` |
+| Soft Try vs post-save reminder slot | **partial** | P1.7 Common/A7 | NI-B3 → G5 |
+| Voice naturalness scored gate | **unverified** | ad-hoc voice QA only | NI-A1 |
+| Tips as supporting channel | **working** (plumbing) | P1.6 | Overhaul לא מאושר |
+| External Intelligence breadth | **partial** | domains קיימים; EI-Audit חסר | |
+| Parallel recommendation engine | **absent (correct)** | source | אין לבנות |
+
+#### 3) דוגמאות הצלחה / כשל (תצפיות קיימות)
+
+**הצלחות:** G1 T1–T8 soft-signal file ללא tracker invent; G2 lifecycle Live; G6 no private-pref leak; Quiet+direct reminder/share; core shopping ACTION cases pass; B-IMPLICIT-SAVE מוגדר ב-prompt לקניות.
+
+**כשלים / פערים שנצפו:** Soft Try לא מותאם להקשרי חיים שונים (P1.7); הצעות רשימה בפרוזה מחוץ ל-`opportunity.preview`; Soft Try שקט כשמשבצת נתפסת ע״י post-save reminder; Voice בלי שערי Live מדורגים; Common Probe זהה בין fixtures (לא רגרסיה בפני עצמה).
+
+#### 4) פערים, שורש, מנגנון קיים
+
+| ID | פער | שורש | מנגנון קיים לתיקון |
+|----|-----|------|---------------------|
+| UPI-R1 | Non-regression shopping/tasks לא תמיד נמדד ב-DB persist בנתיב Live מאוחד | סוויטות ישנות בודקות ACTION | Live persist suite + §2.1 gate |
+| UPI-B1 | Soft Try לא אישי מספיק | שיפוט מודל + תחרות משבצת; PERSONAL CONTEXT חלקי | prompts + ESD/HELP_MEMORY (G4 מותאם) |
+| UPI-B2 | הצעת רשימה מחוץ ל-Soft Try | STRUCTURED LIST OFFER ב-`responses` | channel split → `opportunity.preview` |
+| UPI-B3 | Soft Try מול reminder bubble | PIE לא מאחד את כל הערוצים | G5 |
+| UPI-A1 | טבעיות שיחה | VOICE בלי Live scored gate | NI-P0 |
+| UPI-X1 | EI לא ממופה מקצה לקצה | חסר EI-Audit | EI-Audit אחרי UPI gate |
+
+אין צורך במנוע המלצות / פרופיל / זיכרון מקביל — אותה מסקנת NI-Audit.
+
+#### 5) רצף מוצע (לא מאושר) + תלויות + Acceptance
+
+1. **Gate מוצר:** לאשר היקף יישום אחרי Audit זה (G4 מותאם / NI-P0 / רגרסיית Act-first).  
+2. **Act-first non-regression (§2.1):** Live persist לקניות/משימות/תזכורות/תיוק לפני או כחלק מכל Soft Try work — חובה.  
+3. **G4 מותאם (מועמד):** Soft Try personalization + channel split; **גדר מפורשת** ש-B-IMPLICIT-SAVE קניות לא הופך ל-Soft Try; שמירת WIP קיים לסקירה.  
+4. **NI-P0 Voice (מועמד מקביל/אחרי):** שערי טבעיות.  
+5. **G5** Unified Slot.  
+6. Tips/Onboarding → **EI-Audit** → Pilot Readiness.
+
+Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנת סוג ראיה; §2.1 לא נשבר; אין schema בלי פער מוכח.
+
+#### 6) המלצה לגבי G4
+
+**G4 נשאר מועמד נכון** לממד Soft Try personalization + channel split (NI-B1/B2), **אבל יש להתאים אותו** תחת Unified Personal Intelligence:
+
+- **חובה:** Act-first / shopping non-regression (§2.1) לפני או בתוך אותו unit — לא Soft Try שמחליף ביצוע.
+- **להשהות** המשך יישום עד אישור מוצר אחרי Audit זה.
+- **WIP שהתחיל** (engine quiet-lists Soft Try, PERSONAL CONTEXT G4, shopping persist test) — לשמור לסקירה; לא commit ביחידה זו; לא להרחיב בלי אישור.
+- **G5** נשאר נפרד (תחרות משבצת reminder).
+- **NI-P0** נשאר מועמד נפרד לטבעיות — לא מחליף G4.
+
+**החלטה שדורשת אישור מוצר עכשיו:** האם היחידה הבאה היא (א) G4 מותאם + Act-first persist, (ב) Act-first regression בלבד, (ג) NI-P0 Voice, או (ד) רצף אחר.
+
 ### רצף מוצע הבא (לא מאושר — ממתינים לאישור מפורש)
 
-1. **G6** — הושלם ונסגר.  
-2. **G1 Audit + G1 P0** — הושלמו.  
-3. **G2 Audit + G2 P0** — הושלמו.  
-4. **NI-Audit** — הושלם (read-only).  
-5. **מועמד יישום (לא מאושר):** NI-P0 Voice (טבעיות שיחה + Live gate) **או** G4 Soft Try personalization — ראה המלצות NI-Audit; ייתכן ששניהם בשלבים קיימים ולא Build נפרד.  
-6. **G5** — Unified Proactive Slot / PIE (אחרי שתחרות Soft Try/tips/reminder מיושרת).  
-7. Tips / Continuous Onboarding — Audit ושיפור (אחרי/עם G4).  
-8. External Intelligence + Pilot Readiness לפי תלויות קיימות.
+1. **G6 / G1 / G2 / NI-Audit / Unified Intelligence Audit** — הושלמו (Audits read-only כמצוין).  
+2. **מועמד יישום (לא מאושר):** G4 מותאם (+ §2.1 Act-first) **או** NI-P0 Voice **או** Act-first regression בלבד — לפי החלטת מוצר אחרי Audit זה.  
+3. **G5** — Unified Proactive Slot / PIE.  
+4. Tips / Continuous Onboarding.  
+5. External Intelligence + Pilot Readiness לפי תלויות קיימות.
 
-התוכנית מצטברת: Natural Intelligence **לא** מחליף Conversational Intelligence, Memory Evolution, Discovery, Tips, Unified Slot או External Intelligence.
+התוכנית מצטברת תחת **Unified Personal Intelligence (§1.1)** — Natural Intelligence / Memory / Soft Try / Tips / Slot / EI הם פנים של אותה מטרה, לא תוכניות מתחרות.
 
 **אין להתייחס ל-P1.7 או ל-G6 כתחליף לשלבים הבאים.**
 
@@ -697,6 +817,8 @@ G1/G2 memory ✅; G6 privacy ✅; Conversational Intelligence = אותו עמו�
 - P1.7 Step 6 לא יירוץ; Quiet+Direct נחשב מכוסה מספיק לסגירת P1.7.
 - **G6:** ambient filings speaker-scoped; owner seeAll לא מזרים filings פרטיים של אחרים ל-ESD; Soft Try FORBIDDEN attributing נשאר defense-in-depth.
 - Natural Intelligence = ליבת מוצר; יישום רק אחרי NI-Audit מאושר וממצאים — בלי מנוע המלצות מקביל.
+- **Unified Personal Intelligence (§1.1):** מטרת־על; שש האחריויות מחוברות במנגנונים הקיימים.
+- **Non-regression (§2.1):** יוזמה לא מחליפה ביצוע; קניות/משימות/תזכורות/תיוק נשמרים ונמדדים.
 - **Commit & Version Control Discipline (§6.1):** commits תכופים ביחידות לוגיות אחרי השלמה+בדיקות; Push/Deploy תמיד באישור מפורש נפרד; אין rewrite היסטוריה בלי אישור.
 - **Continuous Roadmap & ONGOING Sync (§6.2):** חובה לעדכן roadmap + `docs/ONGOING.md` + rule gate בכל יחידת עבודה; Audit אינו מאשר יישום אוטומטית.
 
@@ -704,11 +826,13 @@ G1/G2 memory ✅; G6 privacy ✅; Conversational Intelligence = אותו עמו�
 
 - G1 P0 + G2 P0 סגרו תיוק soft signals ומשמעת update/dedup ברמת prompt+Live שנבדק; G2 P1 backend רק עם ראיה חדשה.
 - יש לתאם post-save reminder bubble עם PIE (**G5** Unified Slot).
-- Soft Try personalization עדיין לא הודגם → **G4** (מועמד; לא מאושר) לפי NI-Audit.
+- Soft Try personalization עדיין לא הודגם → **G4 מותאם** (מועמד; **מושהה** עד אישור אחרי Unified Audit).
 - Natural conversation Live gate חסר → **NI-P0 Voice** (מועמד; לא מאושר).
 - Common Probe זהה בין הקשרים — אין לדרוש הבדל מלאכותי; כן לדרוש Soft Try מותאם כשיש ESD שונה (**G4**).
+- Act-first shopping multi-item + DB persist Live suite נכתבה אך **לא רצה** עדיין — פער מדידה (§2.1).
 - External Intelligence: חסר EI-Audit שימוש מלא.
-- NI-Audit סגור; **יישום NI לא מאושר**.
+- NI-Audit + Unified Intelligence Audit סגורים; **יישום לא מאושר**.
+- G4 WIP uncommitted קיים ב־working tree — לשמר; לא לערבב ב־commit תיעוד.
 
 ---
 

@@ -8,7 +8,7 @@ alwaysApply: true
 **Canonical document:** [`docs/LUCY_MASTER_ROADMAP.md`](../../docs/LUCY_MASTER_ROADMAP.md)  
 **Execution mirror:** [`docs/ONGOING.md`](../../docs/ONGOING.md) — current milestone, commits, blockers, single next action (not a parallel roadmap).
 
-Before planning or starting any **new** Lucy product/engineering task (features, evals, prompts, memory, tips, discovery, onboarding, PIE initiatives, **External Intelligence**, **Natural Intelligence / personal assistant experience**, privacy, Soft Try, pilot readiness), **read the master roadmap first** (and check ONGOING for current gate). Treat the master roadmap as the source of truth for vision, architecture principles, stage order, current status, and next task.
+Before planning or starting any **new** Lucy product/engineering task (features, evals, prompts, memory, tips, discovery, onboarding, PIE initiatives, **External Intelligence**, **Natural Intelligence / personal assistant experience**, **Unified Personal Intelligence**, privacy, Soft Try, pilot readiness), **read the master roadmap first** (and check ONGOING for current gate). Treat the master roadmap as the source of truth for vision, architecture principles, stage order, current status, and next task.
 
 Do **not** invent a parallel roadmap or discard prior decisions when focusing on a narrow task.
 
@@ -17,16 +17,17 @@ Do **not** invent a parallel roadmap or discard prior decisions when focusing on
 1. **Cumulative plan** — Keep prior decisions. Narrow tasks must still fit the master vision and stage dependencies.
 2. **Before proposing a task** — Check stage fit, dependencies on earlier stages, and whether the active next task is already set (do not jump ahead).
 3. **Named personas** (photographer, parent, student, small-business owner, …) are **test fixtures only** — never production branching logic.
-4. **Reuse before build** — Prefer EmployeeFiling/ESD, HELP_MEMORY, InteractionOpportunity, InitiativePreference, PIE, existing prompts, and existing **External Lookup / live domains / Compose / Cache / UWM** over new tables, engines, recommendation stacks, or pattern-detection subsystems. UWM is one external source inside External Intelligence — not a replacement for it. Evidence of a real gap is required first; run the relevant Audit (EI-Audit / NI-Audit / P2) before designing new infrastructure.
-5. **Evidence** — Every task needs risk-appropriate tests (offline / integration / Live LLM / production-path / WhatsApp). State what was proven and what was not. Distinguish deterministic PIE/offline / DB evidence from live `sendChatMessage` evidence; do not overstate live Soft Try activation as privacy or personalization proof.
+4. **Reuse before build** — Prefer EmployeeFiling/ESD, HELP_MEMORY, InteractionOpportunity, InitiativePreference, PIE, existing prompts, and existing **External Lookup / live domains / Compose / Cache / UWM** over new tables, engines, recommendation stacks, or pattern-detection subsystems. UWM is one external source inside External Intelligence — not a replacement for it. Evidence of a real gap is required first; run the relevant Audit (EI-Audit / NI-Audit / Unified Intelligence / P2) before designing new infrastructure.
+5. **Evidence** — Every task needs risk-appropriate tests (offline / integration / Live LLM / production-path / WhatsApp). State what was proven and what was not. Distinguish deterministic PIE/offline / DB evidence from live `sendChatMessage` evidence; do not overstate live Soft Try activation as privacy or personalization proof. Prefer **persisted DB state** checks for Act-path regressions (shopping/tasks/reminders/filing), not ACTION-only.
 6. **Commit & Version Control Discipline** — See master roadmap **§6.1**.
 7. **Continuous Roadmap & ONGOING Synchronization** — See master roadmap **§6.2**. **Mandatory on every completed work unit** (audit or implementation); do not wait for a user reminder:
    - Update `docs/LUCY_MASTER_ROADMAP.md` (status, evidence, decisions, gaps, sequencing).
-   - Update `docs/ONGOING.md` (latest milestone, commit, blockers, single next action; label completed / in-progress / proposed / approved).
+   - Update `docs/ONGOING.md` (latest milestone, commit, blockers, single next action; label completed / in-progress / proposed / approved / paused).
    - Update this rule’s **Active gate** when the phase or next authorized work changes.
    - Include those doc updates in the same logical commit when appropriate; leave unrelated work unstaged.
    - Read-only audits may record findings/status but must **not** turn an unapproved recommendation into approved implementation.
 8. **After each task** — Perform rule 7; do not create a second plan document for the same stream.
+9. **Non-regression (§2.1)** — Proactive intelligence must not replace or interfere with established Act flows (shopping, tasks, reminders, filing). Soft Try / Tips / Discovery complement execution.
 
 ## Active gate (do not override casually)
 
@@ -36,8 +37,10 @@ See **§7 סטטוס נוכחי** in the master roadmap and **`docs/ONGOING.md`*
 - **G6 Speaker Privacy Boundary is closed** — ambient filings speaker-scoped; do **not** reopen without new evidence.
 - **G1 Audit + G1 P0 are closed** (`ff1496b`). Soft-signal capture; Live eval passed. Do **not** reopen without new evidence.
 - **G2 Audit + G2 P0 are closed** (`1e9010a`). MEMORY LIFECYCLE prompts; Live eval passed. Do **not** start G2 P1 without new evidence + approval.
-- **NI-Audit is closed** (read-only, 2026-11-28). Verdict: reuse Model/PIE/ESD/HELP_MEMORY/Tips; no parallel recommendation engine. Gaps: scored Voice Live gate (NI-P0) and Soft Try personalization / channel-split (G4); Unified Slot (G5). **NI implementation is not approved.**
-- **No active approved implementation task.** Do **not** start NI-P0, G4, G5, EI-Audit, Tips overhaul, or G2 P1 until the user explicitly approves the next task.
-- Proposed sequence (awaiting approval): NI-P0 Voice and/or G4 Soft Try personalization → G5 → Tips/Onboarding → External Intelligence / Pilot Readiness. May map into existing stages — avoid duplication.
+- **NI-Audit is closed** (read-only, 2026-11-28). Verdict: reuse Model/PIE/ESD/HELP_MEMORY/Tips; no parallel recommendation engine.
+- **Unified Personal Intelligence** is the central product objective (§1.1). **Unified Intelligence Audit is closed** (read-only, 2026-11-28). Verdict: connect existing layers; enforce §2.1 Act-first non-regression; **no new intelligence engine**.
+- **G4 Soft Try personalization is paused** — prior WIP may exist uncommitted; do **not** discard; do **not** resume without explicit approval after product review of the audit.
+- **No active approved implementation task.** Do **not** start/resume NI-P0, G4, G5, EI-Audit, Tips overhaul, G2 P1, or Act-first-only work until the user explicitly approves the next task.
+- Decision pending approval: (א) G4 adjusted + Act-first, (ב) Act-first regression only, (ג) NI-P0 Voice, or (ד) other — see roadmap §7 Unified Intelligence Audit §6.
 
 This rule does **not** replace `architecture.mdc`, `model-understands.mdc`, `product-roles.mdc`, or `security.mdc` — it points to the product/engineering plan those rules sit under.
