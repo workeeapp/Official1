@@ -108,6 +108,16 @@ async function buildProductionLiveFacts(input: {
     where: { id: account.employeeId },
     select: { addressGender: true },
   });
+  const { formatInitiativePreferenceContext, loadInitiativePreference } =
+    await import("../services/pie-interaction-state.js");
+  const speakerInitiative = digitalId
+    ? formatInitiativePreferenceContext(
+        await loadInitiativePreference({
+          employeeId: account.employeeId,
+          digitalEmployeeId: digitalId,
+        }),
+      )
+    : formatInitiativePreferenceContext({ mode: "balanced" });
   return chat.composeTurnContext({
     guestSpeaker: false,
     consultFrom: false,
@@ -137,6 +147,7 @@ async function buildProductionLiveFacts(input: {
     lastLiveLocation: null,
     pendingInvite: null,
     tipsContext: "",
+    speakerInitiative,
   });
 }
 

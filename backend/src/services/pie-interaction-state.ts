@@ -178,6 +178,22 @@ export async function loadInitiativePreference(
   };
 }
 
+/**
+ * P1.2: Thin fact block for model context. Always emits the effective mode
+ * (including default balanced). Does not encode PIE cadence/Quiet rules.
+ */
+export function formatInitiativePreferenceContext(
+  preference: Pick<PiePreferenceState, "mode"> | null | undefined,
+): string {
+  const mode =
+    preference?.mode === "quiet" ||
+    preference?.mode === "proactive" ||
+    preference?.mode === "balanced"
+      ? preference.mode
+      : "balanced";
+  return ["SPEAKER_INITIATIVE:", `mode: ${mode}`].join("\n");
+}
+
 export async function setInitiativePreference(input: {
   scope: PieStateScope;
   mode: InitiativePreferenceMode;

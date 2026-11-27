@@ -145,10 +145,12 @@ import {
   expireOpportunityById,
   findOpenFiOffer,
   findOpenReminderOffer,
+  formatInitiativePreferenceContext,
   isExplicitScopedSuppressUtterance,
   isLiftScopedSuppressUtterance,
   liftExplicitScopedSuppress,
   loadFiInviteEngagement,
+  loadInitiativePreference,
   loadPieStateForTurn,
   raiseOpportunityKey,
   recordOpportunityOffered,
@@ -1341,7 +1343,7 @@ export function buildLucyInstructions(input: {
         formatCapabilityRegistryPromptBlock(
           guestSpeaker ? "guest" : "member",
         ),
-        "LIVE FACTS (this turn only): Saved state — list/filing/reminder/contact rows, field values, urgency, dates, sharing, clocks, open jobs — comes ONLY from this turn's fact blocks in the user message (EMPLOYEE_SAVED_DATA, WORKER_SAVED_DATA, SPEAKER_CONTACTS, TEAM_SCHEDULES, RECENT_OUTBOUND, OPEN_JOBS, SESSION_CLOCK, SPEAKER_ADDRESS). Second-person Hebrew gender comes from SPEAKER_ADDRESS (not chat history). Earlier chat turns and your own prior replies are NOT a source for those values. If chat memory conflicts with this turn's JSON, the JSON wins. A field missing from the JSON (e.g. no urgency) means absent/normal — never resurrect it from an older turn. Chat history is only for the speaker's current intent and unfinished drafts (what they just answered), never for «what is saved». Items can also change outside this chat (a reminder fired, someone bought or removed an item, an edit on the site). Examples: (a) you said «אני צריכה להזכיר לך לקנות חלב», then the task is gone from WORKER_SAVED_DATA → «מה את צריכה לעשות» = nothing open; (b) after lists.update sets urgency to normal, a later «הצג משימות» must NOT wrap that line or append ‼️ even if an earlier turn did.",
+        "LIVE FACTS (this turn only): Saved state — list/filing/reminder/contact rows, field values, urgency, dates, sharing, clocks, open jobs — comes ONLY from this turn's fact blocks in the user message (EMPLOYEE_SAVED_DATA, WORKER_SAVED_DATA, SPEAKER_CONTACTS, TEAM_SCHEDULES, RECENT_OUTBOUND, OPEN_JOBS, SESSION_CLOCK, SPEAKER_ADDRESS, SPEAKER_INITIATIVE). Second-person Hebrew gender comes from SPEAKER_ADDRESS (not chat history). SPEAKER_INITIATIVE.mode quiet|balanced|proactive is this speaker's preferred initiative level with YOU — use it as contextual evidence for how conversationally proactive to be; proactive is not a duty to Soft Try every turn; quiet is not a reason to ignore a direct request; do not invent a different mode. Timing/cadence/slots stay with the engine (PIE) — do not re-implement them. Earlier chat turns and your own prior replies are NOT a source for those values. If chat memory conflicts with this turn's JSON, the JSON wins. A field missing from the JSON (e.g. no urgency) means absent/normal — never resurrect it from an older turn. Chat history is only for the speaker's current intent and unfinished drafts (what they just answered), never for «what is saved». Items can also change outside this chat (a reminder fired, someone bought or removed an item, an edit on the site). Examples: (a) you said «אני צריכה להזכיר לך לקנות חלב», then the task is gone from WORKER_SAVED_DATA → «מה את צריכה לעשות» = nothing open; (b) after lists.update sets urgency to normal, a later «הצג משימות» must NOT wrap that line or append ‼️ even if an earlier turn did.",
         guestSpeaker
           ? ""
           : "Ping clocks only → active_reminders; list NUMBERED 1. 2. 3. (never •). Empty active clocks does not mean you have no reminder jobs — those live in WORKER_SAVED_DATA.",
@@ -2507,6 +2509,11 @@ export interface TurnContextParts {
    * Empty when none. Same intelligence for Initial + Ongoing — no separate profile.
    */
   speakerHelpMemory?: string;
+  /**
+   * P1.2: Effective InitiativePreference mode for this speaker×worker
+   * (quiet|balanced|proactive). Empty for guests/consult. PIE still enforces.
+   */
+  speakerInitiative?: string;
   /** Open Member previews still inside the cooldown. Empty when none. */
   recentOffers?: string;
   /**
@@ -2537,6 +2544,7 @@ export function composeTurnContext(parts: TurnContextParts): string {
   return [
     formatSessionClockContext(parts.now ?? new Date(), factsOnly),
     guest ? "" : formatSpeakerAddressContext(parts.addressGender),
+    guest ? "" : (parts.speakerInitiative?.trim() ?? ""),
     formatEmployeeContext(parts.speakerSnapshot, "EMPLOYEE_SAVED_DATA", factsOnly),
     guest || !parts.workerSnapshot
       ? ""
@@ -2898,6 +2906,19 @@ export async function sendChatMessage(input: {
             digitalEmployeeId: digital.id,
           }),
         )) ?? "");
+  // P1.2: same InitiativePreference PIE already loads later — expose effective
+  // mode to the model this turn (default balanced when no row).
+  const speakerInitiative =
+    guestSpeaker || consultFrom
+      ? ""
+      : formatInitiativePreferenceContext(
+          (await withoutFailingTurn("initiative_preference_failed", () =>
+            loadInitiativePreference({
+              employeeId: employee.id,
+              digitalEmployeeId: digital.id,
+            }),
+          )) ?? { mode: "balanced", source: "default" },
+        );
   const recipientIsProspect =
     !guestSpeaker && (await isUserProspect(input.userId));
   // Invite Opening Context is Prospect first-exposure only — never for Members.
@@ -2975,6 +2996,7 @@ export async function sendChatMessage(input: {
     askerPendingInvites,
     tipsContext,
     speakerHelpMemory,
+    speakerInitiative,
     recentOffers,
     rulesInInstructions: shouldAttachLucyRuntimeEngine(
       digital,
