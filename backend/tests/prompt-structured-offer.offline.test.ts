@@ -53,6 +53,18 @@ describe("STRUCTURED LIST OFFER prompt contract", () => {
     expect(prompt).toMatch(/never a markdown table/);
   });
 
+  it("G4: STRUCTURED LIST OFFER uses Soft Try opportunity.preview channel", () => {
+    expect(prompt).toMatch(
+      /HOW \(G4 Soft Try channel\):[\s\S]*metadata\.opportunity\.preview[\s\S]*capability lists/,
+    );
+    expect(prompt).toMatch(
+      /FORBIDDEN an actionable list-create offer only as ordinary response/,
+    );
+    expect(prompt).toMatch(
+      /Structured-list opportunity without a create request → STRUCTURED LIST OFFER via Soft Try/,
+    );
+  });
+
   it("routes gatherings to COMPLEX EVENTS — no parallel mechanism", () => {
     expect(prompt).toMatch(/GATHERINGS → COMPLEX EVENTS only/);
     expect(prompt).toMatch(/FORBIDDEN a parallel standalone event list/);
@@ -65,8 +77,8 @@ describe("STRUCTURED LIST OFFER prompt contract", () => {
     expect(prompt).toMatch(/emotion without a concrete need for help → B-CONVERSE only; FORBIDDEN save or reminder suggestion this turn\./);
     expect(prompt).toMatch(/emotion alone, with no concrete practical need → empathy only, no offer/);
     expect(prompt).toMatch(/Implicit save never creates a NEW custom list or new columns/);
-    expect(prompt).toMatch(/Scope: this ladder governs creating or updating structured lists; it does not override the existing FILING rule/);
-    expect(prompt).toMatch(/health information stays under SENSITIVE below/);
+    expect(prompt).toMatch(/Scope: this ladder governs creating or updating structured lists; it does not override FILING durable personal \/ family \/ work facts OR DURABLE SOFT SIGNALS/);
+    expect(prompt).toMatch(/health stays under SENSITIVE below/);
     // Durable facts still file the same turn; an existing home is updated rather than always added.
     expect(prompt).toMatch(/Durable facts \(family, address form, address, job, …; health incl\. allergies \/ diet → SENSITIVE\) → file them the same turn when clearly stated \(update the one existing home, otherwise add\)/);
     expect(prompt).toMatch(/Do NOT open a custom list named as the event/);

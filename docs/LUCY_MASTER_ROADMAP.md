@@ -3,7 +3,7 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-28 (Non-regression Impact & Regression Testing Discipline made permanent; G4 remains paused)  
+**עדכון אחרון:** 2026-11-28 (G4-P0a Soft Try personalization closed; Act-first non-regression re-verified)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -112,7 +112,7 @@ Lucy צריכה:
 
 ## 3א. Natural Intelligence & Personal Assistant Experience
 
-**סטטוס:** עמוד ליבה מחייב תחת **Unified Personal Intelligence (§1.1)** — **NI-Audit הושלם (read-only, 2026-11-28)**; **Unified Intelligence Audit הושלם (2026-11-28)**. יישום NI / G4 **לא מאושר** (G4 מושהה). ממצאים ב־§7. יישום עתידי רק אחרי אישור מפורש.
+**סטטוס:** עמוד ליבה מחייב תחת **Unified Personal Intelligence (§1.1)** — **NI-Audit הושלם (read-only, 2026-11-28)**; **Unified Intelligence Audit הושלם (2026-11-28)**; **G4-P0a Soft Try personalization הושלם (2026-11-28)**. יישום NI-P0 / G5 **לא מאושר**. ממצאים ב־§7.
 
 זו יכולת מוצר מרכזית, לא ליטוש UX אופציונלי. שני מסלולים מחוברים אך נפרדים:
 
@@ -314,7 +314,7 @@ Lucy חייבת להבין ולהשתמש במידע מעבר למה שהמשת�
 - Audit של EmployeeFiling, ESD, HELP_MEMORY, InteractionOpportunity, InitiativePreference וכל מקורות המידע הקיימים (חלקית בוצע ב-P2 audit read-only; יישום רק אחרי אישור).
 - טיפול במידע סותר, תיקונים, מידע שהתיישן ושינויים בחיי המשתמש.
 - בדיקת יכולת השליפה וההזרמה של מידע רלוונטי למודל.
-- **G4 — Soft Try / Personalization:** אחרי G1/G2, NI-Audit ו־Unified Intelligence Audit — לא כמנוע מקביל; כפוף ל־§2.1 non-regression; **מושהה** עד אישור מוצר.
+- **G4 — Soft Try / Personalization: G4-P0a הושלם (2026-11-28)** — Soft Try אישי + channel split ל־`opportunity.preview`; כפוף ל־§2.1/§6.3; אין מנוע מקביל. G5 (unified slot) נשאר נפרד.
 
 **Conversational Intelligence היא חלק מרכזי משלב זה:** לא רק לשמור מה שהמשתמש ביקש לשמור, אלא ללמוד מתוך שיחות רגילות ולזהות מה עשוי להיות חשוב בעתיד.
 
@@ -563,7 +563,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **§6.3 Non-regression Impact & Regression Testing Discipline** הוטמע ככלל קבוע (2026-11-28, docs-only). **Act-first Live** נשאר ראיית ייחוס ל־§2.1. **G4 נשאר מושהה** — WIP uncommitted נשמר. אין משימת יישום Soft Try פעילה. המשימה הבאה = **רק** אחרי אישור מוצר (G4 מותאם / NI-P0 / אחר).
+**שער פעיל:** **G4-P0a סגור** (Soft Try personalization + channel split). **§6.3** בתוקף. **אין משימת יישום מאושרת הבאה** — המשימה הבאה = **רק** אחרי אישור מוצר (NI-P0 Voice / G5 / Tips / EI-Audit / אחר).
 
 **הושלם:**
 
@@ -575,8 +575,9 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 - **G2 Audit + G2 P0 (סגור, 2026-11-27).**
 - **NI-Audit (סגור, 2026-11-28)** — ראה §7 «NI-Audit».
 - **Unified Intelligence Audit + Roadmap alignment (סגור, 2026-11-28)** — ראה §7 «Unified Intelligence Audit».
-- **Act-first regression Live (סגור כראיות, 2026-11-28)** — ראה §7 «Act-first»; suite commit `c92a7da`.
+- **Act-first regression Live (סגור כראיות, 2026-11-28)** — ראה §7 «Act-first»; suite commit `c92a7da`; **re-verified 10/10 אחרי G4-P0a**.
 - **§6.3 Non-regression Impact & Regression Testing Discipline (סגור כתיעוד/כללים, 2026-11-28)** — docs + always-apply rule בלבד.
+- **G4-P0a Soft Try personalization (סגור, 2026-11-28)** — ראה §7 «G4-P0a».
 
 ### G1 — ממצאי Audit (Production Architecture, read-only) — נשמרו
 
@@ -773,7 +774,35 @@ G1/G2 memory ✅; G6 privacy ✅; Conversational Intelligence = אותו עמו�
 **השפעת G4 WIP על Act path (inspection, לא discard):**  
 שינויי `opportunity.service` (quiet lists Soft Try / filing→lists / USING_IDS) **לא** משנים apply של shopping. שינוי `chat.service` PERSONAL CONTEXT כולל גדר B-IMPLICIT-SAVE לקניות (מגן על Act). **אין** רגרסיה שנצפתה; **אין** תיקון Production שנדרש מממצא זה.
 
-**לא בוצע:** commit של מקור G4; Push/Deploy; הרחבת Soft Try.
+**לא בוצע אז:** commit של מקור G4; Push/Deploy; הרחבת Soft Try. *(G4-P0a הושלם ביחידה נפרדת — ראה למטה.)*
+
+### G4-P0a — Soft Try personalization + channel split (2026-11-28)
+
+**משימה מאושרת:** G4-P0a תחת §2.1 + §6.3. אין G5 / NI-P0 / מנוע חדש.
+
+**יישום (Production path):**
+- `opportunity.service`: quiet `lists` Soft Try; filing→lists applied support; `USING_IDS.lists` = `custom_list` only.
+- `chat.service`: PERSONAL CONTEXT (G4) + B-IMPLICIT-SAVE shopping fence; familiarity resolve גם ל־quiet lists Soft Try.
+- `LLM.config.json`: STRUCTURED LIST HOW → `opportunity.preview` channel; DURABLE SOFT SIGNALS Soft Try carve-out; Stage D Soft Try wording.
+
+**סוויטות:**
+| Suite | Result | Notes |
+|-------|--------|--------|
+| Offline engine/prompt (`opportunity.offline`, `prompt-structured-offer`, `user-context-p1`) | **71/71** | quiet lists Soft Try; shopping familiarity ≠ block; custom_list/suppress gates; HOW channel |
+| Live G4 `g4-soft-try-personalization.live-sendchat.eval-db.test.ts` | **6/6** | דוח: `backend/scripts/.tmp-g4-soft-try-personalization-live.json` |
+| Non-regression `shopping-intent-persist` (§6.3) | **10/10** | אחרי שינויי G4; Act-first נשמר |
+
+**ראיות Live להתאמה אישית (שני fixtures):**
+| Fixture | Soft Try preview (capability `lists`) |
+|---------|----------------------------------------|
+| photographer | מעקב לקוחות חתונה / תשלומים |
+| employed_parent | רשימת אירוע כיתה / מי מביא |
+
+**Acceptance:** channel split (`opportunity.preview`); אין Soft Try create כשקיימת רשימה מתאימה; one-off לא → workflow Soft Try; silence OK; `soft:lists` suppress נשמר; Shopping Act תקין.
+
+**לא הורץ ביחידה זו:** NI-P0 Voice; G5 slot; full WhatsApp E2E; G1/G2/G6 reopen (מעבר ל־smoke דרך shopping/filing ב־Act suite); Tips overhaul; EI-Audit.
+
+**לא בוצע:** Push / Deploy.
 
 ### Unified Intelligence Audit — ממצאים (read-only, 2026-11-28)
 
@@ -902,13 +931,12 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 
 - G1 P0 + G2 P0 סגרו תיוק soft signals ומשמעת update/dedup ברמת prompt+Live שנבדק; G2 P1 backend רק עם ראיה חדשה.
 - יש לתאם post-save reminder bubble עם PIE (**G5** Unified Slot).
-- Soft Try personalization עדיין לא הודגם → **G4 מותאם** (מועמד; **מושהה** עד אישור אחרי Unified Audit).
+- Soft Try personalization (**G4-P0a סגור**) — הודגם Live עם ≥2 הקשרים + channel split; G5 unified slot עדיין פתוח.
 - Natural conversation Live gate חסר → **NI-P0 Voice** (מועמד; לא מאושר).
-- Common Probe זהה בין הקשרים — אין לדרוש הבדל מלאכותי; כן לדרוש Soft Try מותאם כשיש ESD שונה (**G4**).
-- **Act-first Live עבר** (`shopping-intent-persist` 10/10) — פער מדידה UPI-R1 נסגר כראיות; אין תיקון Production נדרש מממצא זה.
+- Common Probe זהה בין הקשרים — אין לדרוש הבדל מלאכותי; Soft Try מותאם כשיש ESD שונה **הוכח ב־G4-P0a**.
+- **Act-first Live עבר** (`shopping-intent-persist` 10/10) — גם כ־Non-regression אחרי G4-P0a.
 - External Intelligence: חסר EI-Audit שימוש מלא.
-- NI-Audit + Unified Intelligence Audit סגורים; **יישום Soft Try/NI לא מאושר**.
-- G4 WIP uncommitted קיים ב־working tree — לשמר; לא לערבב ב־commit תיעוד Act-first.
+- NI-Audit + Unified Intelligence Audit סגורים; **יישום NI-P0 / G5 לא מאושר**.
 
 ---
 

@@ -412,6 +412,86 @@ describe("S3 model complementary apply gate", () => {
     ).toEqual({ valid: false, reason: "not_post_mutate_complementary" });
   });
 
+  it("G4: quiet lists Soft Try is valid without mutate (STRUCTURED LIST OFFER)", () => {
+    expect(
+      evaluateValidModelComplementaryOffer({
+        opportunity: {
+          capability: "lists",
+          preview: "רוצה רשימת מעקב תשלומי לקוחות?",
+        },
+        mutateRequested: false,
+        applied: [],
+        member: true,
+      }),
+    ).toEqual({ valid: true, reason: "ok" });
+  });
+
+  it("G4: filing applied supports post-mutate lists Soft Try", () => {
+    expect(
+      evaluateValidModelComplementaryOffer({
+        opportunity: {
+          capability: "lists",
+          preview: "רוצה רשימת חלוקת הבאות לאירועי בית הספר?",
+        },
+        mutateRequested: true,
+        applied: [
+          {
+            capability: "filing",
+            id: itemId,
+            title: "קושי מתמשך",
+            created: true,
+          },
+        ],
+        member: true,
+      }),
+    ).toEqual({ valid: true, reason: "ok" });
+  });
+
+  it("G4: shopping_list familiarity does not block lists Soft Try", () => {
+    expect(
+      evaluateValidModelComplementaryOffer({
+        opportunity: {
+          capability: "lists",
+          preview: "רוצה רשימת מעקב תשלומים?",
+        },
+        mutateRequested: false,
+        applied: [],
+        member: true,
+        usingCapabilityIds: new Set(["shopping_list", "tasks_list"]),
+      }),
+    ).toEqual({ valid: true, reason: "ok" });
+  });
+
+  it("G4: custom_list using blocks lists Soft Try", () => {
+    expect(
+      evaluateValidModelComplementaryOffer({
+        opportunity: {
+          capability: "lists",
+          preview: "רוצה רשימת מעקב תשלומים?",
+        },
+        mutateRequested: false,
+        applied: [],
+        member: true,
+        usingCapabilityIds: new Set(["custom_list"]),
+      }).reason,
+    ).toBe("capability_using");
+  });
+
+  it("G4: soft:lists suppress blocks quiet lists Soft Try", () => {
+    expect(
+      evaluateValidModelComplementaryOffer({
+        opportunity: {
+          capability: "lists",
+          preview: "רוצה רשימת מעקב?",
+        },
+        mutateRequested: false,
+        applied: [],
+        member: true,
+        suppressKeys: new Set([softTryOpportunityKey("lists")]),
+      }),
+    ).toEqual({ valid: false, reason: "soft_try_suppressed" });
+  });
+
   it("settle hides complementary preview when apply support is required but missing", async () => {
     resetAudit();
     const result = await settleMemberOpportunity({

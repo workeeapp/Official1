@@ -204,13 +204,26 @@ describe("P1.1 PERSONAL CONTEXT prompt (generic)", () => {
       /Missing or empty personal context → do not invent/,
     );
     expect(instructions).toMatch(
-      /do not Soft Try merely because a capability exists/,
+      /do not Soft Try merely because a capability exists|do not invent needs or Soft Try merely because a catalog capability exists/,
     );
     expect(instructions).toMatch(
       /FORBIDDEN attributing another member's private preference/,
     );
     expect(instructions).toMatch(
       /same Soft Try is fine when both contexts support it/,
+    );
+  });
+
+  it("G4: PERSONAL CONTEXT teaches channel split + Act-first shopping fence", () => {
+    expect(instructions).toMatch(/PERSONAL CONTEXT \(Members, Soft Try \/ complementary — G4\)/);
+    expect(instructions).toMatch(
+      /B-IMPLICIT-SAVE[\s\S]*built-in קניות is never a Soft Try create subject/,
+    );
+    expect(instructions).toMatch(
+      /List\/workflow creation Soft Try = opportunity\.preview \+ capability lists only/,
+    );
+    expect(instructions).toMatch(
+      /Soft Try on a quiet turn with no mutate: allowed for capability lists when STRUCTURED LIST OFFER BAR is met/,
     );
   });
 

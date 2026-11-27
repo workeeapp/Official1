@@ -46,10 +46,10 @@ See **§7 סטטוס נוכחי** in the master roadmap and **`docs/ONGOING.md`*
 - **G2 Audit + G2 P0 are closed** (`1e9010a`). MEMORY LIFECYCLE prompts; Live eval passed. Do **not** start G2 P1 without new evidence + approval.
 - **NI-Audit is closed** (read-only, 2026-11-28). Verdict: reuse Model/PIE/ESD/HELP_MEMORY/Tips; no parallel recommendation engine.
 - **Unified Personal Intelligence** is the central product objective (§1.1). **Unified Intelligence Audit is closed** (read-only, 2026-11-28).
-- **Act-first regression Live evidence is closed** (2026-11-28): `shopping-intent-persist` **10/10** (suite commit `c92a7da`).
+- **Act-first regression Live evidence is closed** (2026-11-28): `shopping-intent-persist` **10/10** (suite `c92a7da`); **re-verified 10/10 after G4-P0a**.
 - **§6.3 Non-regression Impact & Regression Testing Discipline is permanent** (docs + this rule; 2026-11-28).
-- **G4 Soft Try personalization is paused** — prior WIP may exist uncommitted; do **not** discard; do **not** resume without explicit approval.
-- **No active approved implementation task.** Do **not** start/resume NI-P0, G4, G5, EI-Audit, Tips overhaul, or G2 P1 until the user explicitly approves the next task.
-- Decision pending approval: (א) G4 adjusted under §2.1/§6.3, (ב) NI-P0 Voice, or (ג) other — see roadmap §7.
+- **G4-P0a Soft Try personalization is closed** (2026-11-28) — contextual Soft Try via `opportunity.preview`; Live 6/6; do **not** reopen without new evidence.
+- **No active approved implementation task.** Do **not** start NI-P0, G5, EI-Audit, Tips overhaul, or G2 P1 until the user explicitly approves the next task.
+- Decision pending approval: (א) NI-P0 Voice, (ב) G5 Unified Slot, or (ג) other — see roadmap §7.
 
 This rule does **not** replace `architecture.mdc`, `model-understands.mdc`, `product-roles.mdc`, or `security.mdc` — it points to the product/engineering plan those rules sit under.

@@ -2,8 +2,8 @@
  * Shared helpers for non-destructive real-provider eval-db suites.
  * Never logs secrets. Does not wipe GTFS.
  *
- * Includes helpers required by Act-first shopping-intent persist Live suites
- * (wireLucy / recording / DB persist readers).
+ * Shared helpers for Act-first + G4 Soft Try personalization Live suites
+ * (wireLucy / recording / Soft Try+tip readers / DB persist readers).
  */
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -198,6 +198,28 @@ export async function softTryOffersSince(
   });
 }
 
+export async function tipKeysOfferedSince(
+  employeeId: string,
+  digitalId: string,
+  since: Date,
+): Promise<string[]> {
+  const rowsDb = await prisma.interactionOpportunity.findMany({
+    where: {
+      employeeId,
+      digitalEmployeeId: digitalId,
+      kind: "capability_opportunity",
+      opportunityKey: { startsWith: "capability_opportunity:tip:" },
+      offeredAt: { gte: since },
+    },
+    select: { opportunityKey: true, capabilityId: true },
+  });
+  return rowsDb.map(
+    (r) =>
+      r.capabilityId?.trim() ||
+      r.opportunityKey.replace(/^capability_opportunity:tip:/, ""),
+  );
+}
+
 /** Active speaker filings (deleted_at null) for persistence checks. */
 export async function listLiveFilings(employeeId: string): Promise<
   Array<{ id: string; itemName: string; itemInfo: string }>
@@ -275,6 +297,27 @@ export async function listLiveTaskTitles(
       return name;
     })
     .filter(Boolean);
+}
+
+/** Lines under SPEAKER_HELP_MEMORY in a liveFacts block (empty if absent). */
+export function helpMemoryLines(liveFacts: string): string[] {
+  const lines = liveFacts.split(/\r?\n/);
+  const start = lines.findIndex((l) => l.trim() === "SPEAKER_HELP_MEMORY:");
+  if (start < 0) {
+    return [];
+  }
+  const out: string[] = [];
+  for (let i = start + 1; i < lines.length; i += 1) {
+    const line = lines[i]!;
+    if (!line.trim()) {
+      break;
+    }
+    if (/^[A-Z][A-Z0-9_]+:\s*$/.test(line) || /^[A-Z][A-Z0-9_]+: /.test(line)) {
+      break;
+    }
+    out.push(line);
+  }
+  return out;
 }
 
 /** One model createResponse as seen by the recording wrapper (pre-engine). */

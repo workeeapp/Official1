@@ -385,13 +385,10 @@ export const USING_IDS_BY_OPPORTUNITY: Record<
   OpportunityCapability,
   readonly string[]
 > = {
-  lists: [
-    "shopping_list",
-    "tasks_list",
-    "custom_list",
-    "meetings_calendar",
-    "standing_tasks",
-  ],
+  // G4: Soft Try capability `lists` is for a *new custom tracker/workflow*.
+  // Shopping/tasks familiarity must not blanket-block that offer; only an
+  // already-using custom_list suppresses proactive lists Soft Try.
+  lists: ["custom_list"],
   share: ["list_share", "directory_share"],
   filing: ["filing_store", "filing_media"],
   reminders: ["reminder_one_shot", "reminder_recurring", "reminder_watch"],
@@ -452,7 +449,11 @@ export function appliedSupportsComplementaryCapability(
     );
   }
   if (capability === "lists") {
-    return applied.some((row) => row.capability === "lists");
+    // G4: after filing a lasting difficulty/routine, Soft Try may suggest a
+    // custom tracker (capability lists) — filing applied is enough support.
+    return applied.some(
+      (row) => row.capability === "lists" || row.capability === "filing",
+    );
   }
   if (capability === "filing") {
     return applied.some(
@@ -502,10 +503,16 @@ export function evaluateValidModelComplementaryOffer(input: {
   if (input.member === false) {
     return { valid: false, reason: "not_member" };
   }
-  if (!input.mutateRequested) {
+  // G4: STRUCTURED LIST OFFER / quiet tracker Soft Try may emit capability
+  // `lists` without a mutate this turn (suggest ≠ create). Other Soft Try
+  // capabilities stay post-mutate complementary only.
+  const quietListsSoftTry =
+    !input.mutateRequested && opportunity.capability === "lists";
+  if (!input.mutateRequested && !quietListsSoftTry) {
     return { valid: false, reason: "not_post_mutate_complementary" };
   }
   if (
+    !quietListsSoftTry &&
     !appliedSupportsComplementaryCapability(
       opportunity.capability,
       input.applied,

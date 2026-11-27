@@ -4,7 +4,7 @@
 **Not** a parallel product roadmap — vision, stage order, and architecture decisions live only in the master roadmap.  
 **Update rule:** §6.2 — sync on every completed work unit (audit or implementation). Mandatory; no separate user reminder required.
 
-**Last synced:** 2026-11-28 (§6.3 Non-regression Impact & Regression Testing Discipline; G4 still paused)
+**Last synced:** 2026-11-28 (G4-P0a Soft Try personalization closed; Act-first non-regression re-verified)
 
 ---
 
@@ -25,13 +25,13 @@
 | Field | Value |
 |-------|--------|
 | **Branch** | `feat/reminder-recurrence` (local ahead of origin; **no push** unless approved) |
-| **Latest completed milestone** | §6.3 Non-regression Impact & Regression Testing Discipline (docs/rules) |
-| **Latest relevant product commits** | Act-first suite `c92a7da`; Act-first docs `9469c48`; Unified Intelligence `768de0e` |
+| **Latest completed milestone** | **G4-P0a Soft Try personalization** (engine + PERSONAL CONTEXT + channel split + Live) |
+| **Latest relevant product commits** | *(this unit — pending commit hash)*; Act-first suite `c92a7da`; Act-first docs `9469c48`; Unified Intelligence `768de0e` |
 | **In-progress** | *(none)* |
-| **Paused** | **G4 Soft Try personalization** — source WIP **uncommitted**; do not discard; do not resume without approval |
-| **Active gate** | Permanent §6.3 in force; **no Soft Try implementation approved** |
-| **Blockers** | G4 WIP + unrelated dirty tree must stay out of docs commits; push/deploy not approved |
-| **Single next action** | **Await product approval:** resume **G4 adjusted** (under §2.1 + §6.3), **NI-P0 Voice**, or other |
+| **Paused** | *(none for Soft Try — G4-P0a closed)* |
+| **Active gate** | G4-P0a closed; §6.3 in force; **no Soft Try/NI/G5 implementation approved next** |
+| **Blockers** | Unrelated dirty tree must stay out of this commit; push/deploy not approved |
+| **Single next action** | **Await product approval:** NI-P0 Voice, G5 Unified Slot, Tips/Onboarding, or EI-Audit |
 
 ---
 
@@ -48,9 +48,23 @@
 | NI-Audit (read-only) | `6e613a3` | completed |
 | Unified Personal Intelligence + Unified Intelligence Audit | `768de0e` | completed |
 | Act-first Live regression (§2.1) | docs `9469c48`; suite `c92a7da` | completed as **evidence** |
-| §6.3 Non-regression Impact & Regression Testing | docs commit (this unit) | completed — **docs/rules only**; no product code |
+| §6.3 Non-regression Impact & Regression Testing | docs/rules | completed — permanent |
+| **G4-P0a Soft Try personalization** | *(this unit)* | **completed** — Live 6/6; offline 71/71; shopping non-reg 10/10 |
 
 Also closed earlier: P1.6, P1.7 (no Step 6), G1 Audit, G2 Audit.
+
+---
+
+## G4-P0a evidence (§6.3)
+
+| Test | Ran? | Result |
+|------|------|--------|
+| Offline opportunity/prompt/PERSONAL CONTEXT | yes | 71/71 |
+| Live `g4-soft-try-personalization` | yes | 6/6 — photographer vs parent Soft Tries distinct via `opportunity.preview` |
+| `shopping-intent-persist` Non-regression | yes | 10/10 after G4 |
+| NI-P0 Voice / G5 / WhatsApp full E2E / G1–G2–G6 reopen | **not run** | out of scope |
+
+Report: `backend/scripts/.tmp-g4-soft-try-personalization-live.json`
 
 ---
 
@@ -65,35 +79,23 @@ Also closed earlier: P1.6, P1.7 (no Step 6), G1 Audit, G2 Audit.
 
 ---
 
-## Paused — G4 WIP (do not discard)
-
-| Path | Nature |
-|------|--------|
-| `backend/src/services/chat.service.ts` | PERSONAL CONTEXT G4 + shopping B-IMPLICIT-SAVE fence; quiet-lists familiarity |
-| `backend/src/services/opportunity.service.ts` | filing→lists Soft Try; quiet lists Soft Try; USING_IDS lists → `custom_list` |
-| `backend/tests/helpers/eval-live-provider-harness.ts` | unstaged extras beyond Act-first commit (`tipKeysOfferedSince`, `helpMemoryLines`, `wrapLlmClientWithRecording`, …) |
-
----
-
 ## Proposed (not approved)
 
-1. **G4 adjusted** — Soft Try personalization + channel split under §2.1 + §6.3.
-2. **NI-P0 Voice** — scored Live naturalness.
-3. **G5** Unified Proactive Slot.
-4. Tips/Onboarding → EI-Audit / Pilot Readiness.
+1. **NI-P0 Voice** — scored Live naturalness.
+2. **G5** Unified Proactive Slot (reminder-vs-Soft Try arbitration).
+3. Tips/Onboarding → EI-Audit / Pilot Readiness.
 
 ---
 
 ## Do not start without approval
 
-- Resume G4, NI-P0, G5, EI-Audit, Tips overhaul, G2 P1
+- NI-P0, G5, EI-Audit, Tips overhaul, G2 P1
 - Reopening G1 / G2 / G6 without new evidence
 - Push / Deploy
-- Discarding G4 WIP
 
 ---
 
 ## Pointers
 
-- Canonical plan: [`docs/LUCY_MASTER_ROADMAP.md`](./LUCY_MASTER_ROADMAP.md) (§2.1, §6.3, §7)
+- Canonical plan: [`docs/LUCY_MASTER_ROADMAP.md`](./LUCY_MASTER_ROADMAP.md) (§2.1, §6.3, §7 G4-P0a)
 - Always-apply gate: [`.cursor/rules/lucy-master-roadmap.mdc`](../.cursor/rules/lucy-master-roadmap.mdc)
