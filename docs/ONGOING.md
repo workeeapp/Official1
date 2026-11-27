@@ -26,7 +26,7 @@
 |-------|--------|
 | **Branch** | `feat/reminder-recurrence` (local ahead of origin; **no push** unless approved) |
 | **Latest completed milestone** | **G4-P0a Soft Try personalization** (engine + PERSONAL CONTEXT + channel split + Live) |
-| **Latest relevant product commits** | *(this unit — pending commit hash)*; Act-first suite `c92a7da`; Act-first docs `9469c48`; Unified Intelligence `768de0e` |
+| **Latest relevant product commits** | G4-P0a `9dda0c2`; Act-first suite `c92a7da`; Act-first docs `9469c48`; Unified Intelligence `768de0e` |
 | **In-progress** | *(none)* |
 | **Paused** | *(none for Soft Try — G4-P0a closed)* |
 | **Active gate** | G4-P0a closed; §6.3 in force; **no Soft Try/NI/G5 implementation approved next** |
@@ -49,7 +49,7 @@
 | Unified Personal Intelligence + Unified Intelligence Audit | `768de0e` | completed |
 | Act-first Live regression (§2.1) | docs `9469c48`; suite `c92a7da` | completed as **evidence** |
 | §6.3 Non-regression Impact & Regression Testing | docs/rules | completed — permanent |
-| **G4-P0a Soft Try personalization** | *(this unit)* | **completed** — Live 6/6; offline 71/71; shopping non-reg 10/10 |
+| **G4-P0a Soft Try personalization** | `9dda0c2` | **completed** — Live 6/6; offline 71/71; shopping non-reg 10/10 |
 
 Also closed earlier: P1.6, P1.7 (no Step 6), G1 Audit, G2 Audit.
 
