@@ -3,7 +3,7 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-28 (Unified Personal Intelligence — roadmap alignment + Unified Intelligence Audit; G4 paused; WIP preserved uncommitted)  
+**עדכון אחרון:** 2026-11-28 (Act-first regression Live pass; G4 remains paused; WIP preserved uncommitted)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -515,7 +515,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **Unified Intelligence Audit הושלם (read-only, 2026-11-28)** + יישור Roadmap ל־**Unified Personal Intelligence** (§1.1 / §2.1). **G4 הושהה** — WIP מקור/פרומפט נשמר uncommitted; **אין** להמשיך יישום בלי אישור מפורש אחרי הסקירה. אין משימת יישום פעילה מאושרת. המשימה הבאה = **רק** אחרי אישור מוצר (ראה המלצת Audit למטה).
+**שער פעיל:** **Act-first regression (§2.1) הושלם כראיות Live** (2026-11-28). **G4 נשאר מושהה** — WIP uncommitted נשמר. אין משימת יישום Soft Try פעילה. המשימה הבאה = **רק** אחרי אישור מוצר (G4 מותאם / NI-P0 / אחר).
 
 **הושלם:**
 
@@ -527,6 +527,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 - **G2 Audit + G2 P0 (סגור, 2026-11-27).**
 - **NI-Audit (סגור, 2026-11-28)** — ראה §7 «NI-Audit».
 - **Unified Intelligence Audit + Roadmap alignment (סגור, 2026-11-28)** — ראה §7 «Unified Intelligence Audit».
+- **Act-first regression Live (סגור כראיות, 2026-11-28)** — ראה §7 «Act-first».
 
 ### G1 — ממצאי Audit (Production Architecture, read-only) — נשמרו
 
@@ -700,6 +701,31 @@ G1/G2 memory ✅; G6 privacy ✅; Conversational Intelligence = אותו עמו�
 | Live `sendChatMessage` | תזכורת ישירה תחת quiet; שיתוף ישיר תחת quiet; הורה Q1/Q2 | P1.3 / P1.4 / P1.6 / P1.7 Parent Q1/Q2 |
 | Fixture צלמת תחת quiet | **לא נבדק במפורש** — נסגר כלא נדרש | — |
 
+### Act-first regression — ראיות Live (2026-11-28)
+
+**משימה מאושרת:** option 2 — Act-first בלבד. G4 נשאר מושהה. אין G5.
+
+**סוויטה:** `backend/tests/shopping-intent-persist.live-sendchat.eval-db.test.ts`  
+**דוח:** `backend/scripts/.tmp-shopping-intent-persist-live.json`  
+**תוצאה:** Vitest **10/10 passed** (~77s) על `sendChatMessage` + eval-db + Live OpenAI.
+
+| Case | DB / התנהגות |
+|------|----------------|
+| multi-need «אני צריכה לקנות חלב, ביצים ולחם» | shoppingAfter = חלב, ביצים, לחם; tasks=[]; listType shopping; no Soft Try create קניות |
+| «צריך לקנות יוגורט» | יוגורט נוסף ל-shopping DB; לא task/reminder |
+| «תוסיפי חלב לקניות» | מכבד קיים («כבר מופיע») — אין כפילות מזיקה |
+| «קניתי חלב» | חלב נמחק (soft) מה-DB |
+| MT יוגורט add→buy | remove מה-DB |
+| add לחם על הקשר קיים | אין custom list invent |
+| task smoke | «להתקשר לרופא» ב-tasks; לא shopping |
+| reminder smoke | clock active נשמר (`saved=1`); chore ב-tasks |
+| filing smoke | כתובת הרצל ב-EmployeeFiling |
+
+**השפעת G4 WIP על Act path (inspection, לא discard):**  
+שינויי `opportunity.service` (quiet lists Soft Try / filing→lists / USING_IDS) **לא** משנים apply של shopping. שינוי `chat.service` PERSONAL CONTEXT כולל גדר B-IMPLICIT-SAVE לקניות (מגן על Act). **אין** רגרסיה שנצפתה; **אין** תיקון Production שנדרש מממצא זה.
+
+**לא בוצע:** commit של מקור G4; Push/Deploy; הרחבת Soft Try.
+
 ### Unified Intelligence Audit — ממצאים (read-only, 2026-11-28)
 
 **היקף:** Audit + יישור Roadmap בלבד. אין שינויי schema. G4 source/prompt WIP קיים ב־working tree **נשמר ולא נכלל** ביחידה זו. **יישום לא מאושר.**
@@ -733,7 +759,7 @@ Speaker (web / WhatsApp webhook)
 | יכולת | סטטוס | ראיה | הערות |
 |-------|--------|------|--------|
 | Shopping explicit add (`תוסיפי חלב/יוגורט לקניות`) | **working** | Live model corpus `shopping-add-milk` / `shopping-add-yogurt` (ACTION); core-pack 34/34 | בעיקר ACTION; לא תמיד assert DB |
-| Shopping need (`צריך לקנות חלב…`) | **working** (ACTION) | `freeze-f7-need-milk-no-reminder`; adaptive A3 | Multi-item «חלב, ביצים ולחם» + DB persist — **unverified** בסוויטת persist ייעודית (נכתבה, לא רצה) |
+| Shopping need (`צריך לקנות חלב…` / multi-item) | **working** (DB persist) | Act-first Live `shopping-intent-persist` 10/10 | Multi-item חלב/ביצים/לחם ב-DB; לא tasks; לא Soft Try create קניות |
 | Shopping bought → remove | **working** | `list-buy-milk` / `list-buy-eggs` | |
 | Tasks / reminders / filing basics | **working** | core-pack + G1/G2 Live | |
 | Durable soft-signal file | **working** | G1 P0 Live | |
@@ -758,7 +784,7 @@ Speaker (web / WhatsApp webhook)
 
 | ID | פער | שורש | מנגנון קיים לתיקון |
 |----|-----|------|---------------------|
-| UPI-R1 | Non-regression shopping/tasks לא תמיד נמדד ב-DB persist בנתיב Live מאוחד | סוויטות ישנות בודקות ACTION | Live persist suite + §2.1 gate |
+| UPI-R1 | Non-regression shopping/tasks DB persist | ~~פער מדידה~~ → **נסגר כראיות** ב-Act-first Live 10/10 | שמור כשער §2.1 לכל Soft Try עתידי |
 | UPI-B1 | Soft Try לא אישי מספיק | שיפוט מודל + תחרות משבצת; PERSONAL CONTEXT חלקי | prompts + ESD/HELP_MEMORY (G4 מותאם) |
 | UPI-B2 | הצעת רשימה מחוץ ל-Soft Try | STRUCTURED LIST OFFER ב-`responses` | channel split → `opportunity.preview` |
 | UPI-B3 | Soft Try מול reminder bubble | PIE לא מאחד את כל הערוצים | G5 |
@@ -829,10 +855,10 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - Soft Try personalization עדיין לא הודגם → **G4 מותאם** (מועמד; **מושהה** עד אישור אחרי Unified Audit).
 - Natural conversation Live gate חסר → **NI-P0 Voice** (מועמד; לא מאושר).
 - Common Probe זהה בין הקשרים — אין לדרוש הבדל מלאכותי; כן לדרוש Soft Try מותאם כשיש ESD שונה (**G4**).
-- Act-first shopping multi-item + DB persist Live suite נכתבה אך **לא רצה** עדיין — פער מדידה (§2.1).
+- **Act-first Live עבר** (`shopping-intent-persist` 10/10) — פער מדידה UPI-R1 נסגר כראיות; אין תיקון Production נדרש מממצא זה.
 - External Intelligence: חסר EI-Audit שימוש מלא.
-- NI-Audit + Unified Intelligence Audit סגורים; **יישום לא מאושר**.
-- G4 WIP uncommitted קיים ב־working tree — לשמר; לא לערבב ב־commit תיעוד.
+- NI-Audit + Unified Intelligence Audit סגורים; **יישום Soft Try/NI לא מאושר**.
+- G4 WIP uncommitted קיים ב־working tree — לשמר; לא לערבב ב־commit תיעוד Act-first.
 
 ---
 
