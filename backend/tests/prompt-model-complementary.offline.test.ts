@@ -89,6 +89,15 @@ describe("S2 OPPORTUNITY complementary ownership", () => {
     );
   });
 
+  it("P1.1: PERSONAL CONTEXT uses ESD filings generically (no personas)", () => {
+    expect(instructions).toMatch(/PERSONAL CONTEXT \(Members/);
+    expect(instructions).toMatch(
+      /Positive preference filings guide[\s\S]*do NOT create Soft Try suppress/,
+    );
+    expect(instructions).toMatch(/do not invent/);
+    expect(instructions).not.toMatch(/photographer|employed_parent|persona catalog/i);
+  });
+
   it("keeps tip ladder as system fallback, not model complementary", () => {
     expect(instructions).toMatch(
       /not a tip key and not metadata\.tips|AVAILABLE_TIPS \/ tip ladder are system fallback/,
