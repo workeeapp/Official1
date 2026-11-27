@@ -82,6 +82,12 @@ describe("S2 OPPORTUNITY complementary ownership", () => {
       /Explicit proactive aversion[\s\S]*decline_kind:"suppress"/,
     );
     expect(instructions).toMatch(
+      /don't proactively suggest sharing|אל תציעי לי לשתף רשימות/,
+    );
+    expect(instructions).toMatch(
+      /Mild preference or temporary hesitation[\s\S]*NOT explicit aversion/,
+    );
+    expect(instructions).toMatch(
       /Changed mind \/ preference reversal[\s\S]*lift:true/,
     );
     expect(instructions).toMatch(

@@ -52,6 +52,7 @@ import {
   tipKeyExcludedAsCapabilityAd,
   tipTextHasNextStep,
 } from "./pie-arbitration.js";
+import { tipBlockedBySoftTrySuppress } from "./opportunity.service.js";
 import { tipOpportunityKey } from "./pie-interaction-state.js";
 
 const LUCY_NAME = "לוסי";
@@ -1135,6 +1136,16 @@ async function pickTipCandidateForTurn(
   );
   const keyToTipId = new Map(eligible.map((tip) => [tip.key, tip.id] as const));
 
+  const tipAllowedBySuppress = (tip: Tip): boolean => {
+    if (!input.suppressKeys || input.suppressKeys.size === 0) {
+      return true;
+    }
+    if (input.suppressKeys.has(tipOpportunityKey(tip.key))) {
+      return false;
+    }
+    return !tipBlockedBySoftTrySuppress(tip.key, input.suppressKeys);
+  };
+
   const contextual: Tip[] = [];
   for (const tip of eligible) {
     if (tip.triggerKind !== "action") {
@@ -1147,6 +1158,9 @@ async function pickTipCandidateForTurn(
       continue;
     }
     if (tipSuppressedByCapability(tip, familiarityById)) {
+      continue;
+    }
+    if (!tipAllowedBySuppress(tip)) {
       continue;
     }
     if (!input.appliedOps.some((applied) => actionTipMatches(tip, applied))) {
@@ -1172,6 +1186,9 @@ async function pickTipCandidateForTurn(
       continue;
     }
     if (tipSuppressedByCapability(tip, familiarityById)) {
+      continue;
+    }
+    if (!tipAllowedBySuppress(tip)) {
       continue;
     }
     contextual.push(tip);
@@ -1215,6 +1232,9 @@ async function pickTipCandidateForTurn(
       ) {
         continue;
       }
+      if (!tipAllowedBySuppress(tip)) {
+        continue;
+      }
       if (isRedundantIntroTip(tip, facts)) {
         continue;
       }
@@ -1238,6 +1258,9 @@ async function pickTipCandidateForTurn(
         continue;
       }
       if (tipSuppressedByCapability(tip, familiarityById)) {
+        continue;
+      }
+      if (!tipAllowedBySuppress(tip)) {
         continue;
       }
       if (!tipTemplateReadyForEmit(tip, facts)) {
@@ -1274,6 +1297,9 @@ async function pickTipCandidateForTurn(
       if (tipSuppressedByCapability(tip, familiarityById)) {
         continue;
       }
+      if (!tipAllowedBySuppress(tip)) {
+        continue;
+      }
       if (!tipTemplateReadyForEmit(tip, facts)) {
         continue;
       }
@@ -1285,7 +1311,8 @@ async function pickTipCandidateForTurn(
   if (!chosen) {
     return null;
   }
-  if (input.suppressKeys?.has(tipOpportunityKey(chosen.key))) {
+  // Safety: tip:{key} and soft:{capability} already filtered above.
+  if (!tipAllowedBySuppress(chosen)) {
     return null;
   }
   return { tip: chosen, facts };

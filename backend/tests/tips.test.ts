@@ -60,9 +60,11 @@ vi.mock("../src/database/prisma.js", () => ({
   },
 }));
 
-vi.mock("../src/services/whatsapp-send.js", () => ({
-  sendWhatsAppText,
-}));
+vi.mock("../src/services/whatsapp-send.js", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../src/services/whatsapp-send.js")>();
+  return { ...actual, sendWhatsAppText };
+});
 
 vi.mock("../src/services/tip-compose.js", async (importOriginal) => {
   const actual =
@@ -2029,9 +2031,9 @@ describe("Stage B contextual next-action tips", () => {
     resolveSpeakerCapabilityFamiliarity.mockResolvedValue(
       new Map([
         [
-          "shopping_list",
+          "list_share",
           {
-            capabilityId: "shopping_list",
+            capabilityId: "list_share",
             shown: true,
             tried: true,
             using: true,

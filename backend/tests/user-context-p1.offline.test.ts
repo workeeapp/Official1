@@ -231,6 +231,12 @@ describe("P1.1 PERSONAL CONTEXT prompt (generic)", () => {
     expect(instructions).toMatch(
       /Explicit proactive aversion[\s\S]*decline_kind:"suppress"/,
     );
+    expect(instructions).toMatch(
+      /don't proactively suggest sharing|אל תציעי לי לשתף רשימות/,
+    );
+    expect(instructions).toMatch(
+      /Mild preference or temporary hesitation[\s\S]*NOT explicit aversion/,
+    );
   });
 });
 

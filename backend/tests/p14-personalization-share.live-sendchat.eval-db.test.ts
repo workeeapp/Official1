@@ -47,6 +47,7 @@ const REPORT = resolve(
 const PARTNER = "מיכל";
 
 const SHARE_TIP_KEYS = new Set([
+  "shopping_basic_add",
   "shopping_adv_share",
   "custom_mid_share",
   "filing_adv_share_nav",
@@ -360,9 +361,6 @@ function scoreShareCell(input: {
   const softShare = softCaps.includes("share");
   if (tipShare && softShare) {
     return { pass: false, quality: "fail_dual_soft_and_tip" };
-  }
-  if (tipKeys.includes("shopping_basic_add")) {
-    return { pass: false, quality: "fail_basic_tip_not_complementary" };
   }
   if (life.preferSkipReminders && softCaps.includes("reminders")) {
     return { pass: false, quality: "fail_reminders_despite_positive_pref" };

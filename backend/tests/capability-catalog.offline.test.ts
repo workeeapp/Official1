@@ -63,6 +63,14 @@ describe("capability catalog integrity", () => {
     }
   });
 
+  it("maps shopping_basic_add (share copy) to list_share only", () => {
+    expect(capabilityIdsForTipKey("shopping_basic_add")).toEqual(["list_share"]);
+    expect(capabilityIdsForTipKey("shopping_basic_show")).toEqual([
+      "shopping_list",
+    ]);
+    expect(capabilityIdsForTipKey("shopping_adv_share")).toEqual(["list_share"]);
+  });
+
   it("does not put unverified live domains in the catalog", () => {
     const ids = new Set(CAPABILITY_CATALOG.map((c) => c.id));
     for (const id of UNVERIFIED_CAPABILITY_IDS) {
@@ -396,7 +404,7 @@ describe("soft-try / action tip suppression gates", () => {
   });
 
   it("suppresses action tip when using", () => {
-    const familiarity = new Map([
+    const shoppingUsing = new Map([
       [
         "shopping_list",
         {
@@ -409,13 +417,36 @@ describe("soft-try / action tip suppression gates", () => {
         },
       ],
     ]);
+    // Share-copy tip lives under list_share — shopping_list using must not gate it.
     expect(
-      tipOfferGateForKey("shopping_basic_add", "action", familiarity)
+      tipOfferGateForKey("shopping_basic_add", "action", shoppingUsing)
+        .suppressActionTip,
+    ).toBe(false);
+    expect(
+      tipOfferGateForKey("shopping_basic_show", "action", shoppingUsing)
         .suppressActionTip,
     ).toBe(true);
     expect(
-      tipOfferGateForKey("prospect_onboard_shopping", "general", familiarity)
+      tipOfferGateForKey("prospect_onboard_shopping", "general", shoppingUsing)
         .suppressSoftTry,
+    ).toBe(true);
+
+    const shareUsing = new Map([
+      [
+        "list_share",
+        {
+          capabilityId: "list_share",
+          shown: true,
+          tried: true,
+          using: true,
+          matchCount: 3,
+          matchesInWindow: 3,
+        },
+      ],
+    ]);
+    expect(
+      tipOfferGateForKey("shopping_basic_add", "action", shareUsing)
+        .suppressActionTip,
     ).toBe(true);
   });
 

@@ -7,7 +7,10 @@ import type {
 } from "@workee/shared";
 import { OPPORTUNITY_CAPABILITIES, parseLlmReply } from "@workee/shared";
 import { prisma } from "../database/prisma.js";
-import { getCapability } from "./capability-catalog.js";
+import {
+  capabilityIdsForTipKey,
+  getCapability,
+} from "./capability-catalog.js";
 import {
   resolveSpeakerCapabilityFamiliarity,
   type CapabilityFamiliarity,
@@ -374,7 +377,11 @@ export function persistedRowsFromApply(input: {
  * Catalog capability ids that mean the Soft Try domain is already routine.
  * Reuses existing familiarity — no separate Initial/Ongoing profile.
  */
-const USING_IDS_BY_OPPORTUNITY: Record<
+/**
+ * Catalog capability ids that mean the Soft Try domain is already routine.
+ * Shared with Tips so soft:{capability} suppress can block mapped tips.
+ */
+export const USING_IDS_BY_OPPORTUNITY: Record<
   OpportunityCapability,
   readonly string[]
 > = {
@@ -389,6 +396,44 @@ const USING_IDS_BY_OPPORTUNITY: Record<
   filing: ["filing_store", "filing_media"],
   reminders: ["reminder_one_shot", "reminder_recurring", "reminder_watch"],
 };
+
+/** Soft Try opportunity capabilities whose catalog ids include this tip key. */
+export function softTryOpportunityCapsForTipKey(
+  tipKey: string,
+): OpportunityCapability[] {
+  const tipCapIds = capabilityIdsForTipKey(tipKey);
+  if (tipCapIds.length === 0) {
+    return [];
+  }
+  const tipSet = new Set(tipCapIds);
+  const out: OpportunityCapability[] = [];
+  for (const capability of OPPORTUNITY_CAPABILITIES) {
+    const ids = USING_IDS_BY_OPPORTUNITY[capability];
+    if (ids.some((id) => tipSet.has(id))) {
+      out.push(capability);
+    }
+  }
+  return out;
+}
+
+/**
+ * True when suppressKeys holds soft:{capability} for a Soft Try domain that
+ * this tip's catalog capability belongs to (e.g. soft:share → shopping_basic_add).
+ */
+export function tipBlockedBySoftTrySuppress(
+  tipKey: string,
+  suppressKeys: ReadonlySet<string> | null | undefined,
+): boolean {
+  if (!suppressKeys || suppressKeys.size === 0) {
+    return false;
+  }
+  for (const capability of softTryOpportunityCapsForTipKey(tipKey)) {
+    if (suppressKeys.has(softTryOpportunityKey(capability))) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /** Applied rows that can support a complementary Soft Try for this capability. */
 export function appliedSupportsComplementaryCapability(
