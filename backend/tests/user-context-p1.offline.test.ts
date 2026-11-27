@@ -4,10 +4,11 @@
  * Production change is prompt-only (OPPORTUNITY PERSONAL CONTEXT). These tests
  * prove: (1) instructions are generic (no personas), (2) production
  * composeTurnContext surfaces different life-context filings for similar
- * operational activity, (3) owner seeAll can expose another member's private
- * preference without teaching attribution, (4) B1 suppress / direct-request
- * gates stay unchanged. Soft Try capability choice remains model-owned — these
- * evals measure that the right evidence and rules are on the production path.
+ * operational activity, (3) ambient owner filings are speaker-scoped (own +
+ * shared-with-me) while Soft Try still FORBIDs attributing another member's
+ * private preference, (4) B1 suppress / direct-request gates stay unchanged.
+ * Soft Try capability choice remains model-owned — these evals measure that
+ * the right evidence and rules are on the production path.
  */
 import { describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
@@ -333,7 +334,7 @@ describe("P1.1 production-path life-context fixtures", () => {
     expect(block).toContain("מעדיפה יומן חיצוני בלבד");
   });
 
-  it("owner seeAll: another member's private preference is labeled by owner; must not attribute", () => {
+  it("owner ambient filings: speaker-owned + shared-with-me only; Soft Try still forbids misattribution", () => {
     const ownerSpeaker = "טל";
     const other = "מיכל";
     const snap: EmployeeRecordSnapshot = {
@@ -341,11 +342,12 @@ describe("P1.1 production-path life-context fixtures", () => {
       filing: [
         {
           filing_id: randomUUID(),
-          item_name: "העדפה",
-          item_info: "אל תציעי לי שיתוף",
+          item_name: "שגרת קניות משותפת",
+          item_info: "מנהלים קניות יחד",
           item_description: "",
           owner: other,
-          scope: "personal",
+          scope: "shared",
+          shared_with: [ownerSpeaker],
         },
         {
           filing_id: randomUUID(),
@@ -359,12 +361,17 @@ describe("P1.1 production-path life-context fixtures", () => {
       reminders: [],
     };
     const text = composeTurnContext(turnParts(snap));
-    expect(text).toContain("אל תציעי לי שיתוף");
-    expect(text).toContain(`"owner":"${other}"`);
+    // Ambient contract: own + explicitly shared — not another member's private preference.
     expect(text).toContain("ניהול עסק קטן");
     expect(text).toContain(`"owner":"${ownerSpeaker}"`);
+    expect(text).toContain("מנהלים קניות יחד");
+    expect(text).toContain(`"scope":"shared"`);
+    expect(text).not.toContain("אל תציעי לי שיתוף");
     expect(instructions).toMatch(
       /FORBIDDEN attributing another member's private preference/,
+    );
+    expect(instructions).toMatch(
+      /ambient filings are (?:only )?this speaker's own plus filings explicitly shared/i,
     );
   });
 

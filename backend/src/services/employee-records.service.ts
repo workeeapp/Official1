@@ -1703,7 +1703,7 @@ export async function getEmployeeRecordSnapshot(
 ): Promise<EmployeeRecordSnapshot> {
   const visibility = await resolveRecordVisibility(employeeId, options);
   const guestMode = options?.sharedOnly === true ? true : visibility.guestMode;
-  const { speaker: owner, seeAll, listWhere, filingWhere } = visibility;
+  const { speaker: owner, seeAll, listWhere } = visibility;
   const occurrenceRange = normalizeOccurrenceRange(options?.occurrenceRange ?? null);
 
   const viewerScope = options?.scopeItemsToViewerId
@@ -1760,8 +1760,13 @@ export async function getEmployeeRecordSnapshot(
       },
       orderBy: [{ listType: "asc" }, { name: "asc" }],
     }),
+    // Filings are speaker-scoped even when seeAll: ambient ESD must not inject
+    // another human's private filings. Owners still load others' books via the
+    // explicit about-person dump (getEmployeeRecordSnapshot(aboutPerson.id)).
+    // Shared-with-me rows (same or other account) arrive through partnerFilings
+    // + visibleToIncludes — not through account-wide filingWhere.
     prisma.employeeFiling.findMany({
-      where: { ...filingWhere, deletedAt: null },
+      where: { employeeId, deletedAt: null },
       include: { employee: { select: { name: true, nickname: true } } },
       orderBy: { itemName: "asc" },
     }),
@@ -1770,9 +1775,7 @@ export async function getEmployeeRecordSnapshot(
         scope: "shared",
         deletedAt: null,
         employeeId: { not: employeeId },
-        ...(seeAll && owner
-          ? { employee: { userId: { not: owner.userId } } }
-          : {}),
+        employee: { kind: "human" },
       },
       include: { employee: { select: { name: true, nickname: true } } },
       orderBy: { itemName: "asc" },
