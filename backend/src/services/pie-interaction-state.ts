@@ -514,6 +514,33 @@ export async function resolveOpportunityDeclined(input: {
   return true;
 }
 
+/**
+ * Intentional ignore — same persistence as auto-stale offered→ignored
+ * (PIE_IGNORED_COOLDOWN_MS). Used for Soft Try defer / not-relevant (A3).
+ */
+export async function resolveOpportunityIgnored(input: {
+  scope: Pick<PieStateScope, "employeeId" | "digitalEmployeeId">;
+  opportunityKey: string;
+  opportunityId?: string | null;
+  now?: Date;
+}): Promise<boolean> {
+  const now = input.now ?? new Date();
+  const row = await resolveOfferedRow(input);
+  if (!row) {
+    return false;
+  }
+  await prisma.interactionOpportunity.update({
+    where: { id: row.id },
+    data: {
+      status: "ignored",
+      resolvedAt: now,
+      suppressUntil: new Date(now.getTime() + PIE_IGNORED_COOLDOWN_MS),
+      suppressIndefinite: false,
+    },
+  });
+  return true;
+}
+
 /** Expire a specific offered row by id (orphan cleanup — never by key alone). */
 export async function expireOpportunityById(input: {
   opportunityId: string;
@@ -674,6 +701,88 @@ async function upsertExplicitSuppressLedger(input: {
       entityRef: PIE_EXPLICIT_SUPPRESS_ENTITY_REF,
     },
   });
+}
+
+/**
+ * Explicit indefinite suppress for a **known** opportunityKey only.
+ * Never falls back to “latest offered in conversation” (A3 Soft Try safety).
+ */
+export async function applyExplicitSuppressForOpportunityKey(input: {
+  scope: PieStateScope;
+  opportunityKey: string;
+  conversationId: string;
+  /** When set, only act if the offered Soft Try row id matches. */
+  opportunityId?: string | null;
+  kind?: PieOpportunityKind;
+  now?: Date;
+}): Promise<{ opportunityKey: string } | null> {
+  const now = input.now ?? new Date();
+  const opportunityKey = input.opportunityKey.trim();
+  if (!opportunityKey) {
+    return null;
+  }
+
+  const offered = await prisma.interactionOpportunity.findFirst({
+    where: {
+      employeeId: input.scope.employeeId,
+      digitalEmployeeId: input.scope.digitalEmployeeId,
+      opportunityKey,
+      status: "offered",
+    },
+    orderBy: { offeredAt: "desc" },
+  });
+
+  if (offered) {
+    if (
+      input.opportunityId &&
+      offered.id !== input.opportunityId.trim()
+    ) {
+      return null;
+    }
+    await prisma.interactionOpportunity.update({
+      where: { id: offered.id },
+      data: {
+        status: "declined",
+        resolvedAt: now,
+        suppressUntil: null,
+        suppressIndefinite: true,
+        entityRef: PIE_EXPLICIT_SUPPRESS_ENTITY_REF,
+      },
+    });
+    return { opportunityKey };
+  }
+
+  // Idempotent: already indefinite for this key.
+  const existing = await findExplicitSuppressLedger({
+    scope: input.scope,
+    opportunityKey,
+  });
+  if (existing) {
+    return { opportunityKey };
+  }
+
+  // Prior Soft Try history for THIS key only (never another capability's offer).
+  const prior = await prisma.interactionOpportunity.findFirst({
+    where: {
+      employeeId: input.scope.employeeId,
+      digitalEmployeeId: input.scope.digitalEmployeeId,
+      opportunityKey,
+    },
+    orderBy: { updatedAt: "desc" },
+  });
+  if (!prior) {
+    return null;
+  }
+
+  await upsertExplicitSuppressLedger({
+    scope: input.scope,
+    opportunityKey,
+    kind: (input.kind ?? prior.kind ?? "capability_opportunity") as string,
+    offeredAt: prior.offeredAt,
+    conversationId: input.conversationId,
+    now,
+  });
+  return { opportunityKey };
 }
 
 /**

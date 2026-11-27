@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
-import type { LlmOpportunity, LlmSpokenBubble, OpportunityCapability } from "@workee/shared";
+import type {
+  LlmOpportunity,
+  LlmSpokenBubble,
+  OpportunityCapability,
+  OpportunityDeclineKind,
+} from "@workee/shared";
 import { OPPORTUNITY_CAPABILITIES, parseLlmReply } from "@workee/shared";
 import { prisma } from "../database/prisma.js";
 import { getCapability } from "./capability-catalog.js";
@@ -8,9 +13,12 @@ import {
   type CapabilityFamiliarity,
 } from "./capability-evidence.js";
 import {
+  applyExplicitSuppressForOpportunityKey,
+  expireOpportunity,
   loadSuppressKeys,
   recordOpportunityOffered,
   resolveOpportunityAccepted,
+  resolveOpportunityIgnored,
   SOFT_TRY_OPPORTUNITY_KEY_PREFIX,
   softTryOpportunityKey,
   tipOpportunityKey,
@@ -433,7 +441,7 @@ export function evaluateValidModelComplementaryOffer(input: {
   member?: boolean;
 }): ModelComplementaryOfferVerdict {
   const opportunity = input.opportunity;
-  if (!opportunity || opportunity.accept) {
+  if (!opportunity || opportunity.accept || opportunity.decline_kind) {
     return { valid: false, reason: "no_preview_offer" };
   }
   const preview = opportunity.preview?.trim() ?? "";
@@ -504,6 +512,142 @@ function none(hide: string | null = null): OpportunityAside {
   return { showPreview: null, hidePreview: hide, offerId: null };
 }
 
+export type SoftTryDeclineResult = {
+  applied: boolean;
+  kind: OpportunityDeclineKind | null;
+  opportunityKey: string | null;
+  reason: string;
+};
+
+/**
+ * A3: Apply structured Soft Try decline for the current speaker×worker.
+ * Resolves only `capability_opportunity:soft:{capability}` — never another
+ * initiative. Fail closed when the target is missing or ownership mismatches.
+ */
+export async function applySoftTryDeclineDecision(input: {
+  scope: PieStateScope;
+  conversationId: string;
+  opportunity: LlmOpportunity | null | undefined;
+  now?: Date;
+}): Promise<SoftTryDeclineResult> {
+  const opportunity = input.opportunity;
+  const kind = opportunity?.decline_kind;
+  const capability = opportunity?.capability;
+  if (!kind || !capability) {
+    return {
+      applied: false,
+      kind: null,
+      opportunityKey: null,
+      reason: "no_decline",
+    };
+  }
+
+  const opportunityKey = softTryOpportunityKey(capability);
+  const declineId = opportunity.decline?.trim() || null;
+  const now = input.now ?? new Date();
+
+  const offered = await prisma.interactionOpportunity.findFirst({
+    where: {
+      employeeId: input.scope.employeeId,
+      digitalEmployeeId: input.scope.digitalEmployeeId,
+      opportunityKey,
+      status: "offered",
+    },
+    orderBy: { offeredAt: "desc" },
+  });
+
+  // Optional decline id: must match Soft Try IO id, or Audit Soft Try offer_id
+  // for this speaker+capability (RECENT_OFFERS). Never another capability.
+  if (declineId) {
+    const ioIdMatch = offered?.id === declineId;
+    let auditMatch = false;
+    if (!ioIdMatch && prisma.auditEvent?.findFirst) {
+      const audit = (await prisma.auditEvent.findFirst({
+        where: {
+          userId: input.scope.userId,
+          actorEmployeeId: input.scope.employeeId,
+          action: "opportunity_offer",
+          entityId: declineId,
+          summary: capability,
+        },
+      })) as { entityId: string | null } | null;
+      auditMatch = Boolean(audit);
+    }
+    if (!ioIdMatch && !auditMatch) {
+      return {
+        applied: false,
+        kind,
+        opportunityKey,
+        reason: "decline_id_mismatch",
+      };
+    }
+  }
+
+  if (kind === "suppress") {
+    const result = await applyExplicitSuppressForOpportunityKey({
+      scope: input.scope,
+      opportunityKey,
+      conversationId: input.conversationId,
+      opportunityId: offered?.id ?? null,
+      kind: "capability_opportunity",
+      now,
+    });
+    if (!result) {
+      return {
+        applied: false,
+        kind,
+        opportunityKey,
+        reason: "no_matching_offer",
+      };
+    }
+    return {
+      applied: true,
+      kind,
+      opportunityKey,
+      reason: "suppress_indefinite",
+    };
+  }
+
+  if (!offered) {
+    // once/defer require an open Soft Try offer; duplicate after resolve → idempotent no-op.
+    return {
+      applied: false,
+      kind,
+      opportunityKey,
+      reason: "no_matching_offer",
+    };
+  }
+
+  if (kind === "once") {
+    const ok = await expireOpportunity({
+      scope: input.scope,
+      opportunityKey,
+      opportunityId: offered.id,
+      now,
+    });
+    return {
+      applied: ok,
+      kind,
+      opportunityKey,
+      reason: ok ? "expired" : "expire_failed",
+    };
+  }
+
+  // defer (not now / not relevant)
+  const ok = await resolveOpportunityIgnored({
+    scope: input.scope,
+    opportunityKey,
+    opportunityId: offered.id,
+    now,
+  });
+  return {
+    applied: ok,
+    kind,
+    opportunityKey,
+    reason: ok ? "ignored_7d" : "ignore_failed",
+  };
+}
+
 /**
  * Production Soft Try display gate after PIE arbitration.
  *
@@ -568,6 +712,10 @@ export async function settleMemberOpportunity(input: {
 }): Promise<OpportunityAside> {
   const opportunity = input.opportunity;
   if (!opportunity) {
+    return none();
+  }
+  // A3 decline is applied separately (applySoftTryDeclineDecision) — not settle.
+  if (opportunity.decline_kind) {
     return none();
   }
   const hide = opportunity.preview?.trim() || null;

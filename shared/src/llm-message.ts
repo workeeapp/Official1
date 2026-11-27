@@ -760,10 +760,14 @@ export const OPPORTUNITY_CAPABILITIES = [
 
 export type OpportunityCapability = (typeof OPPORTUNITY_CAPABILITIES)[number];
 
-/** One proactive offer, or an accept of a specific earlier offer. */
+/** Soft Try structured decline — mutually exclusive with preview / accept. */
+export const OPPORTUNITY_DECLINE_KINDS = ["once", "defer", "suppress"] as const;
+export type OpportunityDeclineKind = (typeof OPPORTUNITY_DECLINE_KINDS)[number];
+
+/** One proactive offer, accept of a prior offer, or Soft Try decline. */
 export interface LlmOpportunity {
   capability?: OpportunityCapability;
-  /** Model-written preview. Not catalog copy. Omitted on accept. */
+  /** Model-written preview. Not catalog copy. Omitted on accept / decline. */
   preview?: string;
   /**
    * Intended target: an existing item id, or the title of a row not saved yet.
@@ -772,12 +776,19 @@ export interface LlmOpportunity {
   subject?: string;
   /** Id of the offer the speaker is accepting. */
   accept?: string;
+  /**
+   * Soft Try decline of an open complementary offer (A3).
+   * once = expire; defer = ignore 7d; suppress = indefinite capability Soft Try.
+   */
+  decline_kind?: OpportunityDeclineKind;
+  /** Optional InteractionOpportunity id or RECENT_OFFERS offer_id. */
+  decline?: string;
 }
 
 const OPPORTUNITY_ACCEPT_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/** metadata.opportunity — capability preview, or accept of one prior offer. */
+/** metadata.opportunity — preview, accept, or Soft Try decline (mutually exclusive). */
 export function parseOpportunity(
   meta: Record<string, unknown>,
 ): LlmOpportunity | null {
@@ -804,6 +815,46 @@ export function parseOpportunity(
   const subjectRaw =
     typeof record.subject === "string" ? record.subject.trim() : "";
   const subject = subjectRaw ? subjectRaw.slice(0, 200) : undefined;
+
+  const declineKindRaw =
+    typeof record.decline_kind === "string"
+      ? record.decline_kind.trim().toLowerCase()
+      : "";
+  const declineKind = (OPPORTUNITY_DECLINE_KINDS as readonly string[]).includes(
+    declineKindRaw,
+  )
+    ? (declineKindRaw as OpportunityDeclineKind)
+    : undefined;
+  // Unknown decline_kind with a present field → fail closed (drop whole opportunity).
+  if (
+    record.decline_kind != null &&
+    String(record.decline_kind).trim() !== "" &&
+    !declineKind
+  ) {
+    return null;
+  }
+  const declineRaw =
+    typeof record.decline === "string" ? record.decline.trim() : "";
+  const decline = OPPORTUNITY_ACCEPT_ID.test(declineRaw)
+    ? declineRaw.toLowerCase()
+    : undefined;
+  // Non-empty decline that is not a UUID → fail closed.
+  if (declineRaw && !decline) {
+    return null;
+  }
+
+  if (declineKind) {
+    // Decline path: capability required; never combine with preview / accept.
+    if (!capability || accept || preview) {
+      return null;
+    }
+    return {
+      capability,
+      decline_kind: declineKind,
+      ...(decline ? { decline } : {}),
+    };
+  }
+
   if (!capability && !accept) {
     return null;
   }

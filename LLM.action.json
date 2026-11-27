@@ -1871,7 +1871,7 @@
                   "object",
                   "null"
                 ],
-                "description": "Member quiet-turn offer. Omit unless there is a clear benefit right now. preview is one natural sentence (not a catalog tip) and is shown only when the tip slot is free. capability is lists|reminders|filing|share. No mutations on a preview turn. accept is the offer_id from RECENT_OFFERS only when the speaker accepts that specific preview.",
+                "description": "Member Soft Try. Mutually exclusive modes: (1) preview+capability complementary offer; (2) accept=offer_id when they accept that Soft Try; (3) decline_kind once|defer|suppress + capability when they decline Soft Try (once=close this offer; defer=not now / not relevant → 7d ignore; suppress=don't suggest this Soft Try again). Never combine preview, accept, and decline_kind. No mutations on a preview-only turn.",
                 "properties": {
                   "capability": {
                     "type": "string",
@@ -1894,6 +1894,20 @@
                   "accept": {
                     "type": "string",
                     "maxLength": 36
+                  },
+                  "decline_kind": {
+                    "type": "string",
+                    "enum": [
+                      "once",
+                      "defer",
+                      "suppress"
+                    ],
+                    "description": "Soft Try decline: once=expire this offer (no 30d suppress); defer=ignore 7d; suppress=indefinite Soft Try for that capability."
+                  },
+                  "decline": {
+                    "type": "string",
+                    "maxLength": 36,
+                    "description": "Optional Soft Try InteractionOpportunity id or RECENT_OFFERS offer_id when declining a specific open Soft Try."
                   }
                 }
               },

@@ -62,6 +62,17 @@ describe("S2 OPPORTUNITY complementary ownership", () => {
     );
   });
 
+  it("A3: Soft Try decline_kind once|defer|suppress in OPPORTUNITY", () => {
+    expect(instructions).toMatch(/Soft Try DECLINE/);
+    expect(instructions).toMatch(/decline_kind/);
+    expect(instructions).toMatch(/once = ordinary/);
+    expect(instructions).toMatch(/defer = «לא עכשיו»/);
+    expect(instructions).toMatch(/suppress = «אל תציעי לי את זה שוב»/);
+    expect(instructions).toMatch(
+      /Never combine preview\|accept with decline_kind/,
+    );
+  });
+
   it("keeps tip ladder as system fallback, not model complementary", () => {
     expect(instructions).toMatch(
       /not a tip key and not metadata\.tips|AVAILABLE_TIPS \/ tip ladder are system fallback/,

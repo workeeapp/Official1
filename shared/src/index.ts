@@ -167,6 +167,7 @@ export {
   parseTipKeys,
   parseOpportunity,
   OPPORTUNITY_CAPABILITIES,
+  OPPORTUNITY_DECLINE_KINDS,
 } from "./llm-message";
 export type {
   LlmRegisterAction,
@@ -200,6 +201,7 @@ export type {
   LiveSelectParseStatus,
   LlmOpportunity,
   OpportunityCapability,
+  OpportunityDeclineKind,
 } from "./llm-message";
 export {
   parseWeatherAction,
