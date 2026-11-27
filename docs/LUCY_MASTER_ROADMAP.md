@@ -3,7 +3,7 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-27 (G1 P0 Durable Soft-Signal Capture complete — Live eval pass; no push/deploy)  
+**עדכון אחרון:** 2026-11-27 (G2 P0 Reliable Filing Updates complete — Live eval pass; no push/deploy)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -495,7 +495,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **G1 P0 הושלם.** אין משימת יישום פעילה מאושרת. המשימה הבאה = **רק** משימת roadmap שתאושר במפורש (מועמד: **G2** memory discipline / dedup). לא להתחיל G2, NI-Audit, G4, EI-Audit או יישום אחר ללא אישור.
+**שער פעיל:** **G2 P0 הושלם.** אין משימת יישום פעילה מאושרת. המשימה הבאה = **רק** משימת roadmap שתאושר במפורש (מועמד: **NI-Audit** או G2 P1 backend guard אם ראיות חדשות). לא להתחיל NI-Audit, G4, EI-Audit, G2 P1 ללא אישור.
 
 **הושלם:**
 
@@ -503,8 +503,8 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 - P1.6 — תיקוני מיפוי Tips ו-Soft Try suppression.
 - **P1.7 (סגור)** — Steps 1–5 הושלמו; Step 6 לא בוצע בכוונה / לא נדרש.
 - **G6 — Speaker Privacy Boundary (סגור, 2026-11-27).**
-- **G1 Audit (סגור, 2026-11-27)** — ראה ממצאי Audit להלן.
-- **G1 P0 — Durable Soft-Signal Capture (סגור, 2026-11-27).**
+- **G1 Audit + G1 P0 (סגור, 2026-11-27).**
+- **G2 Audit + G2 P0 (סגור, 2026-11-27).**
 
 ### G1 — ממצאי Audit (Production Architecture, read-only) — נשמרו
 
@@ -535,6 +535,48 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 **Live turns (generic fixture):** T1 מקצוע filed; T2 שגרת חמישי filed; T3 קושי מעקב תשלומים filed **בלי** custom list; T4 one-off → משימה בלי filing חדש; T5 tentative לא filed; T6 ambiguous לא invent; T7 אין כפילות מקצוע; T8 recall מציג את השלושה + ambient privacy (העדפת שותף לא ב-liveFacts/spoken).
 
 **לא הוכח:** Soft Try personalization; הצעות רשימה קונטקסטואליות (NI/G4); engine-level dedup בכל המקרים (כאן המודל לא כפל — G2 נשאר).
+
+### G2 — ממצאי Audit (Memory Lifecycle & Deduplication, read-only)
+
+**מסקנה:** מחזור חיים id-centric מספיק כבסיס (`filing_id` ל-update/remove; ESD מזרים ids+תוכן). משמעת עדכון/כפילות/קונפליקט/זמניות היא **בעיקר של המודל**. אין הצדקה לטבלת פרופיל או מנוע זיכרון מקביל. Backend upsert/dedup **רק** אחרי ראיית כשל Production-path — לא כברירת מחדל.
+
+**התנהגות נוכחית (מוכח בקוד):**
+- `add_filing` = תמיד `create` (מעולם לא לפי `itemName`).
+- `update_filing` / `remove_filing` = רק עם `filing_id`; בלי id הפעולה נזרקת ב-parse/apply.
+- Soft-delete (`deletedAt`); ESD = `deletedAt: null` בלבד (G6 ambient = own + shared-with-me).
+- Partial unique DB על `(employee_id, item_name)` לחיים — בלי טיפול P2002 ב-apply (סיכון תיאורטי לקריסה על add כפול לאותו שם).
+- אין שדות confidence / stale / supersede / temporality ב-schema או ב-ESD (גם לא timestamps ב-snapshot).
+
+**ראיות Live/Offline:**
+- G1 P0 T7: המודל לא כפל מקצוע (silence) — **לא** הוכחת engine dedup.
+- Offline: שני filings סותרים יכולים להופיע יחד ב-ESD (`user-context-p1`).
+- Conflict «ask before overwrite» ו-update discipline — prompt-only; **אין** Live suite ייעודי.
+
+**פערים לפי חומרה:**
+
+| ID | פער | חומרה | שכבה |
+|----|-----|--------|------|
+| G2-A | Update/dedup/conflict הם prompt-only; add תמיד insert | גבוה | Prompt תחילה; Backend רק עם ראיה |
+| G2-B | כפילות אפשרית בשמות שונים לאותו נושא | גבוה | Model (+ אולי Backend מאוחר) |
+| G2-C | Unique על `item_name` בלי upsert/P2002 | בינוני | Backend (הגנה) |
+| G2-D | אין timestamps/confidence ב-ESD | בינוני | Prompt/contract קודם; schema רק אם נכשל |
+| G2-E | Conflict overwrite לא נבדק Live | בינוני | Eval |
+| G2-F | טקסונומיית זמניות לא ב-ACTION/schema | נמוך–בינוני | Prompt; schema אחרון |
+
+**G2 P0 (הושלם):** MEMORY LIFECYCLE / UPDATE DISCIPLINE ב-`LLM.config.json` / `LLM.action.json` / runtime extras; Live `g2-p0-filing-lifecycle.live-sendchat.eval-db.test.ts` עבר. אין schema / אין engine upsert ב-P0.
+
+**Verification G2 P0:**
+
+| Suite | תוצאה |
+|-------|--------|
+| `user-context-p1.offline.test.ts` | 12/12 |
+| `g2-p0-filing-lifecycle.live-sendchat.eval-db.test.ts` | 1/1 Live |
+
+**Live (מוכח בנתיב זה):** exact restate ללא כפילות; same-topic wording ללא twin; conflict → update/clarify; routine change ללא twin; temporary לא filed; remove נעדר מ-ESD בתור הבא; G6 privacy נשמר. **לא הוכח:** engine dedup/P2002 בכל המקרים (P1 נשאר מותנה בראיה).
+
+**המלצות נותרות (לא מאושרות):**
+- **P1:** P2002/upsert צר — רק אם Live מוכיח כשל.
+- **P2:** timestamps/temporality ב-ESD — רק אם P0 לא מספיק לאורך זמן.
 
 ### G6 — סגירה וראיות
 
@@ -584,8 +626,8 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 
 1. **G6** — הושלם ונסגר.  
 2. **G1 Audit + G1 P0** — הושלמו.  
-3. **G2** — משמעת זיכרון (עובדות / העדפות / שגרות / זמני / הסקות); כולל dedup/update discipline — **מועמד הבא**.  
-4. **NI-Audit** — Natural Intelligence (טבעיות שיחה + דפוסים/הצעות) — read-only; עשוי לייחס עבודה לשלבים קיימים.  
+3. **G2 Audit + G2 P0** — הושלמו.  
+4. **NI-Audit** — Natural Intelligence (טבעיות שיחה + דפוסים/הצעות) — read-only; **מועמד הבא**; עשוי לייחס עבודה לשלבים קיימים.  
 5. **G4** — Soft Try / Personalization לפי ממצאים.  
 6. **G5** — Unified Proactive Slot / PIE.  
 7. Tips / Continuous Onboarding — Audit ושיפור.  
@@ -614,7 +656,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 
 ### סיכונים פתוחים
 
-- G1 P0 סגר תיוק שגרות/קשיים עמידים בנתיב Live שנבדק; **G2** עדיין נדרש למשמעת dedup/זמניות בכלל.
+- G1 P0 + G2 P0 סגרו תיוק soft signals ומשמעת update/dedup ברמת prompt+Live שנבדק; G2 P1 backend רק עם ראיה חדשה.
 - יש לתאם post-save reminder bubble עם PIE (**G5** Unified Slot).
 - Soft Try personalization עדיין לא הודגם (**G4** + NI-Audit).
 - Common Probe זהה בין הקשרים — אין לדרוש הבדל מלאכותי.

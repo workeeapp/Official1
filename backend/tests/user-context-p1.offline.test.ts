@@ -249,6 +249,14 @@ describe("P1.1 PERSONAL CONTEXT prompt (generic)", () => {
     );
     expect(instructions).toMatch(/tentative[\s\S]*do NOT auto-file/i);
   });
+
+  it("G2 P0: teaches memory lifecycle update discipline", () => {
+    expect(instructions).toMatch(/MEMORY LIFECYCLE|SAME TOPIC = ONE ROW/i);
+    expect(instructions).toMatch(/lists\.update with filing_id|update with filing_id/i);
+    expect(instructions).toMatch(/FORBIDDEN twin add|FORBIDDEN.*second filing/i);
+    expect(instructions).toMatch(/conflict unclear|Conflict unclear/i);
+    expect(instructions).toMatch(/temporary one-day|TEMPORARY CIRCUMSTANCES/i);
+  });
 });
 
 describe("P1.1 production-path life-context fixtures", () => {
