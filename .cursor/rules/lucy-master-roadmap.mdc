@@ -5,11 +5,12 @@ alwaysApply: true
 
 # Lucy Master Roadmap (canonical)
 
-**Canonical document:** [`docs/LUCY_MASTER_ROADMAP.md`](../../docs/LUCY_MASTER_ROADMAP.md)
+**Canonical document:** [`docs/LUCY_MASTER_ROADMAP.md`](../../docs/LUCY_MASTER_ROADMAP.md)  
+**Execution mirror:** [`docs/ONGOING.md`](../../docs/ONGOING.md) — current milestone, commits, blockers, single next action (not a parallel roadmap).
 
-Before planning or starting any **new** Lucy product/engineering task (features, evals, prompts, memory, tips, discovery, onboarding, PIE initiatives, **External Intelligence**, **Natural Intelligence / personal assistant experience**, privacy, Soft Try, pilot readiness), **read that document first** and treat it as the source of truth for vision, architecture principles, stage order, current status, and next task.
+Before planning or starting any **new** Lucy product/engineering task (features, evals, prompts, memory, tips, discovery, onboarding, PIE initiatives, **External Intelligence**, **Natural Intelligence / personal assistant experience**, privacy, Soft Try, pilot readiness), **read the master roadmap first** (and check ONGOING for current gate). Treat the master roadmap as the source of truth for vision, architecture principles, stage order, current status, and next task.
 
-Do **not** invent a parallel roadmap or discard prior decisions when focusing on a narrow task. Update the master roadmap’s status / findings / next-task sections after each completed task (documentation update only when the task ends — not mid-flight scope creep).
+Do **not** invent a parallel roadmap or discard prior decisions when focusing on a narrow task.
 
 ## Work rules (mandatory)
 
@@ -29,18 +30,24 @@ Do **not** invent a parallel roadmap or discard prior decisions when focusing on
    - Never amend, rewrite, reset, discard existing work, or force-push without explicit approval.
    - After committing: report hash, message, included files, test evidence, and remaining working-tree changes.
    - If ownership or scope is ambiguous, **stop and report** — do not commit.
-7. **After each task** — Update the master roadmap status, findings, decisions, risks, and the next task. Do not create a second plan document for the same stream.
+7. **Continuous Roadmap & ONGOING Synchronization** — See master roadmap **§6.2**. **Mandatory on every completed work unit** (audit or implementation); do not wait for a user reminder:
+   - Update `docs/LUCY_MASTER_ROADMAP.md` (status, evidence, decisions, gaps, sequencing).
+   - Update `docs/ONGOING.md` (latest milestone, commit, blockers, single next action; label completed / in-progress / proposed / approved).
+   - Update this rule’s **Active gate** when the phase or next authorized work changes.
+   - Include those doc updates in the same logical commit when appropriate; leave unrelated work unstaged.
+   - Read-only audits may record findings/status but must **not** turn an unapproved recommendation into approved implementation.
+8. **After each task** — Perform rule 7; do not create a second plan document for the same stream.
 
 ## Active gate (do not override casually)
 
-See **§7 סטטוס נוכחי** in the master roadmap. As of last doc update:
+See **§7 סטטוס נוכחי** in the master roadmap and **`docs/ONGOING.md`**. As of last doc update:
 
 - **P1.7 is closed** (Steps 1–5 complete; Step 6 intentionally not run).
 - **G6 Speaker Privacy Boundary is closed** — ambient filings are speaker-scoped (own + shared-with-me); owner seeAll still applies to lists/tasks/clocks; about-person path preserved. Do **not** reopen G6 without new evidence. Local commits exist (`666d6b5`, `b5a8c5e`); **no push/deploy**.
 - **G1 Audit + G1 P0 are closed** (2026-11-27). Soft-signal capture taught via FILING / DURABLE SOFT SIGNALS; Live eval passed. Do **not** reopen without new evidence.
 - **G2 Audit + G2 P0 are closed** (2026-11-27). MEMORY LIFECYCLE / UPDATE DISCIPLINE taught via prompts; Live filing-lifecycle eval passed. No schema / no engine upsert in P0. Do **not** start G2 P1 backend without new evidence and explicit approval.
 - **Natural Intelligence & Personal Assistant Experience** is a documented core pillar (§3א) — **NI-Audit is required before any NI implementation**; the audit itself is **not** approved to start until the user explicitly authorizes it.
-- **No active approved implementation task.** Do **not** start NI-Audit, G4, G5, EI-Audit, Tips overhaul, G2 P1, or other Stage 2+ production work until the user explicitly approves the next task.
+- **No active approved implementation or audit task.** Do **not** start NI-Audit, G4, G5, EI-Audit, Tips overhaul, G2 P1, or other Stage 2+ production work until the user explicitly approves the next task.
 - Proposed sequence (awaiting approval): NI-Audit → G4 → G5 → Tips/Onboarding → External Intelligence / Pilot Readiness. NI-Audit may map work into existing stages instead of a new build stage — avoid duplication.
 
 This rule does **not** replace `architecture.mdc`, `model-understands.mdc`, `product-roles.mdc`, or `security.mdc` — it points to the product/engineering plan those rules sit under.

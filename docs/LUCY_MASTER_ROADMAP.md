@@ -3,7 +3,7 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-27 (G2 P0 Reliable Filing Updates complete — Live eval pass; no push/deploy)  
+**עדכון אחרון:** 2026-11-28 (Continuous Roadmap + ONGOING sync rule added; G2 P0 complete; next candidate NI-Audit — not approved)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -462,9 +462,10 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 - אין להסתפק ב-Mocks כאשר נדרשת הוכחה במסלול האמיתי.
 - בכל דוח יש לציין מה הוכח ומה עדיין לא הוכח.
 - **Commit / Push / Deploy:** ראה §6.1 — משמעת גרסאות קבועה. Push ו-Deploy תמיד דורשים אישור מפורש נפרד; בקשת יישום אינה מאשרת Deploy.
+- **Roadmap + ONGOING sync:** ראה §6.2 — חובה בכל יחידת עבודה (Audit או יישום); לא דורש תזכורת נפרדת מהמשתמש.
 - אין להרחיב Scope תוך כדי משימה ללא הסכמה.
 - כל ממצא או החלטה חדשים מתווספים לתוכנית האב במקום ליצור תוכנית מקבילה.
-- לאחר כל משימה מעדכנים סטטוס, ממצאים, החלטות, סיכונים והמשימה הבאה.
+- לאחר כל משימה מעדכנים סטטוס, ממצאים, החלטות, סיכונים והמשימה הבאה — וגם את `docs/ONGOING.md` ואת שער `.cursor/rules/lucy-master-roadmap.mdc`.
 - יש לשמור על קצב מהיר באמצעות AI-assisted development, אך לא על חשבון בדיקות ואמינות.
 
 ### 6.1 Commit & Version Control Discipline (מחייב, קבוע)
@@ -490,6 +491,17 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 8. **הגנה על היסטוריה ועבודת משתמש.** אין amend / rewrite / reset / discard / force push בלי אישור מפורש.
 9. **דיווח אחרי commit:** hash, הודעה, קבצים שנכללו, ראיות בדיקה, ושינויים שנותרו ב־working tree.
 10. **עצירה באי־בהירות.** אם שינויים לא־קשורים, בעלות או היקף commit אינם ניתנים להפרדה בבטחה — לא לבצע commit; לדווח קודם.
+
+### 6.2 Continuous Roadmap & ONGOING Synchronization (מחייב, קבוע)
+
+סנכרון תיעוד הוא **חלק מהשלמת כל יחידת עבודה** (Audit או יישום) — לא אופציונלי ולא ממתין לתזכורת משתמש.
+
+1. **`docs/LUCY_MASTER_ROADMAP.md` (מקור האמת):** לרשום עבודה שהושלמה, ראיות, החלטות, פערים ותלויות; לשמור מצטברות על יכולות מוסכמות; לעדכן סטטוס ורצף כשאבן־דרך משתנה.
+2. **`docs/ONGOING.md` (מצב ביצוע שוטף):** לסנכרן עם התוכנית האב — אבן־דרך אחרונה, commit רלוונטי, חסמים, והמשימה הבאה היחידה (מאושרת או מומלצת). להבחין במפורש בין: completed / in-progress / proposed / approved.
+3. **`.cursor/rules/lucy-master-roadmap.mdc`:** לעדכן Active gate והוראות כשהשלב או העבודה המורשית הבאה משתנים; להישאר מיושר עם מסמך האב.
+4. **לפני commit:** לסקור את diff התיעוד; לכלול עדכוני roadmap / ONGOING / rule באותו commit לוגי של העבודה שהושלמה כשמתאים; להשאיר שינויים לא־קשורים unstaged; לא לדרוס עבודת משתמש.
+5. **Audit read-only:** עדכון תיעוד מתעד ממצאים וסטטוס — **אסור** להפוך המלצה ללא אישור ליישום מאושר.
+6. Push / Deploy עדיין דורשים אישור מפורש (§6.1).
 
 ---
 
@@ -653,6 +665,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 - **G6:** ambient filings speaker-scoped; owner seeAll לא מזרים filings פרטיים של אחרים ל-ESD; Soft Try FORBIDDEN attributing נשאר defense-in-depth.
 - Natural Intelligence = ליבת מוצר; יישום רק אחרי NI-Audit מאושר וממצאים — בלי מנוע המלצות מקביל.
 - **Commit & Version Control Discipline (§6.1):** commits תכופים ביחידות לוגיות אחרי השלמה+בדיקות; Push/Deploy תמיד באישור מפורש נפרד; אין rewrite היסטוריה בלי אישור.
+- **Continuous Roadmap & ONGOING Sync (§6.2):** חובה לעדכן roadmap + `docs/ONGOING.md` + rule gate בכל יחידת עבודה; Audit אינו מאשר יישום אוטומטית.
 
 ### סיכונים פתוחים
 
@@ -677,6 +690,8 @@ Lucy צריכה לעבור ממצב שבו היא בעיקר מבצעת בקשו
 
 | מסמך | תפקיד |
 |------|--------|
+| `docs/ONGOING.md` | מצב ביצוע שוטף — מיושר ל§7; לא מקור אמת מקביל לחזון/רצף |
+| `.cursor/rules/lucy-master-roadmap.mdc` | Always-apply gate + work rules → מצביע למסמך האב |
 | `.cursor/rules/architecture.mdc` | שכבות מערכת ו-Simplicity First |
 | `.cursor/rules/model-understands.mdc` | Model → ACTION → Engine |
 | `.cursor/rules/product-roles.mdc` | Model / PIE / Backend / Tips + Initial/Ongoing |
