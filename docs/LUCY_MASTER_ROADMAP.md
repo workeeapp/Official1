@@ -3,7 +3,7 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-28 (Continuous Roadmap + ONGOING sync rule added; G2 P0 complete; next candidate NI-Audit — not approved)  
+**עדכון אחרון:** 2026-11-28 (NI-Audit complete — read-only; NI implementation not approved)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -79,7 +79,7 @@ Lucy צריכה:
 
 ## 3א. Natural Intelligence & Personal Assistant Experience
 
-**סטטוס:** עמוד ליבה מחייב של המוצר — **מתועד בתוכנית האב**. לא אושרה התחלת Audit או יישום. Audit ייעודי נדרש לפני כל יישום (ראה שלב NI-Audit ב־§5).
+**סטטוס:** עמוד ליבה מחייב — **NI-Audit הושלם (read-only, 2026-11-28)**. יישום NI **לא מאושר**. ממצאים ב־§7 «NI-Audit». יישום עתידי רק אחרי אישור מפורש (ייתכן שייכנס ל־G4 / Tips / G5 במקום שלב Build נפרד).
 
 זו יכולת מוצר מרכזית, לא ליטוש UX אופציונלי. שני מסלולים מחוברים אך נפרדים:
 
@@ -409,36 +409,12 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 
 ---
 
-### שלב NI-Audit — Natural Intelligence & Personal Assistant Experience Audit (מתוכנן; לא מאושר)
+### שלב NI-Audit — Natural Intelligence & Personal Assistant Experience Audit (**הושלם read-only, 2026-11-28**)
 
-**Read-only.** חובה לפני יישום מסלולי Natural Intelligence. לא מניח שהיכולות חסרות או שכבר הצליחו.
+**Read-only — סגור.** ממצאים מלאים ב־§7 «NI-Audit». Audit **לא** מאשר יישום. המלצות P0/P1 להלן ו־§7 — ממתין לאישור מפורש לפני Build.
 
-לבדוק מימוש קיים ועבודה קודמת:
-
-- עבודת VOICE / ניסוח תגובה קיימת.
-- לוגיקת הצעות רשימה / זיהוי דפוסים אם קיימת.
-- InteractionOpportunity, Soft Try, Tips, PIE arbitration.
-- הערכות Live קודמות וממצאיהן.
-- זרימת Production כולל רשימות ומידע שמור.
-
-הערכות production-path נדרשות לכסות לפחות:
-
-1. משתמש חדש מול ותיק.  
-2. בעיה חד־פעמית מול צורך חוזר.  
-3. צורך חוזר שצריך להציע רשימה.  
-4. צורך חוזר שלא צריך הצעה.  
-5. רשימה קיימת מתאימה.  
-6. כמה רשימות רלוונטיות אפשריות.  
-7. קבלה / דחייה / התעלמות מהצעה.  
-8. ברכות, תודות, שיתוף אישי, בקשות מעשיות ומעקבים.  
-9. נסיבות משתמש שונות (כולל personas שלא נראו — כ-fixtures).  
-10. פרטיות וייחוס נכון של מידע לבעליו (כולל ממצאי G6).
-
-מדדי קבלה (מדידים): טבעיות שיחה; פרסונליזציה/הבנת הקשר; דיוק זיהוי דפוסים; רלוונטיות ותזמון הצעות; הימנעות מכפילויות; שתיקה מתאימה; תגובת משתמש אחרי הצעה.
-
-להבחין בין ראיות prompt-level, offline, DB/eval, ו-Live LLM production-path.
-
-**תוצר:** המלצות יישום קונקרטיות + תוכנית עבודה מוגבלת ומדורגת. Audit **לא** מאשר יישום אוטומטית. ייתכן שהממצאים ישתייכו ל־G1/G2/G4/Tips/Unified Slot במקום שלב חדש — לשמור על ההבחנה ולהימנע מכפילות.
+**כיסוי Audit:** VOICE / Soft Try / Tips / PIE / HELP_MEMORY / ESD / G1–G2 Live evidence / P1.7 Live / voice QA ad-hoc.  
+**לא בוצעו** סויטות Live חדשות במסגרת ה-Audit (reuse evidence קיים בלבד).
 
 ### שלב EI — Audit לפני הרחבה (מתוכנן; לא מאושר)
 
@@ -448,7 +424,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 2. להחליט מה נכנס למינימום פיילוט מתוך הקיים (§4.6) ומה נדחה להרחבה.
 3. רק אז — שיפורי שימוש / פערים מוכחים; בלי תשתית חלופית.
 
-תלוי באישור מפורש. אין להתחיל EI-Audit, NI-Audit, G1 או כל יישום ללא אישור.
+תלוי באישור מפורש. אין להתחיל EI-Audit, יישום NI, G4 או כל יישום ללא אישור.
 
 ---
 
@@ -507,7 +483,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **G2 P0 הושלם.** אין משימת יישום פעילה מאושרת. המשימה הבאה = **רק** משימת roadmap שתאושר במפורש (מועמד: **NI-Audit** או G2 P1 backend guard אם ראיות חדשות). לא להתחיל NI-Audit, G4, EI-Audit, G2 P1 ללא אישור.
+**שער פעיל:** **NI-Audit הושלם (read-only).** אין משימת יישום פעילה מאושרת. המשימה הבאה = **רק** משימת roadmap שתאושר במפורש (מועמד: **NI-P0 Voice** או **G4 Soft Try personalization** לפי §7 NI-Audit — **לא מאושר**). לא להתחיל יישום NI / G4 / G5 / EI-Audit / G2 P1 ללא אישור.
 
 **הושלם:**
 
@@ -517,6 +493,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 - **G6 — Speaker Privacy Boundary (סגור, 2026-11-27).**
 - **G1 Audit + G1 P0 (סגור, 2026-11-27).**
 - **G2 Audit + G2 P0 (סגור, 2026-11-27).**
+- **NI-Audit (סגור, 2026-11-28)** — ראה §7 «NI-Audit».
 
 ### G1 — ממצאי Audit (Production Architecture, read-only) — נשמרו
 
@@ -590,6 +567,62 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 - **P1:** P2002/upsert צר — רק אם Live מוכיח כשל.
 - **P2:** timestamps/temporality ב-ESD — רק אם P0 לא מספיק לאורך זמן.
 
+### NI-Audit — ממצאים (Natural Intelligence, read-only, 2026-11-28)
+
+**מסקנה:** אין צורך במנוע המלצות / זיהוי־דפוסים / פרופיל מקביל. הפערים הם (A) טבעיות שיחה ללא שערי Live מדורגים, ו-(B) Soft Try personalization + הצעות רשימה מחוץ לערוץ `opportunity.preview`. G1/G2 סגרו תפיסת זיכרון עמיד; NI נשען עליהם ולא פותח אותם מחדש. **יישום NI לא מאושר.**
+
+#### מפת אחריות (קיים)
+
+| שכבה | תפקיד ב-NI |
+|------|------------|
+| **Model** | VOICE עברית נשית; שיפוט Soft Try / שתיקה; DURABLE SOFT SIGNALS; הצעות רשימה (לעיתים בפרוזה); decline/lift |
+| **PIE** | יוזמה אחת/תור; Quiet/cadence; Soft Try מול Tips; post-save reminder עדיפות נפרדת |
+| **Backend** | `evaluateValidModelComplementaryOffer`; suppress `soft:`/`tip:`; IO / InitiativePreference; עובדות/ACL — **אין** NL לזיהוי כוונה |
+| **ESD / EmployeeFiling** | הקשר חי לתיוק Soft Try ושיחה (G1/G2/G6) |
+| **HELP_MEMORY** | familiarity + suppress פעיל |
+| **Tips** | ערוץ `tip:` נפרד — לא תחליף לשיפוט Soft Try |
+
+#### ממד A — Natural Conversation (ממצאים)
+
+| ממצא | סוג ראיה |
+|------|----------|
+| כללי VOICE מפורטים (חום, קיצור, אנטי־תבנית, אנטי־«במה אוכל לעזור?») ב-`LLM.config.json` §6 + feminine seed | source |
+| Voice situational/repetition QA ad-hoc (`scripts/.tmp-voice-*.json`) — greet uniqueness 6/10; thanks sticky «בשמחה» | Live ad-hoc (לא שערי NI) |
+| אין סוויטת production-path מדורגת לטבעיות / ברכות / תודות / שיתוף לפי NI-Audit #8 | proven absence |
+| P1.7 / G1 / G2 Live קולטים spoken אבל לא מודדים טבעיות | Live (חלקי) |
+
+#### ממד B — Pattern Recognition & Suggestions (ממצאים)
+
+| ממצא | סוג ראיה |
+|------|----------|
+| Soft Try personalization **לא הודגם** תחת הקשרים עשירים | Live P1.7 + roadmap |
+| הצעות רשימה/workflow לעיתים בפרוזה ב-`response` (B3/A4) — מחוץ ל-`opportunity.preview` / PIE discovery | Live P1.7 |
+| Soft Try שקט; משבצת מתמלאת ב-post-save reminder (Common probe / A7) | Live P1.7 |
+| תיוק שגרה/כאב: לפני G1 לא עקבי (B2/A4); אחרי G1 P0 — כן בסוויטת G1 | Live G1 vs P1.7 |
+| אין מנוע דפוסים בשרת — נכון ארכיטקטונית | source |
+| G6 privacy ambient נשמר | Live G6 |
+
+#### פערים (חומרה)
+
+| ID | פער | חומרה | שכבה מומלצת |
+|----|-----|--------|-------------|
+| NI-A1 | אין Live gate מדורג לטבעיות שיחה (§3א A) | בינוני–גבוה | Prompt VOICE + Live eval suite |
+| NI-B1 | Soft Try לא מותאם להקשר אישי ב-Live | גבוה | G4 / prompts PERSONAL CONTEXT |
+| NI-B2 | הצעות רשימה בפרוזה במקום Soft Try/PIE | גבוה | Model channel split (+ G5 arbitration) |
+| NI-B3 | תחרות post-save reminder מול Soft Try | בינוני | G5 Unified Slot |
+| NI-B4 | סוויטת NI מאוחדת (תרחישים 1–10) חסרה | בינוני | Evals |
+
+#### המלצות (לא מאושרות ליישום)
+
+- **NI-P0 (מועמד):** Soften VOICE regressions + Live suite לברכות/תודות/שיתוף/מעקב (מדדי טבעיות); בלי מנוע חדש.
+- **G4 (מועמד מקביל/אחרי):** Soft Try personalization על ESD+HELP_MEMORY אחרי mutate — Live עם הקשרים שונים; CHANNEL SPLIT נאכף (preview לא ב-response).
+- **G5:** Unified slot — Soft Try / tips / reminder bubble.
+- **לא:** recommendation engine, profile table, server pattern detector, persona production logic.
+
+#### תלויות
+
+G1/G2 memory ✅; G6 privacy ✅; Conversational Intelligence = אותו עמוד; Tips = תמיכה; EI = רק כשרלוונטי אחרי NI שיפוט. אין לפתוח G1/G2 מחדש בלי ראיה חדשה.
+
 ### G6 — סגירה וראיות
 
 **Production (בוצע; local commits קיימים; עדיין ללא Push/Deploy):**
@@ -639,10 +672,10 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 1. **G6** — הושלם ונסגר.  
 2. **G1 Audit + G1 P0** — הושלמו.  
 3. **G2 Audit + G2 P0** — הושלמו.  
-4. **NI-Audit** — Natural Intelligence (טבעיות שיחה + דפוסים/הצעות) — read-only; **מועמד הבא**; עשוי לייחס עבודה לשלבים קיימים.  
-5. **G4** — Soft Try / Personalization לפי ממצאים.  
-6. **G5** — Unified Proactive Slot / PIE.  
-7. Tips / Continuous Onboarding — Audit ושיפור.  
+4. **NI-Audit** — הושלם (read-only).  
+5. **מועמד יישום (לא מאושר):** NI-P0 Voice (טבעיות שיחה + Live gate) **או** G4 Soft Try personalization — ראה המלצות NI-Audit; ייתכן ששניהם בשלבים קיימים ולא Build נפרד.  
+6. **G5** — Unified Proactive Slot / PIE (אחרי שתחרות Soft Try/tips/reminder מיושרת).  
+7. Tips / Continuous Onboarding — Audit ושיפור (אחרי/עם G4).  
 8. External Intelligence + Pilot Readiness לפי תלויות קיימות.
 
 התוכנית מצטברת: Natural Intelligence **לא** מחליף Conversational Intelligence, Memory Evolution, Discovery, Tips, Unified Slot או External Intelligence.
@@ -671,10 +704,11 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 
 - G1 P0 + G2 P0 סגרו תיוק soft signals ומשמעת update/dedup ברמת prompt+Live שנבדק; G2 P1 backend רק עם ראיה חדשה.
 - יש לתאם post-save reminder bubble עם PIE (**G5** Unified Slot).
-- Soft Try personalization עדיין לא הודגם (**G4** + NI-Audit).
-- Common Probe זהה בין הקשרים — אין לדרוש הבדל מלאכותי.
+- Soft Try personalization עדיין לא הודגם → **G4** (מועמד; לא מאושר) לפי NI-Audit.
+- Natural conversation Live gate חסר → **NI-P0 Voice** (מועמד; לא מאושר).
+- Common Probe זהה בין הקשרים — אין לדרוש הבדל מלאכותי; כן לדרוש Soft Try מותאם כשיש ESD שונה (**G4**).
 - External Intelligence: חסר EI-Audit שימוש מלא.
-- Natural Intelligence: טבעיות שיחה וזיהוי דפוסים — **לא בוקר במלואו**; נדרש NI-Audit לפני Build.
+- NI-Audit סגור; **יישום NI לא מאושר**.
 
 ---
 
