@@ -11,6 +11,7 @@ import {
   loadSuppressKeys,
   recordOpportunityOffered,
   resolveOpportunityAccepted,
+  SOFT_TRY_OPPORTUNITY_KEY_PREFIX,
   softTryOpportunityKey,
   tipOpportunityKey,
   type PieStateScope,
@@ -206,7 +207,10 @@ export async function formatRecentOffersForSpeaker(input: {
 
 /**
  * Minimal SPEAKER_HELP_MEMORY lines from existing familiarity + active tip
- * suppressions. No counters, tip_shown history, or new tables.
+ * and Soft Try suppressions. No counters, tip_shown history, or new tables.
+ *
+ * When over maxLines, suppressions (Soft Try then Tips) keep slots before
+ * trimming familiarity — Soft Try suppress must not be silently dropped.
  */
 export function formatSpeakerHelpMemory(input: {
   familiarity: Iterable<Pick<CapabilityFamiliarity, "capabilityId" | "tried" | "using">>;
@@ -214,20 +218,34 @@ export function formatSpeakerHelpMemory(input: {
   maxLines?: number;
 }): string {
   const max = Math.max(0, input.maxLines ?? SPEAKER_HELP_MEMORY_MAX_LINES);
-  const lines: string[] = [];
   const fam = [...input.familiarity];
+  const usingLines: string[] = [];
+  const triedLines: string[] = [];
   for (const row of fam) {
     if (row.using) {
-      lines.push(`- ${row.capabilityId}: using`);
+      usingLines.push(`- ${row.capabilityId}: using`);
     }
   }
   for (const row of fam) {
     if (!row.using && row.tried) {
-      lines.push(`- ${row.capabilityId}: tried`);
+      triedLines.push(`- ${row.capabilityId}: tried`);
     }
   }
+
+  const softLines: string[] = [];
+  const tipLines: string[] = [];
   for (const key of input.suppressKeys ?? []) {
     const raw = String(key ?? "").trim();
+    if (raw.startsWith(SOFT_TRY_OPPORTUNITY_KEY_PREFIX)) {
+      const capability = raw.slice(SOFT_TRY_OPPORTUNITY_KEY_PREFIX.length).trim();
+      if (
+        capability &&
+        softTryOpportunityKey(capability) === raw
+      ) {
+        softLines.push(`- soft:${capability}: suppressed`);
+      }
+      continue;
+    }
     if (!raw.startsWith(TIP_SUPPRESS_PREFIX)) {
       continue;
     }
@@ -235,16 +253,26 @@ export function formatSpeakerHelpMemory(input: {
     if (!tipKey) {
       continue;
     }
-    lines.push(`- tip:${tipKey}: suppressed`);
+    tipLines.push(`- tip:${tipKey}: suppressed`);
   }
-  const clipped = lines.slice(0, max);
+
+  // Reserve Soft Try + Tip suppress slots first so they are not clipped away
+  // behind a long using/tried list (maxLines unchanged).
+  const suppressKeep = [...softLines, ...tipLines].slice(0, max);
+  const famSlots = Math.max(0, max - suppressKeep.length);
+  const usingKeep = usingLines.slice(0, famSlots);
+  const triedKeep = triedLines.slice(
+    0,
+    Math.max(0, famSlots - usingKeep.length),
+  );
+  const clipped = [...usingKeep, ...triedKeep, ...suppressKeep];
   if (clipped.length === 0) {
     return "";
   }
   return ["SPEAKER_HELP_MEMORY:", ...clipped].join("\n");
 }
 
-/** Load using/tried + active tip suppressions for this speaker↔worker. */
+/** Load using/tried + active tip / Soft Try suppressions for this speaker↔worker. */
 export async function formatSpeakerHelpMemoryForSpeaker(input: {
   userId: string;
   speakerId: string;

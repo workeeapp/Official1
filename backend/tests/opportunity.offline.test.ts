@@ -430,7 +430,7 @@ describe("S3 model complementary apply gate", () => {
   });
 });
 
-describe("SPEAKER_HELP_MEMORY format (S1)", () => {
+describe("SPEAKER_HELP_MEMORY format (S1 + A2)", () => {
   it("emits using, tried, and active tip suppressions only", () => {
     const block = formatSpeakerHelpMemory({
       familiarity: [
@@ -469,6 +469,58 @@ describe("SPEAKER_HELP_MEMORY format (S1)", () => {
     expect(block).not.toContain("act_followup");
   });
 
+  it("A2: active Soft Try suppression appears as soft:{capability}: suppressed", () => {
+    const block = formatSpeakerHelpMemory({
+      familiarity: [
+        { capabilityId: "shopping_list", tried: true, using: true },
+      ],
+      suppressKeys: [
+        softTryOpportunityKey("share"),
+        tipOpportunityKey("shopping_basic_add"),
+        "act_followup:reminder_offer:x",
+        "fi_first_try:abc",
+        "open_item_raise:job:close",
+        "consent_cta:xyz",
+        softTryOpportunityKey(""),
+      ],
+    });
+    expect(block).toBe(
+      [
+        "SPEAKER_HELP_MEMORY:",
+        "- shopping_list: using",
+        "- soft:share: suppressed",
+        "- tip:shopping_basic_add: suppressed",
+      ].join("\n"),
+    );
+    expect(block).not.toContain("act_followup");
+    expect(block).not.toContain("fi_first_try");
+    expect(block).not.toContain("open_item_raise");
+    expect(block).not.toContain("consent_cta");
+  });
+
+  it("A2: expired Soft Try suppress is absent when not in active suppressKeys", () => {
+    const block = formatSpeakerHelpMemory({
+      familiarity: [],
+      suppressKeys: [tipOpportunityKey("shopping_basic_add")],
+    });
+    expect(block).toContain("tip:shopping_basic_add: suppressed");
+    expect(block).not.toContain("soft:");
+  });
+
+  it("A2: using/tried stay separate from Soft Try suppress", () => {
+    const block = formatSpeakerHelpMemory({
+      familiarity: [
+        { capabilityId: "list_share", tried: true, using: false },
+      ],
+      suppressKeys: [softTryOpportunityKey("share")],
+    });
+    expect(block).toContain("- list_share: tried");
+    expect(block).toContain("- soft:share: suppressed");
+    expect(block.indexOf("list_share: tried")).toBeLessThan(
+      block.indexOf("soft:share: suppressed"),
+    );
+  });
+
   it("returns empty when there is nothing useful", () => {
     expect(
       formatSpeakerHelpMemory({
@@ -496,5 +548,51 @@ describe("SPEAKER_HELP_MEMORY format (S1)", () => {
       "- cap_1: tried",
       "- cap_2: tried",
     ]);
+  });
+
+  it("A2: line limit keeps Soft Try + Tip suppress over excess tried", () => {
+    const familiarity = Array.from({ length: 10 }, (_, i) => ({
+      capabilityId: `cap_${i}`,
+      tried: true,
+      using: false,
+    }));
+    const block = formatSpeakerHelpMemory({
+      familiarity,
+      suppressKeys: [
+        softTryOpportunityKey("share"),
+        softTryOpportunityKey("reminders"),
+        tipOpportunityKey("shopping_basic_add"),
+      ],
+      maxLines: 5,
+    });
+    const body = block.split("\n").slice(1);
+    expect(body).toContain("- soft:share: suppressed");
+    expect(body).toContain("- soft:reminders: suppressed");
+    expect(body).toContain("- tip:shopping_basic_add: suppressed");
+    expect(body).toHaveLength(5);
+    // 2 tried + 3 suppress (soft prioritized with tips in reserved suppress slots)
+    expect(body.filter((l) => l.includes(": suppressed"))).toHaveLength(3);
+  });
+
+  it("A2: Soft Try suppress gates proactive complementary only (not direct request)", () => {
+    expect(
+      evaluateValidModelComplementaryOffer({
+        opportunity: { capability: "share", preview: "רוצה לשתף?" },
+        mutateRequested: true,
+        applied: [{ capability: "lists", id: itemId, title: "חלב", created: true }],
+        member: true,
+        suppressKeys: new Set([softTryOpportunityKey("share")]),
+      }).reason,
+    ).toBe("soft_try_suppressed");
+    // Direct request ⇒ no complementary Soft Try payload ⇒ this gate is not consulted.
+    expect(
+      evaluateValidModelComplementaryOffer({
+        opportunity: null,
+        mutateRequested: true,
+        applied: [],
+        member: true,
+        suppressKeys: new Set([softTryOpportunityKey("share")]),
+      }).reason,
+    ).toBe("no_preview_offer");
   });
 });

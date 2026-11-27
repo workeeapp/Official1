@@ -51,9 +51,15 @@ describe("S2 OPPORTUNITY complementary ownership", () => {
 
   it("forbids re-offer of using / suppressed / RECENT_OFFERS", () => {
     expect(instructions).toContain(
-      "FORBIDDEN re-offering what SPEAKER_HELP_MEMORY marks using / tip:…: suppressed",
+      "FORBIDDEN re-offering what SPEAKER_HELP_MEMORY marks using / tip:…: suppressed / soft:{capability}: suppressed",
     );
     expect(instructions).toContain("RECENT_OFFERS");
+    expect(instructions).toMatch(
+      /soft:\{capability\}: suppressed = do not proactively Soft Try/,
+    );
+    expect(instructions).toMatch(
+      /direct user request for that capability is still handled normally/,
+    );
   });
 
   it("keeps tip ladder as system fallback, not model complementary", () => {
