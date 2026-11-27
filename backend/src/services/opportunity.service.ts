@@ -7,7 +7,14 @@ import {
   resolveSpeakerCapabilityFamiliarity,
   type CapabilityFamiliarity,
 } from "./capability-evidence.js";
-import { loadSuppressKeys, tipOpportunityKey } from "./pie-interaction-state.js";
+import {
+  loadSuppressKeys,
+  recordOpportunityOffered,
+  resolveOpportunityAccepted,
+  softTryOpportunityKey,
+  tipOpportunityKey,
+  type PieStateScope,
+} from "./pie-interaction-state.js";
 import {
   setEngineResponse,
   setEngineSpokenBubbles,
@@ -430,6 +437,9 @@ export function evaluateValidModelComplementaryOffer(input: {
   }
   const suppress = input.suppressKeys;
   if (suppress && suppress.size > 0) {
+    if (suppress.has(softTryOpportunityKey(opportunity.capability))) {
+      return { valid: false, reason: "soft_try_suppressed" };
+    }
     for (const capId of USING_IDS_BY_OPPORTUNITY[opportunity.capability]) {
       const tipKeys = getCapability(capId)?.tipKeys ?? [];
       for (const tipKey of tipKeys) {
@@ -517,6 +527,16 @@ export async function settleMemberOpportunity(input: {
    * capability (post-mutate complementary). Failed mutate → hide, no store.
    */
   requireAppliedSupport?: boolean;
+  /**
+   * A1: Soft Try participates in InteractionOpportunity lifecycle.
+   * When set, a new preview records offered IO before AuditEvent; accept
+   * resolves the Soft Try IO row. Omit only in isolated Audit-only tests.
+   */
+  pieOffer?: {
+    scope: PieStateScope;
+    conversationId: string;
+    turnRef: number;
+  } | null;
 }): Promise<OpportunityAside> {
   const opportunity = input.opportunity;
   if (!opportunity) {
@@ -571,6 +591,13 @@ export async function settleMemberOpportunity(input: {
         digitalEmployeeId: input.digitalEmployeeId,
       },
     });
+    if (input.pieOffer) {
+      await resolveOpportunityAccepted({
+        scope: input.pieOffer.scope,
+        opportunityKey: softTryOpportunityKey(offer.capability),
+        now,
+      });
+    }
     return none();
   }
 
@@ -606,6 +633,34 @@ export async function settleMemberOpportunity(input: {
       },
     });
     return none(hide);
+  }
+
+  // A1: InteractionOpportunity first (H5) — Audit only when Soft Try may show.
+  if (input.pieOffer) {
+    const recorded = await recordOpportunityOffered({
+      scope: input.pieOffer.scope,
+      opportunityKey: softTryOpportunityKey(opportunity.capability),
+      kind: "capability_opportunity",
+      capabilityId: opportunity.capability,
+      conversationId: input.pieOffer.conversationId,
+      turnRef: input.pieOffer.turnRef,
+      now,
+    });
+    if (!recorded.created) {
+      await writeAudit({
+        userId: input.userId,
+        speakerId: input.speakerId,
+        action: "opportunity_suppress",
+        entityId: randomUUID(),
+        summary: opportunity.capability,
+        detail: {
+          capability: opportunity.capability,
+          reason: "interaction_lifecycle",
+          digitalEmployeeId: input.digitalEmployeeId,
+        },
+      });
+      return none(hide);
+    }
   }
 
   const offerId = randomUUID();

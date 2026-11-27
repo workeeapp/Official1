@@ -7190,6 +7190,12 @@ export async function sendChatMessage(input: {
           opportunity: metadata.opportunity ?? null,
           applied: appliedForOpportunity,
           requireAppliedSupport: complementaryPreviewPending,
+          // A1: Soft Try joins InteractionOpportunity (scoped suppress / decline TTL).
+          pieOffer: {
+            scope: pieScope,
+            conversationId: conversation.id,
+            turnRef,
+          },
         }),
       )) ?? { showPreview: null, hidePreview: null, offerId: null };
     const spokenReply = presentOpportunityReply(workingReply, {

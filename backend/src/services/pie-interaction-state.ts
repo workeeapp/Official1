@@ -69,6 +69,15 @@ export function tipOpportunityKey(tipKey: string): string {
   return `capability_opportunity:tip:${tipKey.trim()}`;
 }
 
+/**
+ * Soft Try complementary offer (metadata.opportunity.preview).
+ * Distinct from tip keys (`…:tip:…`) so scoped suppress / decline never
+ * collide with Tips, reminder, FI, or other initiatives.
+ */
+export function softTryOpportunityKey(capability: string): string {
+  return `capability_opportunity:soft:${capability.trim()}`;
+}
+
 export function raiseOpportunityKey(
   jobOrTaskId: string,
   action: string,

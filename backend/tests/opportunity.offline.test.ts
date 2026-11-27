@@ -32,7 +32,10 @@ import {
   settleMemberOpportunity,
   subjectConfirmed,
 } from "../src/services/opportunity.service.js";
-import { tipOpportunityKey } from "../src/services/pie-interaction-state.js";
+import {
+  softTryOpportunityKey,
+  tipOpportunityKey,
+} from "../src/services/pie-interaction-state.js";
 
 const userId = "11111111-1111-4111-8111-111111111111";
 const speakerId = "22222222-2222-4222-8222-222222222222";
@@ -378,6 +381,21 @@ describe("S3 model complementary apply gate", () => {
         suppressKeys: new Set([tipOpportunityKey("shopping_adv_share")]),
       }).valid,
     ).toBe(false);
+  });
+
+  it("A1: Soft Try InteractionOpportunity suppress blocks complementary Soft Try", () => {
+    expect(
+      evaluateValidModelComplementaryOffer({
+        opportunity: {
+          capability: "share",
+          preview: "רוצה לשתף?",
+        },
+        mutateRequested: true,
+        applied: appliedLists,
+        member: true,
+        suppressKeys: new Set([softTryOpportunityKey("share")]),
+      }),
+    ).toEqual({ valid: false, reason: "soft_try_suppressed" });
   });
 
   it("quiet Soft Try without mutate is not a tip-blocking complementary", () => {

@@ -4,6 +4,7 @@ import {
   isExplicitScopedSuppressUtterance,
   isLiftScopedSuppressUtterance,
   reminderOfferOpportunityKey,
+  softTryOpportunityKey,
   tipOpportunityKey,
   PIE_DECLINED_ACT_FOLLOWUP_MS,
   PIE_DECLINED_CAPABILITY_MS,
@@ -16,6 +17,12 @@ describe("PIE-2 interaction state helpers", () => {
     );
     expect(tipOpportunityKey("tasks_basic_add")).toBe(
       "capability_opportunity:tip:tasks_basic_add",
+    );
+    expect(softTryOpportunityKey("share")).toBe(
+      "capability_opportunity:soft:share",
+    );
+    expect(softTryOpportunityKey("share")).not.toBe(
+      tipOpportunityKey("shopping_adv_share"),
     );
   });
 
