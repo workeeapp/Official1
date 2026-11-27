@@ -239,6 +239,16 @@ describe("P1.1 PERSONAL CONTEXT prompt (generic)", () => {
       /Mild preference or temporary hesitation[\s\S]*NOT explicit aversion/,
     );
   });
+
+  it("G1 P0: teaches durable soft-signal capture without inventing lists", () => {
+    expect(instructions).toMatch(/DURABLE SOFT SIGNALS|recurring routines/i);
+    expect(instructions).toMatch(/ongoing responsibilities/i);
+    expect(instructions).toMatch(/lasting difficulties/i);
+    expect(instructions).toMatch(
+      /FORBIDDEN inventing a tracker list|file context only/i,
+    );
+    expect(instructions).toMatch(/tentative[\s\S]*do NOT auto-file/i);
+  });
 });
 
 describe("P1.1 production-path life-context fixtures", () => {

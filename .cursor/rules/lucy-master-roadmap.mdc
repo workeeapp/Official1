@@ -37,8 +37,9 @@ See **§7 סטטוס נוכחי** in the master roadmap. As of last doc update:
 
 - **P1.7 is closed** (Steps 1–5 complete; Step 6 intentionally not run).
 - **G6 Speaker Privacy Boundary is closed** — ambient filings are speaker-scoped (own + shared-with-me); owner seeAll still applies to lists/tasks/clocks; about-person path preserved. Do **not** reopen G6 without new evidence. Local commits exist (`666d6b5`, `b5a8c5e`); **no push/deploy**.
-- **Natural Intelligence & Personal Assistant Experience** is a documented core pillar (§3א) — **NI-Audit is required before any implementation**; the audit itself is **not** approved to start until the user explicitly authorizes it.
-- **No active approved next implementation or audit task.** Do **not** start G1, G2, G4, G5, NI-Audit, EI-Audit, Tips overhaul, or Stage 2+ production work until the user explicitly approves the next task.
-- Proposed sequence (awaiting approval): G1 → G2 → NI-Audit → G4 → G5 → Tips/Onboarding → External Intelligence / Pilot Readiness. NI-Audit may map work into existing stages instead of a new build stage — avoid duplication.
+- **G1 Audit + G1 P0 are closed** (2026-11-27). Soft-signal capture taught via FILING / DURABLE SOFT SIGNALS; Live eval passed. Do **not** reopen without new evidence. No schema / no engine dedup in P0.
+- **Natural Intelligence & Personal Assistant Experience** is a documented core pillar (§3א) — **NI-Audit is required before any NI implementation**; the audit itself is **not** approved to start until the user explicitly authorizes it.
+- **No active approved implementation task.** Do **not** start G2, G4, G5, NI-Audit, EI-Audit, Tips overhaul, or other Stage 2+ production work until the user explicitly approves the next task.
+- Proposed sequence (awaiting approval): G2 → NI-Audit → G4 → G5 → Tips/Onboarding → External Intelligence / Pilot Readiness. NI-Audit may map work into existing stages instead of a new build stage — avoid duplication.
 
 This rule does **not** replace `architecture.mdc`, `model-understands.mdc`, `product-roles.mdc`, or `security.mdc` — it points to the product/engineering plan those rules sit under.

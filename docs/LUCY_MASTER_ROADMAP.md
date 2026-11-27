@@ -3,7 +3,7 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-27 (Commit & Version Control Discipline added; G6 closed + Natural Intelligence documented; no active implementation approved)  
+**עדכון אחרון:** 2026-11-27 (G1 P0 Durable Soft-Signal Capture complete — Live eval pass; no push/deploy)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -495,7 +495,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** אין משימת יישום/Audit פעילה מאושרת. המשימה הבאה = **רק** משימת roadmap שתאושר במפורש. לא להתחיל G1, G2, NI-Audit, G4, EI-Audit או יישום אחר ללא אישור.
+**שער פעיל:** **G1 P0 הושלם.** אין משימת יישום פעילה מאושרת. המשימה הבאה = **רק** משימת roadmap שתאושר במפורש (מועמד: **G2** memory discipline / dedup). לא להתחיל G2, NI-Audit, G4, EI-Audit או יישום אחר ללא אישור.
 
 **הושלם:**
 
@@ -503,6 +503,38 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 - P1.6 — תיקוני מיפוי Tips ו-Soft Try suppression.
 - **P1.7 (סגור)** — Steps 1–5 הושלמו; Step 6 לא בוצע בכוונה / לא נדרש.
 - **G6 — Speaker Privacy Boundary (סגור, 2026-11-27).**
+- **G1 Audit (סגור, 2026-11-27)** — ראה ממצאי Audit להלן.
+- **G1 P0 — Durable Soft-Signal Capture (סגור, 2026-11-27).**
+
+### G1 — ממצאי Audit (Production Architecture, read-only) — נשמרו
+
+**מסקנה:** תשתית הזיכרון העמיד מספיקה — הפער היה כיסוי שיפוט המודל (prompts / ACTION contract), לא צורך בטבלת פרופיל או מנוע זיכרון מקביל.
+
+**זרימה (קיים):**
+`sendChatMessage` → ESD + instructions → LLM → `lists[list_type=filing]` → apply → `EmployeeFiling` → תור הבא ESD. השרת **לא** מסיק צרכים מ־NL.
+
+**פערי Audit שטופלו ב-P0:** שגרות / קשיים עמידים מחוץ לקטלוג DURABLE MEMORY.  
+**נשאר ל-G2:** engine dedup (add תמיד insert); משמעת זמניות/ביטחון.  
+**גבול NI:** הצעת רשימה/workflow ≠ תיוק צורך.
+
+### G1 P0 — סגירה וראיות
+
+**Production (prompt/contract בלבד; אין schema / אין engine dedup):**
+
+- `LLM.config.json` — DURABLE SOFT SIGNALS + JUDGMENT (file / ask once / silence / tasks / tentative) + AUTHORIZATION LADDER אינו חוסם תיוק soft signals ואינו מאשר יצירת tracker list.
+- `LLM.action.json` — יישור DURABLE PERSONAL MEMORY / soft signals.
+- `chat.service.ts` — Lucy runtime extras ליישור soft signals.
+
+**Verification:**
+
+| Suite | תוצאה |
+|-------|--------|
+| `user-context-p1.offline.test.ts` | 11/11 (כולל assert G1 P0) |
+| `g1-p0-durable-soft-signal.live-sendchat.eval-db.test.ts` | 1/1 Live |
+
+**Live turns (generic fixture):** T1 מקצוע filed; T2 שגרת חמישי filed; T3 קושי מעקב תשלומים filed **בלי** custom list; T4 one-off → משימה בלי filing חדש; T5 tentative לא filed; T6 ambiguous לא invent; T7 אין כפילות מקצוע; T8 recall מציג את השלושה + ambient privacy (העדפת שותף לא ב-liveFacts/spoken).
+
+**לא הוכח:** Soft Try personalization; הצעות רשימה קונטקסטואליות (NI/G4); engine-level dedup בכל המקרים (כאן המודל לא כפל — G2 נשאר).
 
 ### G6 — סגירה וראיות
 
@@ -551,8 +583,8 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 ### רצף מוצע הבא (לא מאושר — ממתינים לאישור מפורש)
 
 1. **G6** — הושלם ונסגר.  
-2. **G1** — למידה משיחות טבעיות וזיהוי צרכים עמידים.  
-3. **G2** — משמעת זיכרון (עובדות / העדפות / שגרות / זמני / הסקות).  
+2. **G1 Audit + G1 P0** — הושלמו.  
+3. **G2** — משמעת זיכרון (עובדות / העדפות / שגרות / זמני / הסקות); כולל dedup/update discipline — **מועמד הבא**.  
 4. **NI-Audit** — Natural Intelligence (טבעיות שיחה + דפוסים/הצעות) — read-only; עשוי לייחס עבודה לשלבים קיימים.  
 5. **G4** — Soft Try / Personalization לפי ממצאים.  
 6. **G5** — Unified Proactive Slot / PIE.  
@@ -582,7 +614,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 
 ### סיכונים פתוחים
 
-- צרכים רכים / שגרות / העדפות שיתוף לא נשמרים בעקביות → **G1/G2** (אחרי אישור).
+- G1 P0 סגר תיוק שגרות/קשיים עמידים בנתיב Live שנבדק; **G2** עדיין נדרש למשמעת dedup/זמניות בכלל.
 - יש לתאם post-save reminder bubble עם PIE (**G5** Unified Slot).
 - Soft Try personalization עדיין לא הודגם (**G4** + NI-Audit).
 - Common Probe זהה בין הקשרים — אין לדרוש הבדל מלאכותי.
