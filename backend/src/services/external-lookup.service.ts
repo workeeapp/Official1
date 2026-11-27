@@ -306,11 +306,14 @@ export async function cachedHostedWebSearch(
     }
   }
 
+  // Pass the caller's forceRefresh only — ordinary MISS must re-peek inside
+  // withExternalCache so a peer-filled warm row becomes a HIT (no second search).
+  // Explicit rediscovery/force still bypasses warm cache.
   const stored = await withExternalCache<CachedWebSearchPayload>({
     ...keyInput,
     ttlTier,
     ttlSeconds: resolveTtlSeconds(ttlTier),
-    forceRefresh: true,
+    forceRefresh,
     fetcher: async () => {
       const r = await searchImpl(query, model);
       return {
@@ -323,7 +326,7 @@ export async function cachedHostedWebSearch(
 
   return {
     ...stored,
-    cacheHit: false,
+    cacheHit: stored.cacheHit,
     quotaBurned: Boolean(options.userId),
     quotaBlocked: false,
     cacheSkipped: false,

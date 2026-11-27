@@ -143,8 +143,24 @@ function ageSecondsFrom(fetchedAt: Date, now: Date): number {
 }
 
 /**
+ * In-process singleflight: concurrent MISS/forceRefresh for the same cacheKey
+ * share one fetcher + upsert. Cleared in `finally` (success or failure).
+ * Multi-instance coalescing is out of scope (single-process deploy).
+ */
+const inFlightFetches = new Map<
+  string,
+  Promise<WithExternalCacheResult<unknown>>
+>();
+
+/** Test-only: in-flight map size (stuck-entry detection). */
+export function externalCacheInFlightSizeForTests(): number {
+  return inFlightFetches.size;
+}
+
+/**
  * Read-through wrapper: HIT returns cached payload; MISS/EXPIRED/forceRefresh
- * invokes fetcher and upserts by cacheKey.
+ * invokes fetcher and upserts by cacheKey. Same-key concurrent callers join
+ * one in-flight fetch (including forceRefresh).
  */
 export async function withExternalCache<T>(
   options: WithExternalCacheOptions<T>,
@@ -152,8 +168,10 @@ export async function withExternalCache<T>(
   assertTtlTier(options.ttlTier);
   const cacheKey = buildNormalizedCacheKey(options);
   const now = new Date();
+  const forceRefresh = options.forceRefresh === true;
 
-  if (!options.forceRefresh) {
+  // Warm HIT only when not forcing — never join in-flight for this path.
+  if (!forceRefresh) {
     const existing = await prisma.externalDataCache.findUnique({
       where: { cacheKey },
     });
@@ -174,43 +192,62 @@ export async function withExternalCache<T>(
     }
   }
 
-  const payload = await options.fetcher();
-  const ttlSeconds = resolveTtlSeconds(options.ttlTier, options.ttlSeconds);
-  const fetchedAt = new Date();
-  const expiresAt = new Date(fetchedAt.getTime() + ttlSeconds * 1000);
+  const joined = inFlightFetches.get(cacheKey);
+  if (joined) {
+    return joined as Promise<WithExternalCacheResult<T>>;
+  }
 
-  await prisma.externalDataCache.upsert({
-    where: { cacheKey },
-    create: {
+  const fetchPromise: Promise<WithExternalCacheResult<T>> = (async () => {
+    const payload = await options.fetcher();
+    const ttlSeconds = resolveTtlSeconds(options.ttlTier, options.ttlSeconds);
+    const fetchedAt = new Date();
+    const expiresAt = new Date(fetchedAt.getTime() + ttlSeconds * 1000);
+
+    await prisma.externalDataCache.upsert({
+      where: { cacheKey },
+      create: {
+        cacheKey,
+        provider: normalizeCacheQueryText(options.provider),
+        scope: normalizeCacheQueryText(options.scope),
+        ttlTier: options.ttlTier,
+        payload: payload as Prisma.InputJsonValue,
+        fetchedAt,
+        expiresAt,
+        hitCount: 0,
+        lastHitAt: null,
+      },
+      update: {
+        provider: normalizeCacheQueryText(options.provider),
+        scope: normalizeCacheQueryText(options.scope),
+        ttlTier: options.ttlTier,
+        payload: payload as Prisma.InputJsonValue,
+        fetchedAt,
+        expiresAt,
+        // Fresh write resets hit accounting for the new payload generation.
+        hitCount: 0,
+        lastHitAt: null,
+      },
+    });
+
+    return {
+      payload,
+      cacheHit: false,
+      ageSeconds: 0,
       cacheKey,
-      provider: normalizeCacheQueryText(options.provider),
-      scope: normalizeCacheQueryText(options.scope),
-      ttlTier: options.ttlTier,
-      payload: payload as Prisma.InputJsonValue,
-      fetchedAt,
-      expiresAt,
-      hitCount: 0,
-      lastHitAt: null,
-    },
-    update: {
-      provider: normalizeCacheQueryText(options.provider),
-      scope: normalizeCacheQueryText(options.scope),
-      ttlTier: options.ttlTier,
-      payload: payload as Prisma.InputJsonValue,
-      fetchedAt,
-      expiresAt,
-      // Fresh write resets hit accounting for the new payload generation.
-      hitCount: 0,
-      lastHitAt: null,
-    },
-  });
+    };
+  })();
 
-  return {
-    payload,
-    cacheHit: false,
-    ageSeconds: 0,
+  inFlightFetches.set(
     cacheKey,
-  };
+    fetchPromise as Promise<WithExternalCacheResult<unknown>>,
+  );
+  try {
+    return await fetchPromise;
+  } finally {
+    if (inFlightFetches.get(cacheKey) === fetchPromise) {
+      inFlightFetches.delete(cacheKey);
+    }
+  }
 }
 
 /** Delete rows with expiresAt <= now. Returns deleted count. */
