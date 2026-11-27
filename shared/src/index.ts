@@ -260,6 +260,7 @@ export {
   addJerusalemDays,
   addJerusalemMonths,
   formatJerusalemDateTime,
+  formatWallDateTime,
   isValidCalendarYmd,
   jerusalemOffsetMs,
   jerusalemParts,

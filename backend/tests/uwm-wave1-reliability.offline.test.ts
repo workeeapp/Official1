@@ -122,6 +122,7 @@ describe("Wave 1 poll reliability", () => {
       monitorState: { version: 1, items: {}, boundSources: [], sourcePlan: emptyPlan },
       watchOnce: false,
       skipExternalCache: true,
+      defaultTimeZone: null,
       suppressNotify: true,
       now,
       searchImpl: fixtureSearch(
@@ -171,6 +172,7 @@ describe("Wave 1 poll reliability", () => {
       monitorState: { version: 1, items: {}, boundSources: [], sourcePlan: emptyPlan },
       watchOnce: false,
       skipExternalCache: true,
+      defaultTimeZone: null,
       suppressNotify: true,
       now: new Date("2026-11-20T12:00:00Z"),
       searchImpl: fixtureSearch(
@@ -197,6 +199,7 @@ describe("Wave 1 poll reliability", () => {
       monitorState: seeded.monitorState,
       watchOnce: false,
       skipExternalCache: true,
+      defaultTimeZone: null,
       preciseOnly: true,
       now,
       searchImpl: fixtureSearch(
@@ -228,6 +231,7 @@ describe("Wave 1 poll reliability", () => {
       monitorState: { version: 1, items: {}, boundSources: [], sourcePlan: emptyPlan },
       watchOnce: false,
       skipExternalCache: true,
+      defaultTimeZone: null,
       now,
       searchImpl: fixtureSearch(
         [
@@ -260,6 +264,7 @@ describe("Wave 1 poll reliability", () => {
       lastReportSha: first.notify.fingerprint,
       watchOnce: false,
       skipExternalCache: true,
+      defaultTimeZone: null,
       now: new Date("2026-11-20T13:00:00Z"),
       searchImpl: fixtureSearch(
         [
@@ -293,6 +298,7 @@ describe("Wave 1 poll reliability", () => {
       monitorState: { version: 1, items: {}, boundSources: [], sourcePlan: emptyPlan },
       watchOnce: false,
       skipExternalCache: true,
+      defaultTimeZone: null,
       suppressNotify: true,
       now,
       searchImpl: fixtureSearch(
@@ -327,6 +333,7 @@ describe("Wave 1 poll reliability", () => {
       monitorState: r.monitorState,
       watchOnce: false,
       skipExternalCache: true,
+      defaultTimeZone: null,
       preciseOnly: true,
       now: new Date("2026-11-21T17:00:00.000Z"),
       searchImpl: fixtureSearch(

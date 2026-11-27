@@ -32,6 +32,8 @@ export type UwmCreateBootstrapResult = {
   armed: boolean;
   armStatus: UwmBootstrapArmStatus;
   eventAtIso: string | null;
+  /** IANA zone used when eventAt was extracted (event-local or user default). */
+  eventAtTimeZone: string | null;
   preciseFireAtIso: string | null;
   fireAtIso: string | null;
   itemTitle: string | null;
@@ -108,11 +110,33 @@ export async function bootstrapWebMonitorCreateTurn(input: {
     armed: false,
     armStatus: "not_armed",
     eventAtIso: null,
+    eventAtTimeZone: null,
     preciseFireAtIso: null,
     fireAtIso: null,
     itemTitle: null,
     skippedConcurrentWrite: false,
   };
+
+  function eventTimeZoneFor(
+    state: UwmMonitorState,
+    precise: UwmNextPrecise | null,
+    eventAtIso: string | null,
+  ): string | null {
+    if (precise) {
+      const st = state.items[precise.itemId];
+      const z = String(st?.attributes?.eventAtTimeZone ?? "").trim();
+      if (z) return z;
+    }
+    if (eventAtIso) {
+      for (const st of Object.values(state.items ?? {})) {
+        if (st.eventAt === eventAtIso) {
+          const z = String(st?.attributes?.eventAtTimeZone ?? "").trim();
+          if (z) return z;
+        }
+      }
+    }
+    return null;
+  }
 
   const row = await prisma.reminder.findUnique({
     where: { id: input.reminderId },
@@ -210,10 +234,16 @@ export async function bootstrapWebMonitorCreateTurn(input: {
     freshLast > bootstrapStartedAt
   ) {
     const status = armStatusForPrecise(freshState.nextPrecise ?? null, now);
+    const eventAtIso = freshState.nextPrecise?.eventAtIso ?? null;
     return {
       armed: status === "armed",
       armStatus: status,
-      eventAtIso: freshState.nextPrecise?.eventAtIso ?? null,
+      eventAtIso,
+      eventAtTimeZone: eventTimeZoneFor(
+        freshState,
+        freshState.nextPrecise ?? null,
+        eventAtIso,
+      ),
       preciseFireAtIso: freshState.nextPrecise?.fireAtIso ?? null,
       fireAtIso: fresh.fireAt.toISOString(),
       itemTitle: itemTitleForPrecise(freshState, freshState.nextPrecise ?? null),
@@ -286,6 +316,7 @@ export async function bootstrapWebMonitorCreateTurn(input: {
     armed: status === "armed",
     armStatus: status,
     eventAtIso: observedEventAt,
+    eventAtTimeZone: eventTimeZoneFor(nextState, precise, observedEventAt),
     preciseFireAtIso: precise?.fireAtIso ?? null,
     fireAtIso: nextFireAt.toISOString(),
     itemTitle: observedTitle,

@@ -179,6 +179,8 @@ export function aspectFingerprint(
 export function extractRawCandidates(input: {
   text: string;
   sources: string[];
+  /** Speaker/user home IANA for wall clocks without event-local zone. */
+  defaultTimeZone?: string | null;
 }): RawMonitorCandidate[] {
   const fixture = input.text.match(FIXTURE_RE);
   if (fixture?.[1]) {
@@ -224,6 +226,7 @@ export function extractRawCandidates(input: {
   const extracted = extractEventAtFromRetrievalText({
     text: input.text,
     sources: input.sources,
+    defaultTimeZone: input.defaultTimeZone,
   });
 
   return uniqueUrls.map((url, i) => {

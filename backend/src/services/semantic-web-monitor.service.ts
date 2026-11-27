@@ -29,7 +29,11 @@ import {
   normalizeCandidates,
   shaContent,
 } from "./uwm-normalize.js";
-import { extractEventAtFromRetrievalText } from "./uwm-event-at.js";
+import {
+  extractEventAtFromRetrievalText,
+  isValidIanaTimeZone,
+} from "./uwm-event-at.js";
+import { prisma } from "../database/prisma.js";
 import {
   computeNextPrecise,
   computePreciseFireAt,
@@ -72,6 +76,11 @@ export type PollWebMonitorInput = {
    * never return shouldNotify (chat reply owns the ack; no WhatsApp from poll).
    */
   suppressNotify?: boolean;
+  /**
+   * Optional speaker/user home IANA for wall clocks without event-local zone.
+   * When omitted, poll loads the reminder ping recipient (else owner) timeZone.
+   */
+  defaultTimeZone?: string | null;
   /** Test seams */
   searchImpl?: CachedWebSearchOptions["searchImpl"];
   pageFetchImpl?: (url: string) => Promise<PageFetchResult>;
@@ -88,6 +97,43 @@ export type PollWebMonitorResult = {
   /** Suggested dual-schedule fireAt (precise arm only; discovery next merged in fire). */
   nextPrecise: UwmNextPrecise | null;
 };
+
+/**
+ * Home TZ for locale fallback: explicit input, else first human ping
+ * recipient, else reminder owner. Never invents; invalid IANA → null.
+ */
+async function resolvePollDefaultTimeZone(
+  input: PollWebMonitorInput,
+): Promise<string | null> {
+  // Explicit field (including empty) skips DB — tests can force a zone or null.
+  if (input.defaultTimeZone !== undefined) {
+    const override = String(input.defaultTimeZone ?? "").trim();
+    return override && isValidIanaTimeZone(override) ? override : null;
+  }
+  try {
+    const row = await prisma.reminder.findUnique({
+      where: { id: input.reminderId },
+      select: { pingIds: true, ownerId: true },
+    });
+    if (!row) return null;
+    const candidateIds = [
+      ...((row.pingIds ?? []).filter(Boolean) as string[]),
+      row.ownerId,
+    ];
+    for (const id of candidateIds) {
+      const emp = await prisma.employee.findUnique({
+        where: { id },
+        select: { timeZone: true, kind: true },
+      });
+      if (!emp || emp.kind === "digital") continue;
+      const zone = String(emp.timeZone ?? "").trim();
+      if (zone && isValidIanaTimeZone(zone)) return zone;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
 
 export function parseMonitorState(raw: unknown): UwmMonitorState {
   if (raw && typeof raw === "object" && !Array.isArray(raw)) {
@@ -225,6 +271,7 @@ export async function pollWebMonitor(
   }
   const plan = state.sourcePlan;
   const pageFetch = input.pageFetchImpl ?? defaultPageFetch;
+  const defaultTimeZone = await resolvePollDefaultTimeZone(input);
 
   let discoveryUsed = false;
   let boundPageUsed = false;
@@ -323,6 +370,7 @@ export async function pollWebMonitor(
       : extractEventAtFromRetrievalText({
           text: pageText,
           sources: [src.url],
+          defaultTimeZone,
         });
     const fromPage = extractRawCandidates({
       text: pageText.includes("UWM_FIXTURE_ITEMS")
@@ -351,6 +399,7 @@ export async function pollWebMonitor(
             },
           ])}`,
       sources: [src.url],
+      defaultTimeZone,
     });
     const normalized = normalizeCandidates({
       candidates: fromPage,
@@ -443,7 +492,11 @@ export async function pollWebMonitor(
       if (!text.trim() && sources.length === 0) {
         state.lastErrorClass = "empty";
       } else {
-        const candidates = extractRawCandidates({ text, sources });
+        const candidates = extractRawCandidates({
+          text,
+          sources,
+          defaultTimeZone,
+        });
         const normalized = normalizeCandidates({
           candidates,
           fetchedAt: nowIso,

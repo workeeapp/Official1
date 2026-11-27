@@ -23,8 +23,21 @@ export type EventAtExtraction = {
     | "explicit_offset"
     | "named_zone"
     | "place_cue"
-    | "locale_default";
+    | "locale_default"
+    | "user_default";
 };
+
+/** True when `timeZone` is a valid IANA id accepted by Intl. */
+export function isValidIanaTimeZone(timeZone: string | null | undefined): boolean {
+  const zone = String(timeZone ?? "").trim();
+  if (!zone) return false;
+  try {
+    Intl.DateTimeFormat("en-US", { timeZone: zone }).format(new Date());
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** Absolute UTC/offset datetime — not date-only, not timezone-less local. */
 const ABSOLUTE_ISO_RE =
@@ -158,17 +171,27 @@ function sourceHostEndsWithIl(sources: string[] | undefined): boolean {
 }
 
 /**
- * Domain-agnostic locale fallback when wall clock has no zone label.
- * Prefer *.il evidence hosts; else Hebrew-dominant prose without foreign zones.
+ * Fallback when wall clock has no event-specific zone label.
+ * Precedence: valid speaker/user IANA → legacy Israel (*.il / Hebrew) → null.
+ * Hebrew language or *.il domain never override a valid user timezone.
+ * Foreign venue cues in corpus block this fallback (fail-closed unless
+ * resolveTimeZone already picked the event zone).
  */
 export function inferLocaleTimeZone(
   corpus: string,
   sources?: string[],
+  defaultTimeZone?: string | null,
 ): {
   zone: string;
   source: EventAtExtraction["timeZoneSource"];
 } | null {
   if (FOREIGN_ZONE_BLOCK_RE.test(corpus)) return null;
+  const userZone = String(defaultTimeZone ?? "").trim();
+  if (userZone && isValidIanaTimeZone(userZone)) {
+    return { zone: userZone, source: "user_default" };
+  }
+  // Backward-compat only: no valid user TZ → Israel heuristics.
+  // *.il is source metadata, not event location — never beats user TZ above.
   if (sourceHostEndsWithIl(sources)) {
     return { zone: "Asia/Jerusalem", source: "place_cue" };
   }
@@ -553,6 +576,8 @@ export function collectWallCandidates(corpus: string): WallParts[] {
 export function extractEventAtFromRetrievalText(input: {
   text: string;
   sources?: string[];
+  /** Speaker/user home IANA when no event-specific zone is in prose. */
+  defaultTimeZone?: string | null;
 }): EventAtExtraction | null {
   const corpus = buildEventAtCorpus(input);
   if (corpus.length < 8) return null;
@@ -575,8 +600,10 @@ export function extractEventAtFromRetrievalText(input: {
     };
   }
 
+  // Event-local cues first; then user TZ / legacy Israel; never invent.
   const fallbackZone =
-    resolveTimeZone(corpus) ?? inferLocaleTimeZone(corpus, input.sources);
+    resolveTimeZone(corpus) ??
+    inferLocaleTimeZone(corpus, input.sources, input.defaultTimeZone);
   const converted: EventAtExtraction[] = [];
   for (const w of walls) {
     if (w.absoluteIso) continue;

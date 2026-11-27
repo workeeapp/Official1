@@ -109,11 +109,52 @@ export function addJerusalemMonths(value: Date, months: number): Date {
   );
 }
 
+/**
+ * YYYY-MM-DD HH:mm in an arbitrary IANA zone (Intl). Invalid zone → null.
+ */
+export function formatWallDateTime(
+  value: Date,
+  timeZone: string,
+): string | null {
+  const zone = String(timeZone ?? "").trim();
+  if (!zone) return null;
+  try {
+    const dtf = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    });
+    const parts: Record<string, string> = {};
+    for (const part of dtf.formatToParts(value)) {
+      if (part.type !== "literal") parts[part.type] = part.value;
+    }
+    const y = Number(parts.year);
+    const m = Number(parts.month);
+    const d = Number(parts.day);
+    const h = Number(parts.hour) % 24;
+    const min = Number(parts.minute);
+    if (![y, m, d, h, min].every((n) => Number.isFinite(n))) return null;
+    const pad = (part: number) => String(part).padStart(2, "0");
+    return `${y}-${pad(m)}-${pad(d)} ${pad(h)}:${pad(min)}`;
+  } catch {
+    return null;
+  }
+}
+
 /** YYYY-MM-DD HH:mm on Jerusalem clocks. */
 export function formatJerusalemDateTime(value: Date): string {
-  const p = jerusalemParts(value);
-  const pad = (part: number) => String(part).padStart(2, "0");
-  return `${p.year}-${pad(p.month)}-${pad(p.day)} ${pad(p.hour)}:${pad(p.minute)}`;
+  return (
+    formatWallDateTime(value, JERUSALEM_TIME_ZONE) ??
+    (() => {
+      const p = jerusalemParts(value);
+      const pad = (part: number) => String(part).padStart(2, "0");
+      return `${p.year}-${pad(p.month)}-${pad(p.day)} ${pad(p.hour)}:${pad(p.minute)}`;
+    })()
+  );
 }
 
 /**

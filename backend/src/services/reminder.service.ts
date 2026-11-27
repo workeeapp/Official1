@@ -12,6 +12,7 @@ import {
   baseRecurrenceOccurrence,
   firstOccurrence,
   formatJerusalemDateTime as formatJerusalemWallTime,
+  formatWallDateTime,
   formatRecurrenceExceptionsHe,
   formatRecurrenceHe,
   formatReminderIntervalHe,
@@ -67,6 +68,7 @@ import {
   conditionHasTimeBeforeEvent,
   type UwmBootstrapArmStatus,
 } from "./uwm-create-bootstrap.js";
+import { isValidIanaTimeZone } from "./uwm-event-at.js";
 import { seedWatchBaseline } from "./watch-baseline.js";
 import {
   normalizeWatchTriggerPackage,
@@ -86,6 +88,152 @@ import {
 
 export function formatJerusalemDateTime(value: Date): string {
   return formatJerusalemWallTime(value);
+}
+
+/** How the UWM create-turn remind wall chose its timezone. */
+export type UwmNoticeRecipientTzBasis =
+  | "single_recipient"
+  | "first_of_many"
+  | "owner_fallback"
+  | "none";
+
+type UwmBootstrapSaved = {
+  armStatus: UwmBootstrapArmStatus;
+  eventAtIso: string | null;
+  eventAtTimeZone: string | null;
+  recipientTimeZone: string | null;
+  recipientTimeZoneBasis: UwmNoticeRecipientTzBasis;
+  preciseFireAtIso: string | null;
+  fireAtIso: string | null;
+  itemTitle: string | null;
+};
+
+/**
+ * Pure picker for UWM notice remind-wall TZ.
+ * Phone/unknown dests never inherit the owner's zone as if they were the recipient.
+ */
+export function pickUwmNoticeRecipientTimeZone(input: {
+  destinations: Array<
+    | { kind: "employee"; timeZone: string | null }
+    | { kind: "phone" }
+    | { kind: "unknown" }
+  >;
+  ownerTimeZone: string | null;
+}): { timeZone: string | null; basis: UwmNoticeRecipientTzBasis } {
+  const employeeZones: string[] = [];
+  let nonEmployeeDest = false;
+  for (const dest of input.destinations) {
+    if (dest.kind === "employee") {
+      const zone = String(dest.timeZone ?? "").trim();
+      if (zone && isValidIanaTimeZone(zone)) employeeZones.push(zone);
+    } else {
+      nonEmployeeDest = true;
+    }
+  }
+  if (employeeZones.length === 1 && !nonEmployeeDest) {
+    return { timeZone: employeeZones[0]!, basis: "single_recipient" };
+  }
+  if (employeeZones.length > 1 && !nonEmployeeDest) {
+    const uniq = [...new Set(employeeZones)];
+    // Same zone for every employee recipient → still unambiguous locally.
+    if (uniq.length === 1) {
+      return { timeZone: uniq[0]!, basis: "single_recipient" };
+    }
+    // Different zones: one notice — label first employee's zone explicitly.
+    return { timeZone: employeeZones[0]!, basis: "first_of_many" };
+  }
+  if (employeeZones.length >= 1 && nonEmployeeDest) {
+    // Mixed employee + phone: do not pretend one local wall fits everyone.
+    return { timeZone: employeeZones[0]!, basis: "first_of_many" };
+  }
+  if (nonEmployeeDest) {
+    // Phone/contact only — no Employee.timeZone; never use owner as "recipient".
+    return { timeZone: null, basis: "none" };
+  }
+  const ownerZone = String(input.ownerTimeZone ?? "").trim();
+  if (ownerZone && isValidIanaTimeZone(ownerZone)) {
+    return { timeZone: ownerZone, basis: "owner_fallback" };
+  }
+  return { timeZone: null, basis: "none" };
+}
+
+async function loadHumanEmployeeTimeZone(
+  id: string,
+): Promise<string | null> {
+  try {
+    const emp = await prisma.employee.findUnique({
+      where: { id },
+      select: { timeZone: true, kind: true },
+    });
+    if (!emp || emp.kind === "digital") return null;
+    const zone = String(emp.timeZone ?? "").trim();
+    return zone && isValidIanaTimeZone(zone) ? zone : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Resolve remind-wall TZ for UWM create-turn notice (not the fire path). */
+async function resolveUwmNoticeRecipientTimeZone(input: {
+  pingIds: string[];
+  ownerId: string;
+}): Promise<{ timeZone: string | null; basis: UwmNoticeRecipientTzBasis }> {
+  const destinations: Array<
+    | { kind: "employee"; timeZone: string | null }
+    | { kind: "phone" }
+    | { kind: "unknown" }
+  > = [];
+  for (const raw of input.pingIds) {
+    const dest = String(raw ?? "").trim();
+    if (!dest) continue;
+    if (looksLikePhone(dest)) {
+      destinations.push({ kind: "phone" });
+      continue;
+    }
+    try {
+      const emp = await prisma.employee.findUnique({
+        where: { id: dest },
+        select: { timeZone: true, kind: true },
+      });
+      if (!emp) {
+        destinations.push({ kind: "unknown" });
+        continue;
+      }
+      if (emp.kind === "digital") continue;
+      const zone = String(emp.timeZone ?? "").trim();
+      destinations.push({
+        kind: "employee",
+        timeZone: zone && isValidIanaTimeZone(zone) ? zone : null,
+      });
+    } catch {
+      destinations.push({ kind: "unknown" });
+    }
+  }
+  const ownerTimeZone = await loadHumanEmployeeTimeZone(input.ownerId);
+  return pickUwmNoticeRecipientTimeZone({ destinations, ownerTimeZone });
+}
+
+/**
+ * UWM notice instant: always labels the zone.
+ * Valid IANA → `YYYY-MM-DD HH:mm (Area/City)`; else → `… UTC` (never silent Jerusalem).
+ */
+export function formatUwmNoticeWall(
+  iso: string,
+  preferredZone: string | null | undefined,
+): string {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return iso;
+  const date = new Date(ms);
+  const zone =
+    preferredZone && isValidIanaTimeZone(preferredZone) ? preferredZone : null;
+  if (zone) {
+    const wall = formatWallDateTime(date, zone);
+    if (wall) return `${wall} (${zone})`;
+  }
+  const utcWall =
+    formatWallDateTime(date, "UTC") ??
+    `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")} ${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
+  return `${utcWall} UTC`;
 }
 
 export interface ReminderSnapshotRow {
@@ -3527,13 +3675,7 @@ export async function applyReminders(input: {
      */
     requestedItemId?: string;
     /** UWM create-turn bootstrap (time_before_event watches only). */
-    uwmBootstrap?: {
-      armStatus: UwmBootstrapArmStatus;
-      eventAtIso: string | null;
-      preciseFireAtIso: string | null;
-      fireAtIso: string | null;
-      itemTitle: string | null;
-    };
+    uwmBootstrap?: UwmBootstrapSaved;
   }>;
   skipped: Array<{
     item: string;
@@ -3575,13 +3717,7 @@ export async function applyReminders(input: {
     composeAtFire?: boolean;
     hasComposeCondition?: boolean;
     requestedItemId?: string;
-    uwmBootstrap?: {
-      armStatus: UwmBootstrapArmStatus;
-      eventAtIso: string | null;
-      preciseFireAtIso: string | null;
-      fireAtIso: string | null;
-      itemTitle: string | null;
-    };
+    uwmBootstrap?: UwmBootstrapSaved;
   }> = [];
   const skipped: Array<{
     item: string;
@@ -4401,15 +4537,7 @@ export async function applyReminders(input: {
       // Create-turn UWM bootstrap: only after Watch row is committed.
       // time_before_event → one suppressNotify poll; arms nextPrecise / dualFireAt.
       let effectiveFireAt = fireAt;
-      let uwmBootstrap:
-        | {
-            armStatus: UwmBootstrapArmStatus;
-            eventAtIso: string | null;
-            preciseFireAtIso: string | null;
-            fireAtIso: string | null;
-            itemTitle: string | null;
-          }
-        | undefined;
+      let uwmBootstrap: UwmBootstrapSaved | undefined;
       const parsedForBootstrap =
         resolvedCondition !== Prisma.DbNull
           ? conditionFromReminderJson(resolvedCondition)
@@ -4423,6 +4551,10 @@ export async function applyReminders(input: {
             : null,
         )
       ) {
+        const recipientZone = await resolveUwmNoticeRecipientTimeZone({
+          pingIds,
+          ownerId: row.ownerId,
+        });
         try {
           const boot = await bootstrapWebMonitorCreateTurn({
             reminderId: row.id,
@@ -4434,6 +4566,9 @@ export async function applyReminders(input: {
           uwmBootstrap = {
             armStatus: boot.armStatus,
             eventAtIso: boot.eventAtIso,
+            eventAtTimeZone: boot.eventAtTimeZone,
+            recipientTimeZone: recipientZone.timeZone,
+            recipientTimeZoneBasis: recipientZone.basis,
             preciseFireAtIso: boot.preciseFireAtIso,
             fireAtIso: boot.fireAtIso,
             itemTitle: boot.itemTitle,
@@ -4448,6 +4583,9 @@ export async function applyReminders(input: {
           uwmBootstrap = {
             armStatus: "poll_failed",
             eventAtIso: null,
+            eventAtTimeZone: null,
+            recipientTimeZone: recipientZone.timeZone,
+            recipientTimeZoneBasis: recipientZone.basis,
             preciseFireAtIso: null,
             fireAtIso: fireAt.toISOString(),
             itemTitle: null,
@@ -4632,13 +4770,7 @@ export function formatReminderApplyNotice(result: {
     ping?: string;
     sameTimeOthers?: string[];
     composeAtFire?: boolean;
-    uwmBootstrap?: {
-      armStatus: UwmBootstrapArmStatus;
-      eventAtIso: string | null;
-      preciseFireAtIso: string | null;
-      fireAtIso: string | null;
-      itemTitle: string | null;
-    };
+    uwmBootstrap?: UwmBootstrapSaved;
   }>;
   skipped?: Array<{
     item: string;
@@ -4657,20 +4789,35 @@ export function formatReminderApplyNotice(result: {
       boot.eventAtIso &&
       boot.preciseFireAtIso
     ) {
-      const eventLabel = formatJerusalemDateTime(new Date(boot.eventAtIso));
-      const remindLabel = formatJerusalemDateTime(
-        new Date(boot.preciseFireAtIso),
+      // Event wall = event-local zone; remind wall = recipient zone (always labeled).
+      const eventLabel = formatUwmNoticeWall(
+        boot.eventAtIso,
+        boot.eventAtTimeZone,
       );
+      const remindLabel = formatUwmNoticeWall(
+        boot.preciseFireAtIso,
+        boot.recipientTimeZone,
+      );
+      const multiPingNote =
+        boot.recipientTimeZoneBasis === "first_of_many"
+          ? " (לפי אזור הזמן של הנמען הראשון)"
+          : "";
       parts.push(
-        `שמרתי מעקב ל«${label}». האירוע ב־${eventLabel}; אזכיר ב־${remindLabel}.`,
+        `שמרתי מעקב ל«${label}». האירוע ב־${eventLabel}; אזכיר ב־${remindLabel}${multiPingNote}.`,
       );
     } else if (boot.armStatus === "catch_up" && boot.eventAtIso) {
-      const eventLabel = formatJerusalemDateTime(new Date(boot.eventAtIso));
+      const eventLabel = formatUwmNoticeWall(
+        boot.eventAtIso,
+        boot.eventAtTimeZone,
+      );
       parts.push(
         `שמרתי מעקב ל«${label}». מועד האירוע (${eventLabel}) כבר בחלון התזכורת — אבדוק מיד בסיבוב הבא. לא נשמרה תזכורת עתידית חדשה.`,
       );
     } else if (boot.armStatus === "too_late" && boot.eventAtIso) {
-      const eventLabel = formatJerusalemDateTime(new Date(boot.eventAtIso));
+      const eventLabel = formatUwmNoticeWall(
+        boot.eventAtIso,
+        boot.eventAtTimeZone,
+      );
       parts.push(
         `שמרתי מעקב ל«${label}». מועד האירוע (${eventLabel}) כבר עבר ביחס לחלון התזכורת — לא קבעתי תזכורת מתוארכת.`,
       );
