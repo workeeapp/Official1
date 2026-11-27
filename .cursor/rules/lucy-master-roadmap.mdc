@@ -18,7 +18,17 @@ Do **not** invent a parallel roadmap or discard prior decisions when focusing on
 3. **Named personas** (photographer, parent, student, small-business owner, …) are **test fixtures only** — never production branching logic.
 4. **Reuse before build** — Prefer EmployeeFiling/ESD, HELP_MEMORY, InteractionOpportunity, InitiativePreference, PIE, existing prompts, and existing **External Lookup / live domains / Compose / Cache / UWM** over new tables, engines, recommendation stacks, or pattern-detection subsystems. UWM is one external source inside External Intelligence — not a replacement for it. Evidence of a real gap is required first; run the relevant Audit (EI-Audit / NI-Audit / P2) before designing new infrastructure.
 5. **Evidence** — Every task needs risk-appropriate tests (offline / integration / Live LLM / production-path / WhatsApp). State what was proven and what was not. Distinguish deterministic PIE/offline / DB evidence from live `sendChatMessage` evidence; do not overstate live Soft Try activation as privacy or personalization proof.
-6. **No Commit / Push / Deploy** without explicit user approval.
+6. **Commit & Version Control Discipline** — See master roadmap **§6.1**. Permanent rules:
+   - Commit at logical completion points (bounded task / coherent stage done, relevant tests passed, result reviewed) — do not accumulate unrelated completed work.
+   - One logical unit per commit (separate fixes / features / tests / docs when they can stand alone).
+   - No premature commits of incomplete or unverified work unless an explicit checkpoint was requested.
+   - Frequent, meaningful commits — do not wait until the end of a large milestone.
+   - Before every commit: inspect `git status`, review the full relevant diff and staged set, verify only intended files, run relevant tests/checks, exclude unrelated user changes, generated artifacts, temp/debug output, and secrets.
+   - Clear commit messages that describe the logical change and purpose.
+   - **Commit ≠ Push ≠ Deploy.** Local commits are allowed at approved logical completion points under this policy. **Push and deployment always require explicit user approval.** Implementing or completing a task does **not** authorize deploy.
+   - Never amend, rewrite, reset, discard existing work, or force-push without explicit approval.
+   - After committing: report hash, message, included files, test evidence, and remaining working-tree changes.
+   - If ownership or scope is ambiguous, **stop and report** — do not commit.
 7. **After each task** — Update the master roadmap status, findings, decisions, risks, and the next task. Do not create a second plan document for the same stream.
 
 ## Active gate (do not override casually)
@@ -26,7 +36,7 @@ Do **not** invent a parallel roadmap or discard prior decisions when focusing on
 See **§7 סטטוס נוכחי** in the master roadmap. As of last doc update:
 
 - **P1.7 is closed** (Steps 1–5 complete; Step 6 intentionally not run).
-- **G6 Speaker Privacy Boundary is closed** — ambient filings are speaker-scoped (own + shared-with-me); owner seeAll still applies to lists/tasks/clocks; about-person path preserved. Do **not** reopen G6 without new evidence.
+- **G6 Speaker Privacy Boundary is closed** — ambient filings are speaker-scoped (own + shared-with-me); owner seeAll still applies to lists/tasks/clocks; about-person path preserved. Do **not** reopen G6 without new evidence. Local commits exist (`666d6b5`, `b5a8c5e`); **no push/deploy**.
 - **Natural Intelligence & Personal Assistant Experience** is a documented core pillar (§3א) — **NI-Audit is required before any implementation**; the audit itself is **not** approved to start until the user explicitly authorizes it.
 - **No active approved next implementation or audit task.** Do **not** start G1, G2, G4, G5, NI-Audit, EI-Audit, Tips overhaul, or Stage 2+ production work until the user explicitly approves the next task.
 - Proposed sequence (awaiting approval): G1 → G2 → NI-Audit → G4 → G5 → Tips/Onboarding → External Intelligence / Pilot Readiness. NI-Audit may map work into existing stages instead of a new build stage — avoid duplication.

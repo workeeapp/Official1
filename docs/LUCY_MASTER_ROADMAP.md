@@ -3,7 +3,7 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-27 (G6 Speaker Privacy Boundary closed; Natural Intelligence work package added — docs only; no active implementation approved)  
+**עדכון אחרון:** 2026-11-27 (Commit & Version Control Discipline added; G6 closed + Natural Intelligence documented; no active implementation approved)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -461,11 +461,35 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 - יש להבחין בין בדיקות offline, Integration, Live LLM, Production-path ו-WhatsApp.
 - אין להסתפק ב-Mocks כאשר נדרשת הוכחה במסלול האמיתי.
 - בכל דוח יש לציין מה הוכח ומה עדיין לא הוכח.
-- אין Commit, Push או Deploy ללא אישור מפורש.
+- **Commit / Push / Deploy:** ראה §6.1 — משמעת גרסאות קבועה. Push ו-Deploy תמיד דורשים אישור מפורש נפרד; בקשת יישום אינה מאשרת Deploy.
 - אין להרחיב Scope תוך כדי משימה ללא הסכמה.
 - כל ממצא או החלטה חדשים מתווספים לתוכנית האב במקום ליצור תוכנית מקבילה.
 - לאחר כל משימה מעדכנים סטטוס, ממצאים, החלטות, סיכונים והמשימה הבאה.
 - יש לשמור על קצב מהיר באמצעות AI-assisted development, אך לא על חשבון בדיקות ואמינות.
+
+### 6.1 Commit & Version Control Discipline (מחייב, קבוע)
+
+עקרון פיתוח קבוע לכל עבודת Lucy — לא חד־פעמי.
+
+1. **Commit בנקודות השלמה לוגיות.** אחרי שמשימה מוגבלת או שלב יישום קוהרנטי הושלם, בדיקות רלוונטיות עברו, והתוצאה נסקרה — ליצור local commit; לא לצבור עבודה מושלמת לא־קשורה.
+2. **יחידה לוגית אחת לכל commit.** תיקונים, פיצ׳רים, בדיקות ותיעוד עצמאיים — ב־commits נפרדים כשאפשר.
+3. **אין commit מוקדם.** לא commit לעבודה חלקית או לא מאומתת אלא אם ביקשו checkpoint במפורש.
+4. **commits תכופים ומשמעותיים.** לא לחכות לסוף אבן־דרך גדולה לפני commit של עבודה שהושלמה.
+5. **בדיקה חובה לפני כל commit:**
+   - `git status`
+   - סקירת ה־diff הרלוונטי במלואו
+   - סקירת staged
+   - וידוא שרק הקבצים/השינויים המיועדים נכללים
+   - הרצת בדיקות ובדיקות רלוונטיות
+   - החרגת שינויי משתמש לא־קשורים, artifacts, קבצים זמניים, debug output וסודות
+6. **הודעות commit ברורות** — מתארות את השינוי הלוגי ואת מטרתו.
+7. **Commit, Push ו-Deploy הם הרשאות נפרדות:**
+   - Local commits מותרים בנקודות השלמה לוגיות מאושרות לפי מדיניות זו.
+   - Push ו-Deploy דורשים אישור משתמש מפורש.
+   - בקשה ליישם או להשלים משימה **אינה** מאשרת Deploy אוטומטית.
+8. **הגנה על היסטוריה ועבודת משתמש.** אין amend / rewrite / reset / discard / force push בלי אישור מפורש.
+9. **דיווח אחרי commit:** hash, הודעה, קבצים שנכללו, ראיות בדיקה, ושינויים שנותרו ב־working tree.
+10. **עצירה באי־בהירות.** אם שינויים לא־קשורים, בעלות או היקף commit אינם ניתנים להפרדה בבטחה — לא לבצע commit; לדווח קודם.
 
 ---
 
@@ -482,7 +506,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 
 ### G6 — סגירה וראיות
 
-**Production (בוצע; עדיין ללא Commit/Push/Deploy):**
+**Production (בוצע; local commits קיימים; עדיין ללא Push/Deploy):**
 
 - `employee-records.service.ts`: ambient `ownFilings` תמיד speaker-scoped (`employeeId` + `deletedAt: null`) — **לא** דרך owner `seeAll`.
 - שיתופים נשארים דרך `partnerFilings` + `visibleToIncludes`.
@@ -505,7 +529,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 - **Live SendChat:** מחרוזת העדפה פרטית של חבר אחר **לא** הופיעה ב-`liveFacts` / Soft Try preview / spoken.
 - Live **לא** מוכיח ש-Soft Try תמיד נדלק או שכל הצעה רלוונטית.
 
-אין לפתוח מחדש את G6 בלי ראיה חדשה. אין Commit/Push/Deploy בוצעו במסגרת G6.
+אין לפתוח מחדש את G6 בלי ראיה חדשה. Local commits: `666d6b5` (G6 implementation/tests) ו־`b5a8c5e` (roadmap docs כולל Natural Intelligence). **אין** Push/Deploy.
 
 ### P1.7 — ממצאים ומסקנות (נשמרו)
 
@@ -554,6 +578,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 - P1.7 Step 6 לא יירוץ; Quiet+Direct נחשב מכוסה מספיק לסגירת P1.7.
 - **G6:** ambient filings speaker-scoped; owner seeAll לא מזרים filings פרטיים של אחרים ל-ESD; Soft Try FORBIDDEN attributing נשאר defense-in-depth.
 - Natural Intelligence = ליבת מוצר; יישום רק אחרי NI-Audit מאושר וממצאים — בלי מנוע המלצות מקביל.
+- **Commit & Version Control Discipline (§6.1):** commits תכופים ביחידות לוגיות אחרי השלמה+בדיקות; Push/Deploy תמיד באישור מפורש נפרד; אין rewrite היסטוריה בלי אישור.
 
 ### סיכונים פתוחים
 
