@@ -3,7 +3,7 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-28 (Act-first regression Live pass; G4 remains paused; WIP preserved uncommitted)  
+**עדכון אחרון:** 2026-11-28 (Non-regression Impact & Regression Testing Discipline made permanent; G4 remains paused)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -76,7 +76,8 @@ Conversational Intelligence, Natural Intelligence, Memory Evolution, Soft Try, T
 - Lucy יודעת מה כבר מנוהל למשתמש (ESD) ונמנעת מכפילות פעולות/הצעות.
 - Quiet / suppress / InitiativePreference לא חוסמים בקשה ישירה.
 
-**ראיות נדרשות:** offline + Live production-path עם **מצב DB שנשמר** (לא רק ACTION שהמודל הציע), בנפרד מראיות Soft Try.
+**ראיות נדרשות לפגיעה אפשרית ב-Act path:** offline ו/או Live production-path עם **מצב DB שנשמר** כשהסיכון מצדיק (לא רק ACTION שהמודל הציע), בנפרד מראיות Soft Try.  
+**משמעת ביצוע מלאה:** ראה **§6.3** (Impact analysis + regression scope לפי סיכון).
 
 עקרונות אלה משלימים (ולא מחליפים) את `.cursor/rules/architecture.mdc`, `model-understands.mdc`, `product-roles.mdc` ו-`security.mdc`.
 
@@ -465,12 +466,13 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 - עובדים במשימות קטנות ומוגדרות, אחת בכל פעם.
 - לפני כל משימה בודקים התאמה לתוכנית האב ולהחלטות קודמות.
 - Cursor מציג את הממצאים והראיות לפני מעבר לתיקון משמעותי.
-- כל משימה כוללת בדיקות מתאימות לסיכון.
+- כל משימה כוללת בדיקות מתאימות לסיכון — **כולל** ניתוח השפעה ורגרסיה לפי **§6.3** (לא ריצת־כל־הסוויטות אוטומטית).
 - יש להבחין בין בדיקות offline, Integration, Live LLM, Production-path ו-WhatsApp.
 - אין להסתפק ב-Mocks כאשר נדרשת הוכחה במסלול האמיתי.
-- בכל דוח יש לציין מה הוכח ומה עדיין לא הוכח.
+- בכל דוח יש לציין מה הוכח ומה עדיין לא הוכח — **אין** להכריז על «אין רגרסיה» בלי ראיות מתאימות.
 - **Commit / Push / Deploy:** ראה §6.1 — משמעת גרסאות קבועה. Push ו-Deploy תמיד דורשים אישור מפורש נפרד; בקשת יישום אינה מאשרת Deploy.
 - **Roadmap + ONGOING sync:** ראה §6.2 — חובה בכל יחידת עבודה (Audit או יישום); לא דורש תזכורת נפרדת מהמשתמש.
+- **Non-regression / Impact & Regression Testing:** ראה §2.1 + **§6.3** — כלל הנדסי קבוע לכל שינוי.
 - אין להרחיב Scope תוך כדי משימה ללא הסכמה.
 - כל ממצא או החלטה חדשים מתווספים לתוכנית האב במקום ליצור תוכנית מקבילה.
 - לאחר כל משימה מעדכנים סטטוס, ממצאים, החלטות, סיכונים והמשימה הבאה — וגם את `docs/ONGOING.md` ואת שער `.cursor/rules/lucy-master-roadmap.mdc`.
@@ -511,11 +513,57 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 5. **Audit read-only:** עדכון תיעוד מתעד ממצאים וסטטוס — **אסור** להפוך המלצה ללא אישור ליישום מאושר.
 6. Push / Deploy עדיין דורשים אישור מפורש (§6.1).
 
+### 6.3 Non-regression Impact & Regression Testing Discipline (מחייב, קבוע)
+
+כלל הנדסי קבוע לכל יחידת פיתוח / שינוי / תיקון ב-Lucy — **לא** מערכת CI חדשה, **לא** שער אישורים נפרד, ו**לא** חובה להריץ את כל הבדיקות בכל שינוי. משלים את §2.1 (מה אסור לשבור) ואת §6 (שיטת עבודה).
+
+#### לפני השינוי — Impact analysis
+
+1. לזהות אילו **יכולות קיימות** עלולות להיות מושפעות (למשל: קניות, משימות, תזכורות, תיוק, שיתוף, Soft Try, Tips, PIE, WhatsApp, live domains).
+2. לזהות את **בדיקות הרגרסיה הרלוונטיות** שכבר קיימות (offline / eval-db / Live sendChat / corpus) ולהעדיף אותן על פני תשתית כפולה.
+3. לקבוע היקף בדיקה לפי **סיכון** (ראה טבלה למטה) — ממוקד, לא מקסימליסטי.
+
+#### במהלך הפיתוח
+
+1. לבדוק את **ההתנהגות החדשה** שהמשימה מבטיחה.
+2. לבדוק במקביל (או מיד אחרי) שהיכולות **שבסיכון** ממשיכות לעבוד.
+3. **Reuse לפני build של בדיקות:** להרחיב סוויטות קיימות (למשל `shopping-intent-persist`, corpus core-pack, offline PIE) במקום ליצור מסגרת מקבילה.
+
+#### לפני סגירת היחידה
+
+1. להריץ את בדיקות הרגרסיה שנבחרו לפי הסיכון.
+2. לוודא שאין פגיעה ביכולות קיימות **ברמת הראיות שהורצו**.
+3. לתעד בדוח / roadmap / ONGOING: מה רץ ועבר, מה נכשל, ומה **לא** הורץ (ולמה).
+4. **אסור** להכריז על הצלחה או על «אין רגרסיה» כשהבדיקות אינן מספקות לכך ראיות — לציין במפורש מה הוכח ומה לא.
+
+#### התאמת היקף לסיכון (לא «הכל תמיד»)
+
+| סיכון / היקף שינוי | רמת בדיקה אופיינית |
+|--------------------|---------------------|
+| מקומי (פונקציה / מודול צר, ללא מסלול שיחה) | Unit / offline ממוקד |
+| מספר יכולות או חוזה ACTION / apply | Integration / eval-db + offline רלוונטי |
+| רוחבי, prompts קריטיים, או מסלול Act/PIE/WhatsApp | Live `sendChatMessage` production-path לפי הצורך; E2E WhatsApp רק כשהסיכון מצדיק |
+
+#### סוגי ראיה — להבחין תמיד (לא לערבב)
+
+| סוג | משמעות |
+|-----|--------|
+| **Unit / Offline** | דטרמיניסטי; mocks/stubs; חוזה prompt/engine בלי LLM חי |
+| **DB / Integration** | Prisma / eval-db; מצב שנשמר; ללא טענת «המודל תמיד יעשה X» |
+| **Live LLM (production-path)** | `sendChatMessage` + מודל אמיתי על eval-db מאושר |
+| **Full E2E** | כולל ערוץ אמיתי (למשל WhatsApp) כשרלוונטי ומאושר |
+
+#### מה זה לא
+
+- לא חובת suite מלאה בכל PR/commit.
+- לא מחליף אישור מוצר לשלבים (G4 / NI-P0 / …).
+- לא מצדיק מנוע בדיקות או פרופיל רגרסיה מקביל — רק משמעת על הכלים הקיימים.
+
 ---
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **Act-first regression (§2.1) הושלם כראיות Live** (2026-11-28). **G4 נשאר מושהה** — WIP uncommitted נשמר. אין משימת יישום Soft Try פעילה. המשימה הבאה = **רק** אחרי אישור מוצר (G4 מותאם / NI-P0 / אחר).
+**שער פעיל:** **§6.3 Non-regression Impact & Regression Testing Discipline** הוטמע ככלל קבוע (2026-11-28, docs-only). **Act-first Live** נשאר ראיית ייחוס ל־§2.1. **G4 נשאר מושהה** — WIP uncommitted נשמר. אין משימת יישום Soft Try פעילה. המשימה הבאה = **רק** אחרי אישור מוצר (G4 מותאם / NI-P0 / אחר).
 
 **הושלם:**
 
@@ -527,7 +575,8 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 - **G2 Audit + G2 P0 (סגור, 2026-11-27).**
 - **NI-Audit (סגור, 2026-11-28)** — ראה §7 «NI-Audit».
 - **Unified Intelligence Audit + Roadmap alignment (סגור, 2026-11-28)** — ראה §7 «Unified Intelligence Audit».
-- **Act-first regression Live (סגור כראיות, 2026-11-28)** — ראה §7 «Act-first».
+- **Act-first regression Live (סגור כראיות, 2026-11-28)** — ראה §7 «Act-first»; suite commit `c92a7da`.
+- **§6.3 Non-regression Impact & Regression Testing Discipline (סגור כתיעוד/כללים, 2026-11-28)** — docs + always-apply rule בלבד.
 
 ### G1 — ממצאי Audit (Production Architecture, read-only) — נשמרו
 
@@ -847,6 +896,7 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - **Non-regression (§2.1):** יוזמה לא מחליפה ביצוע; קניות/משימות/תזכורות/תיוק נשמרים ונמדדים.
 - **Commit & Version Control Discipline (§6.1):** commits תכופים ביחידות לוגיות אחרי השלמה+בדיקות; Push/Deploy תמיד באישור מפורש נפרד; אין rewrite היסטוריה בלי אישור.
 - **Continuous Roadmap & ONGOING Sync (§6.2):** חובה לעדכן roadmap + `docs/ONGOING.md` + rule gate בכל יחידת עבודה; Audit אינו מאשר יישום אוטומטית.
+- **Non-regression Impact & Regression Testing (§6.3):** לפני/במהלך/אחרי כל שינוי — impact analysis, רגרסיה לפי סיכון, הבחנת סוגי ראיה, איסור הכרזת «אין רגרסיה» בלי ראיות; אין ריצת־כל־הבדיקות אוטומטית.
 
 ### סיכונים פתוחים
 

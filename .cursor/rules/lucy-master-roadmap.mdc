@@ -27,7 +27,14 @@ Do **not** invent a parallel roadmap or discard prior decisions when focusing on
    - Include those doc updates in the same logical commit when appropriate; leave unrelated work unstaged.
    - Read-only audits may record findings/status but must **not** turn an unapproved recommendation into approved implementation.
 8. **After each task** — Perform rule 7; do not create a second plan document for the same stream.
-9. **Non-regression (§2.1)** — Proactive intelligence must not replace or interfere with established Act flows (shopping, tasks, reminders, filing). Soft Try / Tips / Discovery complement execution.
+9. **Non-regression of existing capabilities (§2.1)** — Proactive intelligence must not replace or interfere with established Act flows (shopping, tasks, reminders, filing). Soft Try / Tips / Discovery complement execution.
+10. **Non-regression Impact & Regression Testing Discipline (§6.3)** — Permanent engineering rule for every development unit, change, or fix. **Not** a new CI system and **not** “run all tests every time.”
+    - **Before change:** identify capabilities that may be affected; identify existing relevant regression suites; choose scope by risk.
+    - **During development:** verify the new behavior **and** at-risk existing behaviors; prefer reusing/extending existing tests over duplicate harnesses.
+    - **Before closing the unit:** run the chosen regression set; confirm no evidenced breakage; document results including tests **not** run.
+    - **Risk → depth:** local → focused unit/offline; multi-capability → integration/eval-db; cross-cutting / critical Act–PIE–WhatsApp path → broader Live `sendChatMessage` when warranted; full WhatsApp E2E only when risk justifies.
+    - **Evidence kinds (never conflate):** Unit/Offline · DB/Integration · Live LLM production-path · Full E2E.
+    - **Honesty:** do **not** claim success or “no regression” without evidence that supports that claim; state what was and was not proven.
 
 ## Active gate (do not override casually)
 
@@ -38,10 +45,11 @@ See **§7 סטטוס נוכחי** in the master roadmap and **`docs/ONGOING.md`*
 - **G1 Audit + G1 P0 are closed** (`ff1496b`). Soft-signal capture; Live eval passed. Do **not** reopen without new evidence.
 - **G2 Audit + G2 P0 are closed** (`1e9010a`). MEMORY LIFECYCLE prompts; Live eval passed. Do **not** start G2 P1 without new evidence + approval.
 - **NI-Audit is closed** (read-only, 2026-11-28). Verdict: reuse Model/PIE/ESD/HELP_MEMORY/Tips; no parallel recommendation engine.
-- **Unified Personal Intelligence** is the central product objective (§1.1). **Unified Intelligence Audit is closed** (read-only, 2026-11-28). Verdict: connect existing layers; enforce §2.1 Act-first non-regression; **no new intelligence engine**.
-- **Act-first regression (§2.1) Live evidence is closed** (2026-11-28): `shopping-intent-persist` **10/10** — multi-item shopping DB persist + task/reminder/filing smokes; no Production fix required from that run.
+- **Unified Personal Intelligence** is the central product objective (§1.1). **Unified Intelligence Audit is closed** (read-only, 2026-11-28).
+- **Act-first regression Live evidence is closed** (2026-11-28): `shopping-intent-persist` **10/10** (suite commit `c92a7da`).
+- **§6.3 Non-regression Impact & Regression Testing Discipline is permanent** (docs + this rule; 2026-11-28).
 - **G4 Soft Try personalization is paused** — prior WIP may exist uncommitted; do **not** discard; do **not** resume without explicit approval.
 - **No active approved implementation task.** Do **not** start/resume NI-P0, G4, G5, EI-Audit, Tips overhaul, or G2 P1 until the user explicitly approves the next task.
-- Decision pending approval: (א) G4 adjusted under §2.1, (ב) NI-P0 Voice, or (ג) other — see roadmap §7.
+- Decision pending approval: (א) G4 adjusted under §2.1/§6.3, (ב) NI-P0 Voice, or (ג) other — see roadmap §7.
 
 This rule does **not** replace `architecture.mdc`, `model-understands.mdc`, `product-roles.mdc`, or `security.mdc` — it points to the product/engineering plan those rules sit under.
