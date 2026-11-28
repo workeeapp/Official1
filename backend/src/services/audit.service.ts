@@ -37,6 +37,7 @@ export type AuditAction =
   | "payment_charge"
   | "explicit_join"
   | "invite_asker_cancel"
+  | "wa_session_expired_pending"
   | "opportunity_offer"
   | "opportunity_suppress"
   | "opportunity_accept";

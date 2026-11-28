@@ -3,7 +3,7 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-28 (**Orch-Outcome-P0 IMPLEMENTED locally** — P0-1+P0-2 + composition follow-up `mergeMissionRefuseSpoken`; OO3/OO4 deferred; **not committed**; H1b closed)  
+**עדכון אחרון:** 2026-11-28 (**WA-Invite-P0** local + verification; **Templates required outside 24h for known AND unknown/acquisition**; WA-Templates-P0 mandatory pre-pilot; Orch `04c62b1`)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence** / **Unified Personalized Interaction Intelligence** / **Bounded Intelligence Architecture**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -647,7 +647,7 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **Orch-Outcome-P0 IMPLEMENTED locally (2026-11-28) — awaiting commit approval.** P0-1 high-risk+applied ack; P0-2 mission refuse; follow-up compose (shopping + high-risk confirm/buttons + mission refuse). **OO3/OO4 deferred.** Live/DB **not run**. H1b closed. Next: commit Orch-Outcome-P0, or Push H1b, or other. Planner / Tips-P0b = **NO-GO**.
+**שער פעיל:** **WA-Invite-P0** implemented locally + bounded verification (await commit). Product lock: **any** business WhatsApp outside open 24h window → Meta-approved **Template** (known **and** unknown/acquisition). Invite-P0 does **not** send Templates. **WA-Templates-P0 = mandatory pre-pilot** (covers both flows; auth/selection/no-template policy undecided until that unit). Orch `04c62b1`. Planner / Tips-P0b = **NO-GO**.
 
 **הושלם:**
 
@@ -1268,7 +1268,78 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 
 **קבצים:** `apply-result-reply.ts`, `chat.service.ts`, `apply-result-reply.offline.test.ts` (+ docs/rules).
 
-**סטטוס:** Implemented locally (incl. composition follow-up). **Commit/push require explicit approval.**
+**סטטוס:** **Committed** `04c62b1` (`fix(orch): preserve mixed action outcomes in replies`). **Not pushed.**
+
+### WA Identity / 24h Window / Invitation / Pending Relay — Audit (CLOSED read-only, 2026-11-28)
+
+**משימה:** Evidence-first audit אחרי תצפית ייצור (2026-11-27): קניות הצליחו; הופיעו משימות באיחור + pending למיכאלה + העתקת הזמנה עם placeholder «הודעה». Docs-only. **לא** יישום Templates. **לא** Commit/Push ביחידת ה-Audit.
+
+**ורדיקט:** חלון 24ש׳ Meta CS הוא **lifecycle הודעות צפוי**, לא תנאי זהות/onboarding. הזמנת רכישה (acquisition invite) מופעלת היום גם על נמענים ידועים כש־`no_session` — **בלבול מוצר**. Placeholder `הודעה` = `formatInviteDraftSummary` כש־`askSummary` ריק/`לעדכן אותי`.
+
+#### Target routing model (locked product — 2026-11-28; Templates scope clarified same day)
+
+| Condition | Near-term (WA-Invite-P0) | Pre-pilot delivery (WA-Templates-P0) |
+|-----------|--------------------------|-------------------------------------|
+| **Open session + known** | Free-form WhatsApp OK | Free-form OK |
+| **Closed session + known** | Preserve intent/body as **preservation marker**; honest session-expired copy; **not** acquisition invite | **Template** business send (mandatory) |
+| **Closed session + unknown/unlinked** | Acquisition invite UX (`WhatsAppInvite` + asker forward) — **still not Graph free-form** | **Template** must also cover acquisition/invitation outside 24h (shared Template capability; flow remains distinct from known-user messaging) |
+| **Open session + unknown** | N/A / rare | Product flow-specific |
+
+**Template principle (locked):** Any **business-initiated** WhatsApp message **outside** an open 24h CS window **must** use an appropriate Meta-approved Template. Applies to **both** existing/known recipients **and** unknown/unlinked acquisition invitations.
+
+**Separations (non-negotiable):** Account existence · Contact/phone linkage · Onboarding/consent · WhatsApp messaging-window eligibility — never collapse window→unknown.
+
+**Deferred to WA-Templates-P0 (explicit — do not decide in Invite-P0):** automatic-send authorization policy · template selection strategy · behavior when no suitable template exists.
+
+#### Audit findings (summary)
+
+| ID | Verdict | Note |
+|----|---------|------|
+| F1 Identity ≠ window | **PASS** | `WhatsAppInbound` vs Employees/Contacts |
+| F2/F5 Closed window → invite for known | **CONFIRMED BUG** vs target model | `buildColdInvitesForNoSession` / `needsColdInvite` |
+| F3 Misleading copy | **CONFIRMED BUG** | «עדיין לא פתח/ה שיחה» + `coldProspect: true` always |
+| F6 Templates | **Absent** | D6; mandatory pre-pilot (below) |
+| F7 `הודעה` placeholder | **CONFIRMED** | `formatInviteDraftSummary` |
+| F9 Shopping→Michaela same turn | **NOT PROVEN** | Needs DB/logs |
+| F10 Overdue + shopping | **POTENTIAL RISK** | `needsContext` overdue seed |
+
+#### WA-Invite-P0 — (**IMPLEMENTED locally — not committed**, 2026-11-28)
+
+**Done (product routing / copy — not Templates):**
+1. `buildColdInvitesForNoSession` splits **known** vs **unknown** (`isKnownWhatsAppRecipient`).
+2. Known + closed window → `recordSessionExpiredPendingOutbound` + `formatSessionExpiredKnownNotice` — **no** acquisition `WhatsAppInvite` / “never opened” copy.
+3. Unknown/unlinked → existing `createWhatsAppInvite` (asker-forward UX until Templates-P0).
+4. Body via `resolveOutboundBody` (no `לעדכן אותי`→`הודעה` when real text exists).
+
+**Preservation marker vs pending queue (honest — review 2026-11-28):**
+- Current store = **AuditEvent** (`wa_session_expired_pending` / `detail.kind=wa_template_pending` + full body) + **DeliveryAttempt** `purpose=wa_template_pending` ending `status=failed` / `lastError=no_session:awaiting_template`.
+- This is a **preservation / observability marker**, **not** a durable Templates claim-queue. No consumer API; `failed` is reclaimable by `decideDeliverySend`; AuditEvent inserts are **not** idempotent (duplicates on repeat). Templates-P0 must own a real pending/claim design (may migrate from these markers).
+- **Privacy:** full body in asker-scoped AuditEvent detail; not in speaker HISTORY_ACTIONS; no TTL yet — resolve retention in Templates-P0.
+- **Identity coverage:** “known” = phone match on asker’s employees∪externalPartners or contacts; Lucy user not in that pool may still classify unknown (documented gap).
+
+**Verification (bounded, 2026-11-28):** `applyClosedSessionOutboundRouting` wire offline (known→0 invites / unknown→invite / mixed); helper + idempotency (audit not idempotent) + identity/privacy/marker notes above. Live/DB/prod **not** run. No real WhatsApp sends.
+
+**קבצים:** `wa-session-expired-pending.ts` (`applyClosedSessionOutboundRouting`), `chat.service.ts`, `audit.service.ts`, tests, docs/rules.
+
+**Out of unit:** Template Graph send; auto-send auth; template selection; no-template policy; F9/F10.
+
+#### WA-Templates-P0 — **mandatory pre-pilot milestone** (not optional; **not started**)
+
+**Scope:** Shared Template-based **business-initiated** delivery when 24h window is closed — for **both**:
+1. Existing/known recipients (replace free-form / session-expired park).
+2. Unknown/unlinked **acquisition/invitation** messages (same Template capability; product flow stays distinct from known-user messaging).
+
+Must cover before pilot:
+- Approved template selection (strategy **undecided** until this unit)
+- Parameter mapping from preserved pending payload / invite draft
+- Policy / category compatibility
+- Delivery status, failures, retries, observability
+- Automatic-send authorization policy (**undecided**)
+- Behavior when no suitable template exists (**undecided**)
+
+**Depends on:** WA-Invite-P0 known/unknown split + markers. **Do not** ship pilot on acquisition-invite UX or free-form outside window.
+
+**סטטוס Audit:** **CLOSED**. **WA-Invite-P0:** local — **commit requires approval**. **WA-Templates-P0:** not started.
 
 ### H1a — Compact Capability Knowledge / Familiarity Inject (2026-11-28)
 
@@ -2016,12 +2087,12 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - **G5** נשאר נפרד (תחרות משבצת reminder).
 - **NI-P0** נשאר מועמד נפרד לטבעיות — לא מחליף G4.
 
-**החלטה שדורשת אישור מוצר עכשיו:** (א) **commit Orch-Outcome-P0** (implemented locally — composition follow-up included); (ב) **Push** H1b/`dcadccc`+verification; (ג) אחר. **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; TQ בלי אישור.
+**החלטה שדורשת אישור מוצר עכשיו:** (א) **commit WA-Invite-P0**; (ב) **Push** Orch `04c62b1` / H1b; (ג) **WA-Templates-P0** (later, mandatory pre-pilot). **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; TQ בלי אישור.
 
 ### רצף מוצע הבא (לא מאושר — ממתינים לאישור מפורש)
 
-1. Audits סגורים: Alignment · Orchestration · **Engine-Authored Initiatives Classification**.
-2. **H1b done** → **Orch-Outcome-P0 implemented locally (await commit)** → **PostSave→SoftTry** (later).
+1. Audits סגורים: Alignment · Orchestration · Engine-Authored · **WA Identity/24h/Invite**.
+2. **Orch `04c62b1`** → **WA-Invite-P0 (local, await commit)** → **WA-Templates-P0 (mandatory pre-pilot)** → PostSave→SoftTry (later).
 3. **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; Kernel/Packs בלי ראיה; TQ עכשיו.
 4. Lifecycle keep: watch rewrites · mission tracking invent. Defer: overdue raise silence · delete celebration.
 5. **שלב TQ** (מתוכנן; לא עכשיו).
@@ -2062,7 +2133,8 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - Common Probe זהה בין הקשרים — אין לדרוש הבדל מלאכותי; Soft Try מותאם כשיש ESD שונה **הוכח ב־G4-P0a**.
 - **Act-first Live עבר** (`shopping-intent-persist` 10/10) — גם כ־Non-regression אחרי G4/G5/NI-P0.
 - External Intelligence: **EI-Audit + EI-P0 סגורים**; EI-Pilot / underuse מדידה / Calendar עדיין פתוחים.
-- … + Alignment + Orchestration + **Engine-Authored Initiatives Classification** סגורים; post-save = competing (אחרי H1b); watch/mission-track = lifecycle; **רצף מומלץ H1b → Orch-Outcome-P0 → PostSave→SoftTry**; Planner / Tips-P0b / H1b-with-fallback = **NO-GO**; TQ לא מתחיל.
+- … + Alignment + Orchestration + Engine-Authored + **WA Identity/24h/Invite Audit** סגורים; **רצף מומלץ Orch `04c62b1` → WA-Invite-P0 → WA-Templates-P0 (חובה לפני פיילוט) → PostSave→SoftTry**; Planner / Tips-P0b / H1b-with-fallback = **NO-GO**; TQ לא מתחיל.
+- **WhatsApp 24h window** = messaging lifecycle (לא זהות). Outside window → **Template required** for known **and** unknown/acquisition (WA-Templates-P0). Invite-P0: known+closed → preservation marker (≠ queue); unknown → acquisition UX until Templates.
 - **Testing & Quality Hardening (שלב TQ)** מתוכנן אחרי מימושים — עדיין לא Audit תשתיות ולא סשן מקיף; Test Studio לא בבנייה כעת.
 
 ---

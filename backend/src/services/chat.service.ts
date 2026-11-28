@@ -281,6 +281,11 @@ import {
   listPendingInvitesByAsker,
 } from "./asker-invite-cancel.service.js";
 import {
+  applyClosedSessionOutboundRouting,
+  isKnownWhatsAppRecipient,
+  resolveOutboundBody,
+} from "./wa-session-expired-pending.js";
+import {
   applyHighRiskActionGate,
   collectKnownTargetNames,
   digitalWorkerGateNames,
@@ -7767,13 +7772,14 @@ async function buildColdInvitesForNoSession(input: {
   type Candidate = {
     phone: string;
     label: string;
-    askSummary: string;
+    body: string;
     expectsReply: boolean;
   };
   const candidates: Candidate[] = [];
   const seen = new Set<string>();
 
-  async function needsColdInvite(
+  /** Closed 24h window (or listed no_session skip) — messaging lifecycle, not identity. */
+  async function needsClosedSessionHandling(
     phone: string,
     label: string,
     skips: WhatsAppDeliverySkip[],
@@ -7788,13 +7794,18 @@ async function buildColdInvitesForNoSession(input: {
     if (sessionOpen) {
       return false;
     }
-    // No open 24h window: invite even without Graph / without DISPLAY_PHONE
-    // (Amit?recipient wa.me only needs the recipient digits).
     if (!graphReady) {
       return true;
     }
-    // Graph ready but no skip listed → still invite when session is closed.
     return true;
+  }
+
+  function pushCandidate(row: Candidate): void {
+    if (seen.has(row.phone)) {
+      return;
+    }
+    seen.add(row.phone);
+    candidates.push(row);
   }
 
   for (const phone of input.phoneRelays) {
@@ -7802,23 +7813,29 @@ async function buildColdInvitesForNoSession(input: {
     if (seen.has(phone.phone)) {
       continue;
     }
-    if (!(await needsColdInvite(phone.phone, label, input.phoneSkips))) {
+    if (
+      !(await needsClosedSessionHandling(
+        phone.phone,
+        label,
+        input.phoneSkips,
+      ))
+    ) {
       continue;
     }
-    seen.add(phone.phone);
     const matchedMessage = input.messages.find((row) =>
       row.targets.some((t) => t.includes(label) || t.includes(phone.phone)),
     );
     const expectsReply =
       phone.expectsReply ?? matchedMessage?.expectsReply !== false;
-    const askSummary =
-      phone.askSummary?.trim() ||
-      matchedMessage?.askSummary?.trim() ||
-      phone.text;
-    candidates.push({
+    const body = resolveOutboundBody({
+      askSummary: phone.askSummary,
+      text: matchedMessage?.askSummary,
+      fallbackText: matchedMessage?.text || phone.text,
+    });
+    pushCandidate({
       phone: phone.phone,
       label,
-      askSummary,
+      body: body || phone.text.trim(),
       expectsReply,
     });
   }
@@ -7832,21 +7849,21 @@ async function buildColdInvitesForNoSession(input: {
     if (seen.has(phone)) {
       continue;
     }
-    if (!(await needsColdInvite(phone, label, input.relaySkips))) {
+    if (!(await needsClosedSessionHandling(phone, label, input.relaySkips))) {
       continue;
     }
-    seen.add(phone);
-    candidates.push({
+    pushCandidate({
       phone,
       label,
-      askSummary: relay.askSummary?.trim() || relay.text,
+      body: resolveOutboundBody({
+        askSummary: relay.askSummary,
+        text: relay.text,
+      }),
       expectsReply: relay.expectsReply !== false,
     });
   }
 
-  // Fallback: harvest cold recipients straight from messages[] so AskerNotice
-  // still surfaces when relay/phone planning missed a resolvable target
-  // (name mismatch, partner not in relay pool, etc.).
+  // Fallback: harvest closed-session recipients from messages[] when planning missed.
   for (const message of input.messages) {
     if (!message.text.trim() && !(message.askSummary ?? "").trim()) {
       continue;
@@ -7880,22 +7897,22 @@ async function buildColdInvitesForNoSession(input: {
       if (!phone || seen.has(phone)) {
         continue;
       }
-      if (!(await needsColdInvite(phone, label, []))) {
+      if (!(await needsClosedSessionHandling(phone, label, []))) {
         continue;
       }
-      seen.add(phone);
-      candidates.push({
+      pushCandidate({
         phone,
         label,
-        askSummary:
-          message.askSummary?.trim() || message.text.trim() || "לעדכן אותי",
+        body: resolveOutboundBody({
+          askSummary: message.askSummary,
+          text: message.text,
+        }),
         expectsReply: message.expectsReply !== false,
       });
     }
   }
 
-  // Closed-session notify skips (assign/share in-app WhatsApp ping, hrc:ok):
-  // resolve label → phone and create the same AskerNotice + wa.me draft.
+  // Closed-session notify skips (assign/share): usually known partners.
   for (const skip of input.closedSessionSkips ?? []) {
     if (skip.reason !== "no_session") {
       continue;
@@ -7921,22 +7938,26 @@ async function buildColdInvitesForNoSession(input: {
     if (!phone || seen.has(phone)) {
       continue;
     }
-    seen.add(phone);
     const matchedMessage = input.messages.find((row) =>
       row.targets.some(
         (t) => t.includes(label) || (phone.length > 0 && t.includes(phone)),
       ),
     );
-    candidates.push({
+    const matchedRelay = input.relays.find((relay) => {
+      const name = relay.target.nickname?.trim() || relay.target.name;
+      return name === label || phonesMatch(relay.target.phone ?? "", phone);
+    });
+    pushCandidate({
       phone,
       label:
         employeeHit?.nickname?.trim() ||
         employeeHit?.name.trim() ||
         label,
-      askSummary:
-        matchedMessage?.askSummary?.trim() ||
-        matchedMessage?.text.trim() ||
-        "לעדכן אותי",
+      body: resolveOutboundBody({
+        askSummary: matchedMessage?.askSummary,
+        text: matchedMessage?.text,
+        fallbackText: matchedRelay?.askSummary || matchedRelay?.text,
+      }),
       expectsReply: matchedMessage?.expectsReply !== false,
     });
   }
@@ -7945,54 +7966,34 @@ async function buildColdInvitesForNoSession(input: {
     return null;
   }
 
-  const primary = candidates[0]!;
-  const created = await createWhatsAppInvite({
+  const known: Candidate[] = [];
+  const unknown: Candidate[] = [];
+  for (const row of candidates) {
+    if (
+      isKnownWhatsAppRecipient({
+        phone: row.phone,
+        askerId: input.asker.id,
+        employees: input.employees,
+        contacts: input.contacts,
+      })
+    ) {
+      known.push(row);
+    } else {
+      unknown.push(row);
+    }
+  }
+
+  // Known → park marker; unknown → acquisition invite only (WA-Invite-P0).
+  return applyClosedSessionOutboundRouting({
     userId: input.userId,
     askerEmployeeId: input.asker.id,
     digitalEmployeeId: input.digitalId,
     askerName: input.askerName,
-    recipientPhone: primary.phone,
-    recipientLabel: primary.label,
-    askSummary: primary.askSummary,
-    expectsReply: primary.expectsReply,
+    known,
+    unknown,
+    createInvite: createWhatsAppInvite,
+    saveContactButton: saveContactReplyButton,
   });
-  if (!created) {
-    return null;
-  }
-  for (const extra of candidates.slice(1)) {
-    await createWhatsAppInvite({
-      userId: input.userId,
-      askerEmployeeId: input.asker.id,
-      digitalEmployeeId: input.digitalId,
-      askerName: input.askerName,
-      recipientPhone: extra.phone,
-      recipientLabel: extra.label,
-      askSummary: extra.askSummary,
-      expectsReply: extra.expectsReply,
-    });
-  }
-
-  const inContacts = input.contacts.some(
-    (contact) =>
-      contact.phone && phonesMatch(contact.phone, primary.phone),
-  );
-  const isEmployee = input.employees.some(
-    (row) =>
-      row.id !== input.asker.id &&
-      row.phone &&
-      phonesMatch(row.phone, primary.phone),
-  );
-  const saveContactButton =
-    !inContacts && !isEmployee
-      ? saveContactReplyButton(primary.label, primary.phone)
-      : null;
-
-  return {
-    notice: created.notice,
-    composeUrl: created.composeUrl,
-    labels: candidates.map((row) => row.label),
-    saveContactButton,
-  };
 }
 
 async function continueInviteAfterRegister(input: {

@@ -209,8 +209,8 @@ describe("whatsapp invite helpers", () => {
   });
 
   it("createWhatsAppInvite still creates a pending row for any recipient phone", async () => {
-    // Creation is intentional for AskerNotice/wa.me even when the recipient is
-    // already a Member — inbound bind/consume + restore-me prevent sticky open.
+    // Low-level create remains phone-agnostic. WA-Invite-P0 routing must NOT call
+    // this for known+closed-window recipients (session-expired pending instead).
     inviteCreate.mockResolvedValue({
       id: "inv-create-1",
       token: `${INVITE_TOKEN_PREFIX}CREATE001`,
