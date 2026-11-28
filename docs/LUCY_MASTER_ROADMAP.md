@@ -3,7 +3,7 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-28 (**H1b revised no-fallback COMPLETED** — offline evidence; local commit; **not pushed**; Orch-Outcome-P0 / PostSave→SoftTry still proposed)  
+**עדכון אחרון:** 2026-11-28 (**H1b post-commit verification** — Offline + Live + stub chat-path; local commit `dcadccc`; **not pushed**; Orch-Outcome-P0 / PostSave→SoftTry still proposed)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence** / **Unified Personalized Interaction Intelligence** / **Bounded Intelligence Architecture**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -647,7 +647,7 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **H1b revised no-fallback — COMPLETED (2026-11-28), local commit, not pushed.** Model-led tips; silence/invalid key = no substitute; no complementary / web_lookup auto-pick; AVAILABLE_TIPS includes eligible action tips. **Offline evidence:** h1b-tips-model-led 10/10; tips.test 46/46; soft-try-tip-suppress 10/10; prompt-model-complementary 10/10; soft-try-sot 3/3; soft-try-pie 14/14; tips-p0a-seeds 4/4. **Live / shopping-intent-persist / tips-phase1-ab: NOT run this unit.** Next proposed: Orch-Outcome-P0 (not approved). PostSave→SoftTry proposed later. Planner / Tips-P0b / H1b-with-fallback = **NO-GO**. TQ לא מתחיל. **§6.3** בתוקף.
+**שער פעיל:** **H1b revised no-fallback — COMPLETED + post-commit verification (2026-11-28), local `dcadccc`, not pushed.** Model-led tips; silence/invalid/unavailable key = no substitute; no complementary / web_lookup auto-pick. **Offline:** tip suites **84/84** (h1b 11 + tips 46 + suppress 10 + complementary 10 + sot 3 + pie 14 + p0a-seeds 4). **DB/stub chat-path:** `h1b-tips-chat-path.sendchat.eval-db` **5/5** (silence/valid/invalid/suppressed/XOR). **Live:** tips-phase1-ab **7/7**; shopping-intent-persist **10/10**. **Caveat:** Live tips-phase1 passed with tipKeys=[]; silence-allowed pass; positive tip emission proven on stub chat-path, not Live model emit. **WhatsApp tip E2E:** not run (harness safe/mocked on :5436; orthogonal prospect_onboard). **DB Lucy sync:** dry-run only — file≠DB; H1b tip ladder is runtime `SOFT_TRY_OPPORTUNITY_RULE` (not LLM.config); write sync **not executed**. Next proposed: Orch-Outcome-P0 (not approved). Planner / Tips-P0b / H1b-with-fallback = **NO-GO**.
 
 **הושלם:**
 
@@ -1014,9 +1014,9 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 
 **ורדיקט H1 (מעודכן אחרי Alignment Audit):** Model-led Hybrid **feasible**. Soft Try = ערוץ Hybrid מוכח (model preview + engine validate + PIE). **Tip engine = ספק קטלוג/lifecycle/compose — לא «fallback intelligence».** ניסוח ישן «tip engine נשאר fallback» **מבוטל** כהצדקה ל־complementary auto-pick. אין מנוע המלצות חדש.
 
-### H1b — Model-led tip key selection / Hybrid Tips (**COMPLETED — local commit; not pushed**)
+### H1b — Model-led tip key selection / Hybrid Tips (**COMPLETED — `dcadccc`; post-commit verified; not pushed**)
 
-**מקור:** Alignment + Engine-Authored Classification. Approved for implementation 2026-11-28.
+**מקור:** Alignment + Engine-Authored Classification. Approved for implementation 2026-11-28. Commit `dcadccc`. Post-commit verification 2026-11-28.
 
 **דחייה מפורשת (נשמרת):** Tips-P0b engine · H1b-with-complementary-fallback = **NO-GO**.
 
@@ -1026,15 +1026,26 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 3. `SOFT_TRY_OPPORTUNITY_RULE` — Tip ladder (H1b) model-selected; לא system fallback.
 4. Soft Try XOR / PIE / TipProgress / suppress / Act-first / authz — ללא שינוי ארכיטקטוני (tip peek יורש model keys).
 
-**Evidence (Offline only — this unit):**
-- `h1b-tips-model-led.offline.test.ts` **10/10**
-- `tips.test.ts` **46/46** (adapted to model keys)
-- `soft-try-tip-suppress-p16` **10/10**; `soft-try-pie-arbitration` **14/14**; `soft-try-sot` **3/3**; `prompt-model-complementary` **10/10**; `tips-p0a-seeds` **4/4**
-- **Not run:** Live tips-phase1-ab; Live shopping-intent-persist; WhatsApp tip E2E; DB Lucy instructions sync
+**Post-commit tests added (test-only, uncommitted until product asks):**
+- `h1b-tips-model-led.offline.test.ts` — +1 case: unavailable (maxShows exhausted) model key → no substitute.
+- `h1b-tips-chat-path.sendchat.eval-db.test.ts` (new) — stub LLM sendChatMessage: silence / valid / invalid / suppressed / Soft Try XOR (**5**).
+
+**Evidence by layer:**
+
+| Layer | Result | Notes |
+|-------|--------|--------|
+| **Offline** | **84/84** | h1b 11/11 · tips 46/46 · suppress 10/10 · complementary 10/10 · sot 3/3 · pie 14/14 · p0a-seeds 4/4 |
+| **DB / stub chat-path** | **5/5** | silence; valid `shopping_adv_share`; invalid; suppressed (no substitute); Soft Try XOR |
+| **Live tips-phase1-ab** | **7/7** | report `scripts/.tmp-tips-phase1-ab-live.json` — all cases tipKeys=[]; silence-allowed pass; **does not prove Live model tip emit** |
+| **Live Act shopping-intent-persist** | **10/10** | Act-first non-reg intact |
+| **WhatsApp tip E2E** | **Not run** | `wave1-guest-onboarding-tips-e2e` mocks `sendWhatsApp*`, eval-db :5436 only — **safe** (no real WA); covers prospect_onboard auto-pick, **not** H1b member model-led tips |
+| **DB Lucy instructions sync** | **Dry-run only** | `fullPromptEqualsFile: false` (dbChars 121041 vs file 130238); H1b tip ladder lives in runtime `SOFT_TRY_OPPORTUNITY_RULE` / `buildLucyInstructions`, **not** pushed by `lucy:sync-prompt`; write sync **not executed** (no deploy/restart/migration) |
+
+**Acceptance map:** silence / invalid / unavailable / suppress / no web_lookup auto-pick / AVAILABLE_TIPS action / Soft Try XOR+PIE — offline; stub chat-path covers silence/valid/invalid/suppressed/XOR. Shopping Act-first — Live 10/10. **Remaining gap:** Live model voluntarily emitting tip keys (tips-phase1 silence-pass only).
 
 **מחוץ ל־H1b (נשאר מוצע / לא מאושר):** Orch-Outcome-P0 · PostSave→SoftTry · catalog prune · TQ · Track A נוסף.
 
-**סטטוס:** Completed locally (committed). **Push requires separate approval.** Live/Act non-reg still outstanding.
+**סטטוס:** Implementation committed `dcadccc`. Post-commit verification done (docs + test-only). **Push requires separate approval.** Product-code unchanged this verification.
 
 ### UPI Resume Gate — Next-unit selection (CLOSED read-only, 2026-11-28)
 
@@ -1911,7 +1922,7 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - **G5** נשאר נפרד (תחרות משבצת reminder).
 - **NI-P0** נשאר מועמד נפרד לטבעיות — לא מחליף G4.
 
-**החלטה שדורשת אישור מוצר עכשיו:** (א) **H1b revised no-fallback** — **מומלץ ראשון**; (ב) אחריו **Orch-Outcome-P0**; (ג) **Push** ops; (ד) אחר. **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; TQ/Track A בלי אישור.
+**החלטה שדורשת אישור מוצר עכשיו:** (א) **Orch-Outcome-P0**; (ב) **Push** `dcadccc` / Track A / Soft Try SoT; (ג) commit verification test+doc delta; (ד) אחר. **H1b implementation+verification done locally.** **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; TQ/Track A בלי אישור.
 
 ### רצף מוצע הבא (לא מאושר — ממתינים לאישור מפורש)
 

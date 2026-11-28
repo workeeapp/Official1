@@ -237,6 +237,34 @@ describe("H1b model-led tips (no complementary fallback)", () => {
     ).toBe(false);
   });
 
+  it("unavailable (maxShows exhausted) model key → no substitute tip", async () => {
+    tipFindMany.mockResolvedValue([
+      tipRow({ id: "share", key: "shopping_adv_share", maxShows: 1 }),
+      tipRow({
+        id: "howto",
+        key: "shopping_basic_add",
+        order: 90,
+        text: "לידיעתך: אפשר גם לבקש «תוסיפי חלב לקניות» — ואשמור מיד בלי תפריטים.",
+      }),
+    ]);
+    tipProgressFindMany.mockResolvedValue([
+      {
+        tipId: "share",
+        employeeId: SPEAKER,
+        digitalEmployeeId: LUCY,
+        showCount: 1,
+        lastShownAt: new Date(),
+      },
+    ]);
+    const turn = await resolveAndRecordTipsForTurn({
+      ...basePick,
+      // Model asks for exhausted share tip; howto is still eligible — must not substitute.
+      modelTipKeys: ["shopping_adv_share"],
+    });
+    expect(turn.tipKeys).toEqual([]);
+    expect(turn.texts).toEqual([]);
+  });
+
   it("web_lookup_followup does not auto-pick without model key", async () => {
     const webText =
       "After a verified web/places/Shabbat lookup about «{search_topic}», write one short Hebrew tip: for Shabbat/city topics offer a recurring Friday reminder before candle lighting; otherwise offer saving a reminder or sharing. Ground only in FACTS. Skip/empty if search_topic missing.";
