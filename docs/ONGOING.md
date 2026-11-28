@@ -26,7 +26,7 @@
 |-------|--------|
 | **Branch** | `feat/reminder-recurrence` (local ahead of origin; **no push** unless approved) |
 | **Latest completed milestone** | **NI-P0 Natural Voice Live** (VOICE soften + scored Live gate) |
-| **Latest relevant product commits** | NI-P0 (this); G5-P0a `17999f5`; G4-P0a `9dda0c2`; TQ docs `a4d2bfa` |
+| **Latest relevant product commits** | NI-P0 `13086ef`; G5-P0a `17999f5`; G4-P0a `9dda0c2`; TQ docs `a4d2bfa` |
 | **In-progress** | *(none)* |
 | **Paused** | *(none)* |
 | **Active gate** | NI-P0 closed; G5/G4 closed; §6.3 in force; TQ planned later — do not start |
@@ -46,7 +46,7 @@
 | G4-P0a Soft Try personalization | `9dda0c2` | completed |
 | Testing & Quality Hardening (planned docs) | `a4d2bfa` | planned — not started |
 | G5-P0a Unified Proactive Slot | `17999f5` | completed |
-| **NI-P0 Natural Voice Live** | *(this commit)* | **completed** |
+| **NI-P0 Natural Voice Live** | `13086ef` | **completed** |
 
 Also closed earlier: P1.6, P1.7 (no Step 6).
 
