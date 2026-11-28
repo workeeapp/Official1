@@ -3,9 +3,15 @@
  * new-conversation self-job. Age from last touch (updatedAt), Asia/Jerusalem.
  */
 
+import { parseRecurrence } from "@workee/shared";
 import { jerusalemYmd } from "../utils/relative-date.js";
 import { jobMetaFrom } from "./job-meta.js";
+import {
+  RECURRENCE_DISPLAY_KEY,
+  RECURRENCE_META_KEY,
+} from "./list-recurrence.js";
 import { taskLastDay, ymdFromTaskValue } from "./overdue-tasks.js";
+import { isWorkerTrackingTitle } from "./worker-tracking-title.js";
 
 const TASK_NAME_KEYS = ["שם משימה", "name", "task", "item_name"] as const;
 
@@ -35,9 +41,25 @@ function readText(
   return "";
 }
 
-/** No usable תאריך לביצוע / תאריך סיום (and not a job row). */
+/** Standing recurrence on the item (`__recurrence` and/or product `חוזר`). */
+export function taskHasStandingRecurrence(data: unknown): boolean {
+  const record = asRecord(data);
+  if (parseRecurrence(record[RECURRENCE_META_KEY])) {
+    return true;
+  }
+  const display = record[RECURRENCE_DISPLAY_KEY];
+  return typeof display === "string" && display.trim().length > 0;
+}
+
+/**
+ * No usable תאריך לביצוע / תאריך סיום, not a job row, and not a standing
+ * recurring task (recurring rows are dated by rule, not “משימה כללית”).
+ */
 export function isUndatedTask(data: unknown): boolean {
   if (jobMetaFrom(data)) {
+    return false;
+  }
+  if (taskHasStandingRecurrence(data)) {
     return false;
   }
   return taskLastDay(data) == null;
@@ -89,6 +111,10 @@ export function collectStaleUndatedFromItems(
       readText(data, TASK_NAME_KEYS) ||
       (typeof item.itemKey === "string" ? item.itemKey.trim() : "") ||
       "משימה";
+    // Lucy tracking titles on the speaker book are not speaker chores.
+    if (isWorkerTrackingTitle(title)) {
+      continue;
+    }
     rows.push({
       itemId: item.id,
       title,

@@ -1208,9 +1208,14 @@ function normalizeTaskClockHm(raw: unknown): string {
 }
 
 /**
- * Keep worker להזכיר chore time in sync with the linked clock — except when
+ * Keep digital-worker להזכיר chore time in sync with the linked clock — except when
  * the item already has a distinct שעה לביצוע (appointment ≠ ping). Then leave
  * תאריך/שעה לביצוע and the title clock alone; only mirror recurrence meta.
+ *
+ * Reminder → speaker-task invariant: never resolve/update by reminderId.
+ * Only an explicit, live workerItemId owned by a digital employee (`Employees.kind`)
+ * is synced; missing id or a human-owned row → safe no-op.
+ * Task → Reminder sync stays in shiftLinkedClocksForTaskMove / shiftWorkerTaskDate.
  */
 export async function syncLinkedWorkerTaskClock(input: {
   reminderId: string;
@@ -1218,19 +1223,31 @@ export async function syncLinkedWorkerTaskClock(input: {
   fireAt: Date;
   /** The clock's rule; copied onto the worker task when present. */
   rule?: Recurrence | null;
+  /** When set (e.g. overdue RESCHEDULE tx), all reads/writes use this client. */
+  db?: Prisma.TransactionClient;
 }): Promise<void> {
-  if (!prisma.employeeListItem?.findUnique || !prisma.employeeListItem?.update) {
+  const db = input.db ?? prisma;
+  const workerItemId =
+    typeof input.workerItemId === "string" ? input.workerItemId.trim() : "";
+  if (
+    !workerItemId ||
+    !db.employeeListItem?.findUnique ||
+    !db.employeeListItem?.update
+  ) {
     return;
   }
   try {
-    const item = input.workerItemId
-      ? await prisma.employeeListItem.findUnique({
-          where: { id: input.workerItemId },
-        })
-      : await prisma.employeeListItem.findUnique({
-          where: { reminderId: input.reminderId },
-        });
+    const item = await db.employeeListItem.findUnique({
+      where: { id: workerItemId },
+      include: {
+        list: { select: { employee: { select: { kind: true } } } },
+      },
+    });
     if (!item || item.deletedAt) {
+      return;
+    }
+    // Established identity: digital-worker books only (never human speaker tasks).
+    if (item.list?.employee?.kind !== "digital") {
       return;
     }
     const pingTime = formatJerusalemClock(input.fireAt);
@@ -1252,7 +1269,7 @@ export async function syncLinkedWorkerTaskClock(input: {
       input.rule === undefined
         ? data
         : applyClockRuleToTask(data, input.rule, new Date(), input.fireAt);
-    await prisma.employeeListItem.update({
+    await db.employeeListItem.update({
       where: { id: item.id },
       data: {
         data: {
@@ -2546,7 +2563,7 @@ export async function removeReminderAndLinkedWorkerTask(match: {
     employeeId: string;
   }> = [];
   if (prisma.employeeListItem?.findMany && prisma.employeeListItem?.updateMany) {
-    const doomed = await prisma.employeeListItem.findMany({
+    const linked = await prisma.employeeListItem.findMany({
       where: {
         deletedAt: null,
         OR: [
@@ -2556,23 +2573,41 @@ export async function removeReminderAndLinkedWorkerTask(match: {
       },
       include: { list: { select: { employeeId: true, listType: true } } },
     });
-    for (const row of doomed) {
-      const data = (row.data ?? {}) as Record<string, unknown>;
-      const label =
-        (typeof data["שם משימה"] === "string" && data["שם משימה"].trim()) ||
-        (typeof data.name === "string" && data.name.trim()) ||
-        row.itemKey;
-      removedWorkerTasks.push({
-        id: row.id,
-        itemKey: row.itemKey,
-        itemLabel: label,
-        employeeId: row.list.employeeId,
+    // Product: canceling a reminder never soft-deletes the speaker/human task.
+    // Soft-delete only Lucy worker tracking (להזכיר) via workerItemId.
+    // Other rows that point via reminderId only clear the FK.
+    const softDeleteIds: string[] = [];
+    const clearFkIds: string[] = [];
+    for (const row of linked) {
+      const isWorkerTracking =
+        Boolean(workerItemId) && row.id === workerItemId;
+      if (isWorkerTracking) {
+        softDeleteIds.push(row.id);
+        const data = (row.data ?? {}) as Record<string, unknown>;
+        const label =
+          (typeof data["שם משימה"] === "string" && data["שם משימה"].trim()) ||
+          (typeof data.name === "string" && data.name.trim()) ||
+          row.itemKey;
+        removedWorkerTasks.push({
+          id: row.id,
+          itemKey: row.itemKey,
+          itemLabel: label,
+          employeeId: row.list.employeeId,
+        });
+      } else {
+        clearFkIds.push(row.id);
+      }
+    }
+    if (softDeleteIds.length > 0) {
+      await prisma.employeeListItem.updateMany({
+        where: { id: { in: softDeleteIds } },
+        data: { deletedAt: new Date(), reminderId: null },
       });
     }
-    if (doomed.length > 0) {
+    if (clearFkIds.length > 0) {
       await prisma.employeeListItem.updateMany({
-        where: { id: { in: doomed.map((row) => row.id) } },
-        data: { deletedAt: new Date(), reminderId: null },
+        where: { id: { in: clearFkIds } },
+        data: { reminderId: null },
       });
     }
   }
@@ -2877,21 +2912,28 @@ export async function shiftLinkedClocksForTaskMove(input: {
   userId?: string;
   actorEmployeeId?: string;
   now?: Date;
+  /**
+   * When set, all clock/worker reads+writes use this client (atomic with
+   * caller tx). Audit is skipped — caller records after commit.
+   */
+  db?: Prisma.TransactionClient;
 }): Promise<ShiftedLinkedClock[]> {
+  const db = input.db ?? prisma;
   const delta = taskMoveDelta(input.before, input.after);
-  if (!delta || !prisma.reminder?.findMany || !prisma.reminder?.update) {
+  if (!delta || !db.reminder?.findMany || !db.reminder?.update) {
     return [];
   }
   const now = input.now ?? new Date();
+  const deferAudit = Boolean(input.db);
   try {
-    const item = prisma.employeeListItem?.findUnique
-      ? await prisma.employeeListItem.findUnique({
+    const item = db.employeeListItem?.findUnique
+      ? await db.employeeListItem.findUnique({
           where: { id: input.listItemId },
-          select: { linkedReminderId: true },
+          select: { linkedReminderId: true, reminderId: true },
         })
       : null;
-    const joinRows = prisma.employeeListItemReminderLink?.findMany
-      ? await prisma.employeeListItemReminderLink.findMany({
+    const joinRows = db.employeeListItemReminderLink?.findMany
+      ? await db.employeeListItemReminderLink.findMany({
           where: { listItemId: input.listItemId },
           select: { reminderId: true },
         })
@@ -2899,6 +2941,7 @@ export async function shiftLinkedClocksForTaskMove(input: {
     const ids = new Set<string>(
       [
         item?.linkedReminderId ?? "",
+        item?.reminderId ?? "",
         ...joinRows.map((row) => row.reminderId ?? ""),
       ]
         .map((id) => id.trim())
@@ -2907,7 +2950,7 @@ export async function shiftLinkedClocksForTaskMove(input: {
     if (ids.size === 0) {
       return [];
     }
-    const clocks = await prisma.reminder.findMany({
+    const clocks = await db.reminder.findMany({
       where: { id: { in: [...ids] }, status: "active" },
     });
     const shifted: ShiftedLinkedClock[] = [];
@@ -2924,7 +2967,7 @@ export async function shiftLinkedClocksForTaskMove(input: {
       }
       const itemLabel = shiftDateTokens(clock.itemLabel, delta.oldYmd, delta.newYmd);
       const nextKey = itemKey(shiftDateTokens(clock.itemKey, delta.oldYmd, delta.newYmd));
-      await prisma.reminder.update({
+      await db.reminder.update({
         where: { id: clock.id },
         data: {
           fireAt,
@@ -2939,8 +2982,9 @@ export async function shiftLinkedClocksForTaskMove(input: {
         workerItemId: clock.workerItemId,
         delta,
         fireAt,
+        db: input.db,
       });
-      if (input.userId) {
+      if (input.userId && !deferAudit) {
         await recordAuditEvent({
           userId: input.userId,
           actorEmployeeId: input.actorEmployeeId,
@@ -3061,7 +3105,7 @@ export async function shiftLinkedClocksForStandingMove(input: {
     const item = prisma.employeeListItem?.findUnique
       ? await prisma.employeeListItem.findUnique({
           where: { id: input.listItemId },
-          select: { linkedReminderId: true },
+          select: { linkedReminderId: true, reminderId: true },
         })
       : null;
     const joinRows = prisma.employeeListItemReminderLink?.findMany
@@ -3071,7 +3115,11 @@ export async function shiftLinkedClocksForStandingMove(input: {
         })
       : [];
     const ids = new Set<string>(
-      [item?.linkedReminderId ?? "", ...joinRows.map((row) => row.reminderId ?? "")]
+      [
+        item?.linkedReminderId ?? "",
+        item?.reminderId ?? "",
+        ...joinRows.map((row) => row.reminderId ?? ""),
+      ]
         .map((id) => id.trim())
         .filter(Boolean),
     );
@@ -3140,12 +3188,21 @@ async function shiftWorkerTaskDate(input: {
   workerItemId?: string | null;
   delta: TaskMoveDelta;
   fireAt: Date;
+  db?: Prisma.TransactionClient;
 }): Promise<void> {
-  if (input.workerItemId && prisma.employeeListItem?.findUnique && prisma.employeeListItem?.update) {
-    const worker = await prisma.employeeListItem.findUnique({
-      where: { id: input.workerItemId },
+  const db = input.db ?? prisma;
+  const workerItemId =
+    typeof input.workerItemId === "string" ? input.workerItemId.trim() : "";
+  if (workerItemId && db.employeeListItem?.findUnique && db.employeeListItem?.update) {
+    const worker = await db.employeeListItem.findUnique({
+      where: { id: workerItemId },
+      include: {
+        list: { select: { employee: { select: { kind: true } } } },
+      },
     });
-    if (worker && !worker.deletedAt) {
+    // Same digital-book guard as syncLinkedWorkerTaskClock — stale/mis-set
+    // Reminders.workerItemId must never rewrite a human speaker task.
+    if (worker && !worker.deletedAt && worker.list?.employee?.kind === "digital") {
       const data =
         worker.data && typeof worker.data === "object" && !Array.isArray(worker.data)
           ? { ...(worker.data as Record<string, unknown>) }
@@ -3169,7 +3226,7 @@ async function shiftWorkerTaskDate(input: {
         typeof data["שם משימה"] === "string" ? data["שם משימה"] : worker.itemKey;
       const nextName = shiftDateTokens(name, input.delta.oldYmd, input.delta.newYmd);
       data["שם משימה"] = nextName;
-      await prisma.employeeListItem.update({
+      await db.employeeListItem.update({
         where: { id: worker.id },
         data: {
           data: data as Prisma.InputJsonValue,
@@ -3182,6 +3239,7 @@ async function shiftWorkerTaskDate(input: {
     reminderId: input.reminderId,
     workerItemId: input.workerItemId,
     fireAt: input.fireAt,
+    db: input.db,
   });
 }
 

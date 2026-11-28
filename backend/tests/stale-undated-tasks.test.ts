@@ -46,6 +46,21 @@ describe("isUndatedTask / collectStaleUndatedFromItems", () => {
     expect(isUndatedTask({ "שם משימה": "בנק" })).toBe(true);
   });
 
+  it("skips standing recurring tasks (even without תאריך לביצוע)", () => {
+    expect(
+      isUndatedTask({
+        "שם משימה": "להוריד את סקאזי לטיול ערב",
+        חוזר: "כל יום ב־18:15",
+        __recurrence: {
+          freq: "daily",
+          time: "18:15",
+          start: "2026-10-15",
+          interval: 1,
+        },
+      }),
+    ).toBe(false);
+  });
+
   it("collects only undated rows at milestone ages", () => {
     const now = new Date("2026-10-26T12:00:00.000Z");
     const daysAgo = (n: number) => {
@@ -74,6 +89,34 @@ describe("isUndatedTask / collectStaleUndatedFromItems", () => {
           id: "4",
           data: { "שם משימה": "ביטוח" },
           updatedAt: daysAgo(14),
+        },
+        {
+          id: "5",
+          data: {
+            "שם משימה": "להזכיר לטל לקבוע תור לרופא עור",
+          },
+          updatedAt: daysAgo(7),
+        },
+        {
+          id: "6",
+          data: {
+            "שם משימה": "לשלוח נדנוד לטל לקבוע תור לרופא עור",
+          },
+          updatedAt: daysAgo(7),
+        },
+        {
+          id: "7",
+          data: {
+            "שם משימה": "להוריד את סקאזי לטיול ערב",
+            חוזר: "כל יום ב־18:15",
+            __recurrence: {
+              freq: "daily",
+              time: "18:15",
+              start: "2026-10-15",
+              interval: 1,
+            },
+          },
+          updatedAt: daysAgo(7),
         },
       ],
       now,

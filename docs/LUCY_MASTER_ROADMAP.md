@@ -3,7 +3,7 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-28 (**WA-Invite-P0** local + verification; **Templates required outside 24h for known AND unknown/acquisition**; WA-Templates-P0 mandatory pre-pilot; Orch `04c62b1`)  
+**עדכון אחרון:** 2026-11-28 (**Overdue/Stale A+B VERIFICATION COMPLETE**; **WA-Templates-P0** mandatory pre-pilot but **deferred** until cloud infra + WhatsApp business/template-capable account; **WA-Invite-P0** `9d66e15`; A+B await commit)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence** / **Unified Personalized Interaction Intelligence** / **Bounded Intelligence Architecture**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -647,7 +647,7 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **WA-Invite-P0** implemented locally + bounded verification (await commit). Product lock: **any** business WhatsApp outside open 24h window → Meta-approved **Template** (known **and** unknown/acquisition). Invite-P0 does **not** send Templates. **WA-Templates-P0 = mandatory pre-pilot** (covers both flows; auth/selection/no-template policy undecided until that unit). Orch `04c62b1`. Planner / Tips-P0b = **NO-GO**.
+**שער פעיל:** **Overdue/Stale A+B verification COMPLETE** (local — **await commit**). **Task–Reminder Synchronization Policy** locked; Keep-Clock Exception = future / not started. **WA-Invite-P0** committed `9d66e15` (not pushed). Product lock: **any** business WhatsApp outside open 24h window → Meta-approved **Template** (known **and** unknown/acquisition). **WA-Templates-P0 = mandatory before pilot** but **deferred** until (1) Lucy is on **cloud infrastructure** and (2) WhatsApp is upgraded from the current free-account setup to a **template-capable business account** — **not** the immediate next implementation task and **not** a blocker for current development. Orch `04c62b1` not pushed. Planner / Tips-P0b = **NO-GO**.
 
 **הושלם:**
 
@@ -1303,7 +1303,81 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 | F9 Shopping→Michaela same turn | **NOT PROVEN** | Needs DB/logs |
 | F10 Overdue + shopping | **POTENTIAL RISK** | `needsContext` overdue seed |
 
-#### WA-Invite-P0 — (**IMPLEMENTED locally — not committed**, 2026-11-28)
+#### Overdue/Stale A+B — Contextual Raising + Task Lifecycle (**VERIFICATION COMPLETE locally — not committed**, 2026-11-28)
+
+**Status:** Implementation + current verification scope **closed**. Local work awaits **commit** (explicit product approval). Do **not** reopen A+B engine/prompt without new evidence.
+
+**Scope verified:** Option C contextual overdue/stale raise + CLOSE / RESCHEDULE / VIEW / LEAVE_OPEN lifecycle (structured companions only; no bare `jobs.answer` cascade) + independent `reminders.remove` speaker-safe cancel + **atomic RESCHEDULE** + Reminder→Task invariant + digital-kind guards + overdue VIEW prompt precedence.
+
+**Product invariants locked** (see also **Task–Reminder Synchronization Policy** — keep-clock exception is **not** part of A+B):
+1. Deleting a reminder never deletes/closes/modifies the underlying speaker task.
+2. Closing/deleting a task cancels its linked reminder.
+3. Rescheduling a task **by default** syncs join / `linkedReminderId` / `reminderId` clocks (Task → Reminder), preserving the linked reminder’s **original time offset** relative to the task move — automatic sync proven offline/eval-db in A+B.
+4. Reminder cancel inside CLOSE/RESCHEDULE tx never soft-deletes speaker task rows.
+5. Lucy worker להזכיר cleanup stays separate from the speaker task.
+6. **Reminder → Task:** changing a reminder alone must never mutate speaker due date, title/label, recurrence meta, or other speaker task state. `syncLinkedWorkerTaskClock` syncs only an explicit live `workerItemId` (Lucy worker); never resolves by `reminderId`; absent id → no-op.
+
+**Done:**
+- `overdue-stale-lifecycle.ts` — classify / strip / VIEW refuse / false-success gate / offered marks / `$transaction` CLOSE+**atomic RESCHEDULE** (task dates + clock shifts + Lucy job + nudge cancel); post-commit shift audits only; no `clockSyncFailed` path.
+- `chat.service.ts` — wire before list apply; `skipCloseJobIds` into `applyJobActions`; Option C OVERDUE/STALE prompt + **VIEW PRECEDENCE**; mark offered only when raise shown.
+- `reminder.service.ts` — `removeReminderAndLinkedWorkerTask` soft-deletes only `workerItemId`; optional `db?:` on shift helpers; **`syncLinkedWorkerTaskClock` Reminder→Task fix** (no `reminderId` fallback).
+
+**Atomic RESCHEDULE (proven offline + eval-db):** speaker task due-date updates + all linked one-shot reminder shifts (join / `linkedReminderId` / `reminderId`) + Lucy self-job soft-delete + nudge cancel run inside the same `$transaction`. Mid-shift failure → `ok: false` / `tx_failed`; no success audits for rolled-back work. **Standing-move and ordinary employee-records list-update atomicity were not covered** (out of scope).
+
+**Reminder→Task fix (proven offline + eval-db):** callers pass explicit live `workerItemId` from the clock FK; when null, sync no-ops. Task→Reminder via `shiftLinkedClocksForTaskMove` unchanged (default path).
+
+**Verification — consolidated (2026-11-28):**
+
+| Kind | Evidence | Result |
+|------|----------|--------|
+| Offline / Unit | Reminder↔Task focused suites (link + task-move + occurrence + recurrence-apply) | **55/55** |
+| Offline | Lifecycle classifier/atomic suites | **20/20** |
+| Offline | VIEW precedence prompt (`overdue-view-precedence.offline.test.ts`) | **3/3** |
+| DB / Integration | `overdue-stale-reschedule.eval-db.test.ts` on `workee_test` (atomic RESCHEDULE 3-link; real `$transaction` rollback; CLOSE+authz; VIEW refuse; Option C stamp; Reminder↔Task) | **7/7** |
+| Live Stage 0 | Safety preflight (workee_test, WA impossible, fire off, isolation) | **PASS** |
+| Live S1–S2 | Option C unrelated Act no raise; task-context raise-or-silence | **PASS** |
+| Live S3–S4 | RESCHEDULE + CLOSE full `sendChatMessage`/apply | **PASS** |
+| Live S5 | VIEW re-proof after precedence: both overdue IDs in `show_dump_ids`; both titles spoken; tasks unchanged; overdue job open; jobs/lists empty | **PASS** |
+
+**Live artifacts:** `backend/scripts/.tmp-overdue-stale-ab-live.json` (S1–S4 era); `backend/scripts/.tmp-overdue-s5-view-reproof-live.json` + livefacts/instructions/raw-reply (S5 re-proof).
+
+**Overdue VIEW prompt precedence:** competition between generic category SHOW and overdue VIEW resolved in `OPEN_JOBS_RULES` OVERDUE TASKS (`VIEW PRECEDENCE`); Live S5 re-proof confirms model emits `show_dump_ids` covering both seeded overdue ids.
+
+**Explicit limitations (not claimed by A+B verification):**
+- Standing-move / ordinary list-update atomicity — **not covered**.
+- Lucy’s explicit spoken notice that a linked reminder moved with a task reschedule — product requirement under Task–Reminder Sync Policy; **not** a dedicated Live acceptance gate in A+B.
+- Keep-clock exception (reschedule task, preserve reminder time) — **separate future unit; not implemented**.
+- Production deploy / commit / push — **not done**.
+
+**קבצים:** `overdue-stale-lifecycle.ts`, `chat.service.ts`, `jobs.service.ts`, `reminder.service.ts`, offline + eval-db + Live harness tests (`overdue-stale-ab.live-sendchat.eval-db.test.ts`, `overdue-s5-view-reproof.live-sendchat.eval-db.test.ts`, `overdue-view-precedence.offline.test.ts`), docs/rules.
+
+#### Task–Reminder Synchronization Policy — (**LOCKED product decision**, docs-only 2026-11-28)
+
+**Status:** Product lock recorded. **Not** mixed into Overdue/Stale A+B implementation scope. No production/code/test change in this docs unit.
+
+**Policy (authoritative):**
+1. **Default:** When the user reschedules a task, linked reminder(s) automatically move with the task (**Task → Reminder**), **preserving the original time offset** between task due and reminder fire.
+2. **User communication:** Lucy must **explicitly** tell the user that the linked reminder was also rescheduled.
+3. **Explicit exception (future):** If the user specifically asks to keep the reminder at its original time, Lucy must preserve that reminder time while still rescheduling the task.
+4. **Directionality unchanged:**
+   - **Task → Reminder:** allowed by default.
+   - **Reminder → Task:** **prohibited** — changing a reminder alone must never modify its linked speaker task.
+
+**Implementation status (honest):**
+| Clause | Status |
+|--------|--------|
+| Default Task → Reminder auto-sync (incl. offset preservation on shift path) | **Implemented** — proven Offline Reminder↔Task **55/55** + eval-db A+B (`shiftLinkedClocksForTaskMove` / RESCHEDULE) |
+| Explicit user notice that the reminder moved | **Product requirement locked** — **not** claimed as a dedicated Live/prompt acceptance gate under A+B |
+| Keep-clock exception (reschedule task, preserve reminder) | **NOT implemented / NOT verified** — do **not** claim supported |
+| Reminder → Task forbidden | **Implemented** — Reminder→Task invariant + digital-kind guards proven offline/eval-db under A+B |
+
+#### Task–Reminder Keep-Clock Exception — (**FUTURE unit — NOT STARTED**)
+
+**When:** After Overdue/Stale A+B **commit** (verification already complete) — **separate** implementation unit; requires explicit approval to start.  
+**Scope (planned):** Model+engine support for “move the task, keep the reminder at original time”; tests; honest spoken notice when reminder is preserved vs moved.  
+**Out of scope until approved:** Do not fold into A+B commit.
+
+#### WA-Invite-P0 — (**COMMITTED** `9d66e15`, 2026-11-28 — not pushed)
 
 **Done (product routing / copy — not Templates):**
 1. `buildColdInvitesForNoSession` splits **known** vs **unknown** (`isKnownWhatsAppRecipient`).
@@ -1323,13 +1397,21 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 
 **Out of unit:** Template Graph send; auto-send auth; template selection; no-template policy; F9/F10.
 
-#### WA-Templates-P0 — **mandatory pre-pilot milestone** (not optional; **not started**)
+#### WA-Templates-P0 — **mandatory pre-pilot milestone** (not optional; **not started**; **deferred**)
 
-**Scope:** Shared Template-based **business-initiated** delivery when 24h window is closed — for **both**:
+**Product lock unchanged:** any business-initiated WhatsApp **outside** an open 24h CS window **must** use a Meta-approved Template (known **and** unknown/acquisition) before pilot.
+
+**Infrastructure dependency (locked 2026-11-28) — Templates work must wait until both are true:**
+1. Lucy has moved to **cloud infrastructure**.
+2. WhatsApp account/business setup is upgraded from the current **free-account** setup to one that supports the required **approved-template** workflow.
+
+Until those prerequisites land: **do not** treat WA-Templates-P0 as the immediate next implementation task; **do not** treat it as a blocker for current product/engineering development (A+B commit, Keep-Clock, other approved units). Templates remain **mandatory before pilot**, not optional.
+
+**Scope (when unblocked):** Shared Template-based **business-initiated** delivery when 24h window is closed — for **both**:
 1. Existing/known recipients (replace free-form / session-expired park).
 2. Unknown/unlinked **acquisition/invitation** messages (same Template capability; product flow stays distinct from known-user messaging).
 
-Must cover before pilot:
+Must cover before pilot (once infra+account ready):
 - Approved template selection (strategy **undecided** until this unit)
 - Parameter mapping from preserved pending payload / invite draft
 - Policy / category compatibility
@@ -1337,9 +1419,9 @@ Must cover before pilot:
 - Automatic-send authorization policy (**undecided**)
 - Behavior when no suitable template exists (**undecided**)
 
-**Depends on:** WA-Invite-P0 known/unknown split + markers. **Do not** ship pilot on acquisition-invite UX or free-form outside window.
+**Depends on:** (a) cloud Lucy + template-capable WhatsApp business account; (b) WA-Invite-P0 known/unknown split + markers. **Do not** ship pilot on acquisition-invite UX or free-form outside window.
 
-**סטטוס Audit:** **CLOSED**. **WA-Invite-P0:** local — **commit requires approval**. **WA-Templates-P0:** not started.
+**סטטוס Audit:** **CLOSED**. **WA-Invite-P0:** committed `9d66e15` — **not pushed**. **WA-Templates-P0:** not started; **deferred** on infra/account.
 
 ### H1a — Compact Capability Knowledge / Familiarity Inject (2026-11-28)
 
@@ -2087,15 +2169,19 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - **G5** נשאר נפרד (תחרות משבצת reminder).
 - **NI-P0** נשאר מועמד נפרד לטבעיות — לא מחליף G4.
 
-**החלטה שדורשת אישור מוצר עכשיו:** (א) **commit WA-Invite-P0**; (ב) **Push** Orch `04c62b1` / H1b; (ג) **WA-Templates-P0** (later, mandatory pre-pilot). **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; TQ בלי אישור.
+**החלטה שדורשת אישור מוצר עכשיו:** (א) **commit Overdue/Stale A+B** (verification complete — S5 Live PASS); (ב) **Push** Invite `9d66e15` / Orch `04c62b1` / H1b / A+B after commit; (ג) other approved product units — **not** WA-Templates-P0 until cloud + WhatsApp business/template account. **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; TQ בלי אישור. **Locked:** Task–Reminder Synchronization Policy (offset + notice); keep-clock exception = future — **not** supported yet. **WA-Templates-P0:** mandatory before pilot; **deferred** on infra/account — not immediate next / not a current-dev blocker.
 
 ### רצף מוצע הבא (לא מאושר — ממתינים לאישור מפורש)
 
-1. Audits סגורים: Alignment · Orchestration · Engine-Authored · **WA Identity/24h/Invite**.
-2. **Orch `04c62b1`** → **WA-Invite-P0 (local, await commit)** → **WA-Templates-P0 (mandatory pre-pilot)** → PostSave→SoftTry (later).
-3. **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; Kernel/Packs בלי ראיה; TQ עכשיו.
-4. Lifecycle keep: watch rewrites · mission tracking invent. Defer: overdue raise silence · delete celebration.
-5. **שלב TQ** (מתוכנן; לא עכשיו).
+1. **A+B closure** (commit Overdue/Stale A+B — verification CLOSED).
+2. **Task→Reminder Keep-Clock Exception** (separate future implementation unit; not started — only with explicit approval).
+3. **Remaining Intelligence and Onboarding verification**.
+4. **Cloud migration and WhatsApp account upgrade** (infra prerequisites for Templates).
+5. **WA-Templates-P0** — still **mandatory before pilot**; **deferred** until step 4 (cloud + template-capable WhatsApp business account) is ready.
+6. **WhatsApp E2E**.
+7. **TQ → Pilot Readiness**.
+
+**Not default next ahead of this sequence:** Push (Invite/Orch/H1b) · PostSave→SoftTry. **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; Kernel/Packs בלי ראיה; starting Templates before cloud + account upgrade; claiming keep-clock exception is live; claiming standing-move / ordinary list-update atomicity covered by A+B.
 
 התוכנית מצטברת תחת **Unified Personal Intelligence (§1.1)** + **Unified Personalized Interaction Intelligence (§1.2)** + **Bounded Intelligence Architecture (§1.3)** — Natural Intelligence / Memory / Soft Try / Tips / Slot / EI / Prompt efficiency הם פנים של אותה מטרה, לא תוכניות מתחרות. Testing & Quality הוא שער איכות לפני פיילוט — לא מנוע מקביל ולא תחליף ל־§6.3 השוטף.
 
@@ -2103,6 +2189,8 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 
 ### החלטות קודמות שחייבות להישמר
 
+- **Task–Reminder Synchronization Policy:** default Task→Reminder auto-move on task reschedule **preserving original time offset** + explicit user notice that the reminder moved; Reminder→Task forbidden; keep-clock exception (preserve reminder while moving task) = future unit — **not** claimed supported until implemented and verified. Standing-move / ordinary list-update atomicity **not** claimed by A+B.
+- **WA-Templates-P0:** still **mandatory before pilot**, but **deferred** until Lucy is on **cloud infrastructure** and WhatsApp is on a **template-capable business account** (not current free-account). Not the immediate next implementation task; not a blocker for current development.
 - Model → ACTION → Engine; אין לוגיקת שפה בשרת לזיהוי כוונה.
 - Soft Try = `opportunity.preview` (מפתחות `soft:`); טיפים = ערוץ נפרד (`tip:`).
 - הצעת תזכורת לאחר שמירה ≠ Soft Try ≠ Proactive Discovery.
@@ -2133,8 +2221,8 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - Common Probe זהה בין הקשרים — אין לדרוש הבדל מלאכותי; Soft Try מותאם כשיש ESD שונה **הוכח ב־G4-P0a**.
 - **Act-first Live עבר** (`shopping-intent-persist` 10/10) — גם כ־Non-regression אחרי G4/G5/NI-P0.
 - External Intelligence: **EI-Audit + EI-P0 סגורים**; EI-Pilot / underuse מדידה / Calendar עדיין פתוחים.
-- … + Alignment + Orchestration + Engine-Authored + **WA Identity/24h/Invite Audit** סגורים; **רצף מומלץ Orch `04c62b1` → WA-Invite-P0 → WA-Templates-P0 (חובה לפני פיילוט) → PostSave→SoftTry**; Planner / Tips-P0b / H1b-with-fallback = **NO-GO**; TQ לא מתחיל.
-- **WhatsApp 24h window** = messaging lifecycle (לא זהות). Outside window → **Template required** for known **and** unknown/acquisition (WA-Templates-P0). Invite-P0: known+closed → preservation marker (≠ queue); unknown → acquisition UX until Templates.
+- … + Alignment + Orchestration + Engine-Authored + **WA Identity/24h/Invite Audit** סגורים; **רצף:** Orch `04c62b1` → WA-Invite-P0 → (product continues) → **cloud + WA business/template account** → **WA-Templates-P0 (חובה לפני פיילוט, מושהה עד תלויות)** → PostSave→SoftTry כרלוונטי; Planner / Tips-P0b / H1b-with-fallback = **NO-GO**; TQ לא מתחיל.
+- **WhatsApp 24h window** = messaging lifecycle (לא זהות). Outside window → **Template required** for known **and** unknown/acquisition before pilot (WA-Templates-P0). **Deferred** until cloud Lucy + template-capable WhatsApp account — **not** immediate next / **not** current-dev blocker. Invite-P0: known+closed → preservation marker (≠ queue); unknown → acquisition UX until Templates.
 - **Testing & Quality Hardening (שלב TQ)** מתוכנן אחרי מימושים — עדיין לא Audit תשתיות ולא סשן מקיף; Test Studio לא בבנייה כעת.
 
 ---

@@ -102,6 +102,7 @@ describe("shiftLinkedClocksForTaskMove", () => {
               "תאריך לביצוע": "2026-11-04",
               "שעה לביצוע": "21:00",
             },
+            list: { employee: { kind: "digital" } },
           },
     );
     linkFindMany.mockResolvedValue([{ reminderId: "eve" }, { reminderId: "morning" }]);
@@ -177,5 +178,65 @@ describe("shiftLinkedClocksForTaskMove", () => {
     });
     expect(shifted).toEqual([]);
     expect(reminderFindMany).not.toHaveBeenCalled();
+  });
+
+  it("still shifts clocks but never rewrites a human row when workerItemId is mis-set", async () => {
+    const humanId = "human-speaker-task";
+    itemFindUnique.mockImplementation(
+      async ({
+        where,
+        select,
+      }: {
+        where: { id?: string };
+        select?: unknown;
+      }) => {
+        if (where.id === TASK) {
+          return select
+            ? { linkedReminderId: "eve", reminderId: null }
+            : { linkedReminderId: "eve", reminderId: null };
+        }
+        if (where.id === humanId) {
+          return {
+            id: humanId,
+            itemKey: "תור לווטרינר",
+            deletedAt: null,
+            data: {
+              "שם משימה": "תור לווטרינר",
+              "תאריך לביצוע": "2026-11-12",
+              "שעה לביצוע": "09:00",
+            },
+            list: { employee: { kind: "human" } },
+          };
+        }
+        return null;
+      },
+    );
+    linkFindMany.mockResolvedValue([]);
+    reminderFindMany.mockResolvedValue([
+      clock("eve", "2026-11-04T19:00:00Z", { workerItemId: humanId }),
+    ]);
+
+    const shifted = await shiftLinkedClocksForTaskMove({
+      listItemId: TASK,
+      before: {
+        "שם משימה": "תור לווטרינר",
+        "תאריך לביצוע": "2026-11-05",
+        "שעה לביצוע": "09:00",
+      },
+      after: {
+        "שם משימה": "תור לווטרינר",
+        "תאריך לביצוע": "2026-11-12",
+        "שעה לביצוע": "09:00",
+      },
+      now: NOW,
+    });
+
+    expect(shifted.map((row) => row.reminderId)).toEqual(["eve"]);
+    expect(reminderUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "eve" } }),
+    );
+    expect(itemUpdate).not.toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: humanId } }),
+    );
   });
 });

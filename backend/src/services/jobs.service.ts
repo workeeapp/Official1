@@ -1673,6 +1673,11 @@ export async function applyJobActions(input: {
   speaker: { id: string; name: string };
   actions: LlmJobAction[];
   jobs: OpenJobRow[];
+  /**
+   * Overdue/stale self-jobs already resolved (or held open) by
+   * overdue-stale-lifecycle — do not closeJobRow again.
+   */
+  skipCloseJobIds?: ReadonlySet<string>;
 }): Promise<JobApplyResult> {
   const result: JobApplyResult = {
     reports: [],
@@ -1707,6 +1712,9 @@ export async function applyJobActions(input: {
     const speakerIsAsker = job.meta.askerId === input.speaker.id;
     try {
       if (action.action === "answer" || action.action === "decline") {
+        if (input.skipCloseJobIds?.has(job.id)) {
+          continue;
+        }
         await sweepNudge(job.meta, input.userId, input.speaker.id);
         await closeJobRow(job.id);
         result.answered.push(job.id);

@@ -177,6 +177,7 @@ import { formatSpeakerAddressContext } from "./speaker-address.js";
 import {
   answerOpenJobForPair,
   applyJobActions,
+  computeOpenJobRaisable,
   createJobsFromRelays,
   createScheduledJobsFromRelays,
   ensureOverdueTasksJob,
@@ -285,6 +286,15 @@ import {
   isKnownWhatsAppRecipient,
   resolveOutboundBody,
 } from "./wa-session-expired-pending.js";
+import {
+  classifyOverdueStaleResolution,
+  decideOverdueStaleOfferedMarks,
+  enforceOverdueStaleViewDumpIds,
+  gateOverdueStaleFalseSuccessSpoken,
+  resolveOverdueStaleLifecycle,
+  stripDeferredOverdueListActions,
+  type OverdueStaleClassification,
+} from "./overdue-stale-lifecycle.js";
 import {
   applyHighRiskActionGate,
   collectKnownTargetNames,
@@ -1117,8 +1127,8 @@ const OPEN_JOBS_RULES = [
   "DECLINE (לא אספיק / לא רלוונטי) → action decline + report_text, job closes. «לא כרגע» / «אחר כך» with no hour is NOT a decline.",
   "PROGRESS (אתאם איתו מחר / לא כרגע with no hour) → action progress or snooze with no time. report_text empty. The asker is not told. The job stays open and stays raisable. A different clock time is COUNTER only — never progress.",
   `RAISING (mandatory when raisable=true and viewer_is=subject): after you answer what they just asked, raise one such job. Also raise it when they open (היי / מה נשמע) or switch to a new topic. A raise is ALWAYS its own entry in responses — never inside the answer entry. The answer entry is written as if no job were open: on a bare greeting, a short natural greeting back (VOICE — respond to them and the moment); a normal raise is the NEXT entry, in your own words — a natural shift to the open job. Example shape: עמית «הי» with a raisable self-check «אם קנית חלב?» → responses: [<short greeting>, <the self-check asked as their own check>]. A meeting raise entry is the question: it states who asked and the proposed slot and asks yes/no whether to book it. Do not stop at «אני צריכה לתאם איתך». Skip the raise while your own question is still unanswered — including an open DELETE CLARIFY (which item/list/scope to delete) and an unanswered reminder-schedule / PING AFTER CHORE ask (a soft post-save reminder offer alone does not block a raise): that turn is ONE responses entry only; FORBIDDEN a second raise entry or any other yes/no in the same turn; the job stays raisable for a later turn after they answer. Also skip in the same reply where they just said לא כרגע. FORBIDDEN to RAISE when they ask what YOU need to do/check/list (${WORKER_INVENTORY_ASKS}) — that is INVENTORY only (see below). raisable=false (a clock is set, or scheduled=true deferred check not yet due) → wait, do not raise early. A row with urgency=urgent → the raise entry comes FIRST in responses, before the answer entry, and states the urgency up front with the word דחוף or בדחיפות (not as a by-the-way aside; FORBIDDEN a raise that omits that word) — still FORBIDDEN in the same turn as an open DELETE CLARIFY. urgency=very_urgent → that first raise entry appears in EVERY reply while it is open, even right after לא כרגע (one short line), and says דחוף מאוד — except during an open DELETE CLARIFY. Urgent and «לא כרגע» with no time → offer a short snooze once. viewer_is=asker asking about an urgent job → say how many follow-ups went out and whether more are coming; follow_ups_left=0 → say they still have not answered.`,
-  "OVERDUE TASKS (overdue_tasks=true on an OPEN_JOBS row): the server opened this self-job on a new conversation for speaker tasks whose last day passed. Raise ONLY when raisable=true (first offer this conversation) with varied Hebrew + buttons סגירה / עדכן מועד להיום (and הצג את המשימות when raise omits some overdue_titles). On «סגירה» → jobs.answer (report_text \"\") + lists.remove per overdue_item_ids. On «עדכן מועד להיום» → jobs.answer + lists.update תאריך לביצוע=\"היום\". On «הצג את המשימות» → show_dump=tasks + show_dump_ids=overdue_item_ids; lists=[]; jobs=[]; do NOT close. If overdue_offered / raisable=false → FORBIDDEN raise or re-ask; still accept those commands if they volunteer. FORBIDDEN opening another overdue job via messages; FORBIDDEN inventing item ids; still skip raise during DELETE CLARIFY / inventory.",
-  "STALE UNDATED (stale_undated=true): undated speaker tasks at a 7/14/28/56… day milestone (only when no overdue_tasks). Raise ONLY when raisable=true with varied Hebrew (title + age); buttons סגירה + להוסיף תאריך; when stale_item_ids.length>1 ALSO הצג משימות (label=command). On «סגירה» → jobs.answer + lists.remove per ids. On «להוסיף תאריך» → ask for date(s) first (jobs.progress OK); when they give a date → lists.update תאריך לביצוע + jobs.answer. On «הצג משימות» → show_dump=tasks + show_dump_ids=stale_item_ids; do NOT close. If stale_offered / raisable=false → FORBIDDEN raise or re-ask; still accept those commands if they volunteer.",
+  "OVERDUE TASKS (overdue_tasks=true on an OPEN_JOBS row): the server opened this self-job on a new conversation for speaker tasks whose last day passed. Raise ONLY when raisable=true (first offer this conversation) with varied Hebrew + buttons סגירה / עדכן מועד להיום (and הצג את המשימות when raise omits some overdue_titles). OPTION C: FORBIDDEN raising overdue/stale in the same turn as a successful unrelated Act (shopping add/remove, filing, directory, ordinary reminders, unrelated tasks) — finish that Act cleanly; the job stays raisable for a later greeting / task / idle turn. Task/planning turns about those overdue items MAY raise. On «סגירה» → SAME TURN jobs.answer (report_text \"\") + lists.remove covering EVERY overdue_item_id (item_id required). On «עדכן מועד להיום» → SAME TURN jobs.answer + lists.update תאריך לביצוע=\"היום\" covering EVERY overdue_item_id. Bare jobs.answer alone does NOT close or reschedule tasks — FORBIDDEN past-tense «סגרתי/עדכנתי» without those companion lists. VIEW PRECEDENCE (overdue): when this overdue_tasks OPEN_JOB is open and they ask to see those overdue tasks («הצג את המשימות» / the הצג את המשימות raise button / volunteer same command) → show_dump=tasks + show_dump_ids=overdue_item_ids from THAT row (subset OK); lists=[]; jobs=[]; do NOT close, reschedule, or mutate. FORBIDDEN answering that overdue VIEW with bare show_dump=tasks and show_dump_ids null/omitted — that full-category SHOW stays valid only for ordinary status/inventory («הצג משימות» / «הצג רשימת משימות» / מה המשימות) when this overdue VIEW command does not apply. If overdue_offered / raisable=false → FORBIDDEN raise or re-ask; still accept those commands if they volunteer. FORBIDDEN opening another overdue job via messages; FORBIDDEN inventing item ids; still skip raise during DELETE CLARIFY / inventory.",
+  "STALE UNDATED (stale_undated=true): undated speaker tasks at a 7/14/28/56… day milestone (only when no overdue_tasks). Raise ONLY when raisable=true with varied Hebrew (title + age); buttons סגירה + להוסיף תאריך; when stale_item_ids.length>1 ALSO הצג משימות (label=command). OPTION C same as OVERDUE: no raise after unrelated successful Act same turn. On «סגירה» → SAME TURN jobs.answer + lists.remove covering EVERY stale_item_id. On «להוסיף תאריך» → ask for date(s) first (jobs.progress OK); when they give a date → SAME TURN lists.update תאריך לביצוע + jobs.answer covering every id. Bare answer ≠ close. On «הצג משימות» → show_dump=tasks + show_dump_ids=stale_item_ids; do NOT close. If stale_offered / raisable=false → FORBIDDEN raise or re-ask; still accept those commands if they volunteer.",
   "SNOOZE: «תזכירי לי בעוד 10 דקות» / «בערב» about a raised OPEN_JOBS raise → ONLY metadata.jobs [{ action:\"snooze\", job_id, in: seconds }] or time HH:mm. The server moves that job's nudge clock (or creates one if none) — FORBIDDEN lists add reminders / lists three-action self-nudge / a second להזכיר for that job. «לא כרגע» / «אחר כך» with no time → snooze with no time (deferred, still raisable); asker not told. Vague hour → ask.",
   "CANCEL / STOP THE CHECK: «אל תשאלי יותר» / «תפסיקי» / «תבטלי את זה» / «תשכחי מזה» on a raised OPEN_JOBS row → jobs.close or decline with job_id + report_text (ends chat raises AND the nudge clock). response: a short acknowledgement that it is cancelled and the asker will be updated. No regret turn, no «זה דחוף בטוח?». FORBIDDEN lists remove reminders or clear_clock alone when they mean stop the whole check. «בטלי את התזכורת» only (clearly the WhatsApp ping, not the check) → clear_clock: asker closes the job + subject is told; subject only drops the clock and the job stays (asker not told). Silent full-cancel does not exist: «בטל אבל אל תגיד לו» → do NOT close yet; explain ending the check always updates the asker; ask cancel+notify or leave open. A report you deliver is the end of that job — never set expects_reply on it.",
   "CONSULT FOLLOW-UP: a «<worker> עונה: …» line in your earlier reply is a digital co-worker's answer, already shown to the speaker. If that worker asked for missing details (כמה אנשים / לאן בדיוק / מתי) and the speaker now gives them (3 אנשים / למנצ'סטר), pass them to that worker: messages to that worker, expects_reply:true, text restates the original topic plus the new details («לגבי טיסה ללונדון ביום שלישי: נוסעים 3 אנשים»), ask_summary with the full topic. Never answer it yourself, never «לא הבנתי», and never ask the speaker what the details are for.",
@@ -3889,6 +3899,27 @@ export async function sendChatMessage(input: {
         ],
       }),
     };
+    const overdueStaleClassification: OverdueStaleClassification =
+      classifyOverdueStaleResolution({
+        jobs: openJobs,
+        jobActions: metadataForApply.jobs ?? [],
+        listActions: metadataForApply.lists ?? [],
+        showDumpIds: showDumpIdList(metadataForApply.showDumpIds),
+      });
+    metadataForApply = {
+      ...metadataForApply,
+      lists: stripDeferredOverdueListActions(
+        metadataForApply.lists ?? [],
+        overdueStaleClassification,
+      ),
+      showDumpIds: enforceOverdueStaleViewDumpIds(
+        metadataForApply.showDumpIds,
+        overdueStaleClassification,
+      ),
+    };
+    let overdueLifecycleResult: Awaited<
+      ReturnType<typeof resolveOverdueStaleLifecycle>
+    > | null = null;
     // Prospects must not create cold deferred invites — route assign/share-out
     // through ProspectWriteGate → Explicit Join first (R1).
     if (!guestSpeaker && !recipientIsProspect) {
@@ -4089,6 +4120,52 @@ export async function sendChatMessage(input: {
     const allowPastOneOffDateMove = messageSignalsExplicitOneOffMove(
       input.message,
     );
+    if (
+      !guestSpeaker &&
+      (overdueStaleClassification.intent === "CLOSE" ||
+        overdueStaleClassification.intent === "RESCHEDULE")
+    ) {
+      overdueLifecycleResult = await withoutFailingTurn(
+        "overdue_stale_lifecycle_failed",
+        () =>
+          resolveOverdueStaleLifecycle({
+            userId: input.userId,
+            speakerId: employee.id,
+            actorIsOwner: employee.isOwner === true,
+            classification: overdueStaleClassification,
+            now: turnNow,
+          }),
+      );
+      if (overdueLifecycleResult?.ok) {
+        const titles =
+          overdueStaleClassification.job?.meta.overdueTitles ??
+          overdueStaleClassification.job?.meta.staleUndatedTitles ??
+          [];
+        for (let i = 0; i < overdueStaleClassification.refIds.length; i += 1) {
+          const itemId = overdueStaleClassification.refIds[i]!;
+          const label =
+            (typeof titles[i] === "string" && titles[i]!.trim()) || itemId;
+          listMutations.push({
+            action:
+              overdueStaleClassification.intent === "CLOSE"
+                ? "remove"
+                : "update",
+            itemId,
+            employeeId: employee.id,
+            listType: "tasks",
+            itemKey: itemId,
+            itemLabel: label,
+            ...(overdueStaleClassification.intent === "RESCHEDULE"
+              ? {
+                  calendarYmd:
+                    overdueStaleClassification.datesById[itemId] ??
+                    undefined,
+                }
+              : {}),
+          });
+        }
+      }
+    }
     for (const application of plan.applications) {
       const applied = await applyEmployeeRecords(
         application.employeeId,
@@ -4521,6 +4598,9 @@ export async function sendChatMessage(input: {
       "reminder_apply",
       `worker=${digital.name} incoming=${metadata.reminders?.length ?? 0} apply=${reminderWrites.length} saved=${reminderResult.saved.length} skipped=${reminderResult.skipped.length} ping=${reminderResult.saved.map((row) => row.ping).filter(Boolean).join("|") || "none"}`,
     );
+    const overdueHoldJobIds = new Set(
+      overdueStaleClassification.holdJobIds,
+    );
     const jobResult = guestSpeaker
       ? null
       : await withoutFailingTurn("job_apply_failed", () =>
@@ -4530,6 +4610,7 @@ export async function sendChatMessage(input: {
             speaker: { id: employee.id, name: speakerName(employee) },
             actions: metadata.jobs ?? [],
             jobs: openJobs,
+            skipCloseJobIds: overdueHoldJobIds,
           }),
         );
     const missionApply = guestSpeaker
@@ -5059,6 +5140,17 @@ export async function sendChatMessage(input: {
         workingReply,
         decidedReply.spoken,
       );
+    }
+    {
+      const draftSpoken = parseLlmReply(workingReply).response;
+      const gated = gateOverdueStaleFalseSuccessSpoken({
+        spoken: draftSpoken,
+        classification: overdueStaleClassification,
+        lifecycleOk: overdueLifecycleResult?.ok ?? null,
+      });
+      if (gated !== draftSpoken) {
+        workingReply = replaceSpokenForExecutionOverride(workingReply, gated);
+      }
     }
     // High-risk Gate: never keep a model success claim when ops were stripped.
     // Prefer PendingConfirm offer copy when staged; else honest needs-confirm line.
@@ -7506,19 +7598,37 @@ export async function sendChatMessage(input: {
 
     if (conversation.needsContext) {
       await markContextInjected(conversation.id);
+      // Option C: mark offered only when the corresponding raise was shown.
       if (!guestSpeaker && !consultFrom && isLucyDigital(digital)) {
-        await withoutFailingTurn("overdue_offered_failed", () =>
-          markOverdueJobsOffered({
-            digitalEmployeeId: digital.id,
-            speakerId: input.employeeId,
-          }),
-        );
-        await withoutFailingTurn("stale_offered_failed", () =>
-          markStaleUndatedJobsOffered({
-            digitalEmployeeId: digital.id,
-            speakerId: input.employeeId,
-          }),
-        );
+        const offeredMarks = decideOverdueStaleOfferedMarks({
+          raiseShownFinal,
+          raisableOverdue: openJobs.some(
+            (job) =>
+              (job.meta.overdueItemIds?.length ?? 0) > 0 &&
+              computeOpenJobRaisable(job, employee.id, turnNow),
+          ),
+          raisableStale: openJobs.some(
+            (job) =>
+              (job.meta.staleUndatedItemIds?.length ?? 0) > 0 &&
+              computeOpenJobRaisable(job, employee.id, turnNow),
+          ),
+        });
+        if (offeredMarks.markOverdue) {
+          await withoutFailingTurn("overdue_offered_failed", () =>
+            markOverdueJobsOffered({
+              digitalEmployeeId: digital.id,
+              speakerId: input.employeeId,
+            }),
+          );
+        }
+        if (offeredMarks.markStale) {
+          await withoutFailingTurn("stale_offered_failed", () =>
+            markStaleUndatedJobsOffered({
+              digitalEmployeeId: digital.id,
+              speakerId: input.employeeId,
+            }),
+          );
+        }
       }
     }
     if (!input.skipHandoffFollow && !consultFrom) {

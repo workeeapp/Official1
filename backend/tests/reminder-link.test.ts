@@ -734,9 +734,11 @@ describe("reminder worker link", () => {
     itemFindUnique.mockResolvedValue({
       id: "w1",
       itemKey: "להזכיר לך לרדת עם הכלב סקאזי לטיול מחר ב־09:00",
+      deletedAt: null,
       data: {
         "שם משימה": "להזכיר לך לרדת עם הכלב סקאזי לטיול מחר ב־09:00",
       },
+      list: { employee: { kind: "digital" } },
     });
     itemUpdate.mockResolvedValue({});
     await syncLinkedWorkerTaskClock({
@@ -759,11 +761,13 @@ describe("reminder worker link", () => {
     itemFindUnique.mockResolvedValue({
       id: "w1",
       itemKey: "להזכיר לטל לאסוף את מאיה",
+      deletedAt: null,
       data: {
         "שם משימה": "להזכיר לטל לאסוף את מאיה",
         "תאריך לביצוע": "2026-10-21",
         "שעה לביצוע": "15:00",
       },
+      list: { employee: { kind: "digital" } },
     });
     itemUpdate.mockResolvedValue({});
     // 14:20 Asia/Jerusalem
@@ -794,7 +798,9 @@ describe("reminder worker link", () => {
     itemFindUnique.mockResolvedValue({
       id: "w1",
       itemKey: "להזכיר לעמית לשתות שוקו",
+      deletedAt: null,
       data: { "שם משימה": "להזכיר לעמית לשתות שוקו" },
+      list: { employee: { kind: "digital" } },
     });
     itemUpdate.mockResolvedValue({});
     await syncLinkedWorkerTaskClock({
@@ -818,5 +824,112 @@ describe("reminder worker link", () => {
         }),
       }),
     });
+  });
+});
+
+/**
+ * Invariant: Reminder → Task must never mutate the speaker task
+ * (due date or other task state). Task → Reminder sync is allowed.
+ * syncLinkedWorkerTaskClock requires an explicit live workerItemId; absent id
+ * is a safe no-op (never resolves by reminderId).
+ */
+describe("Reminder → Task never mutates speaker task", () => {
+  beforeEach(() => {
+    itemUpdate.mockReset();
+    itemFindUnique.mockReset();
+    itemFindMany.mockReset();
+    itemUpdateMany.mockReset();
+  });
+
+  it("changing a linked reminder alone does not mutate speaker due date or other task state", async () => {
+    const speakerTaskId = "speaker-task-1";
+    const speakerSnapshot = {
+      "שם משימה": "לקנות חלב",
+      "תאריך לביצוע": "2026-11-20",
+      "שעה לביצוע": "09:00",
+    };
+    // No Lucy workerItemId — lookup by reminderId would hit the speaker row
+    // (common self-nudge / FK link shape).
+    itemFindUnique.mockImplementation(
+      async (args: { where: Record<string, unknown> }) => {
+        if (args.where.reminderId === "rem-linked" || args.where.id === speakerTaskId) {
+          return {
+            id: speakerTaskId,
+            itemKey: "לקנות חלב",
+            deletedAt: null,
+            reminderId: "rem-linked",
+            data: { ...speakerSnapshot },
+            list: { employeeId: TAL, employee: { kind: "human" } },
+          };
+        }
+        return null;
+      },
+    );
+    itemUpdate.mockResolvedValue({});
+
+    await syncLinkedWorkerTaskClock({
+      reminderId: "rem-linked",
+      workerItemId: null,
+      fireAt: new Date("2026-11-28T14:00:00.000Z"),
+      rule: { freq: "interval", interval: 1, unit: "days" },
+    });
+
+    // Speaker task must remain untouched — no due-date or other field writes.
+    expect(itemUpdate).not.toHaveBeenCalled();
+  });
+
+  it("still rewrites Lucy worker להזכיר when workerItemId is explicit", async () => {
+    // Same pattern as existing worker-sync cases: no distinct chore time.
+    itemFindUnique.mockResolvedValue({
+      id: "lucy-worker-1",
+      itemKey: "להזכיר לקנות חלב ב־09:00",
+      deletedAt: null,
+      data: {
+        "שם משימה": "להזכיר לקנות חלב ב־09:00",
+      },
+      list: { employee: { kind: "digital" } },
+    });
+    itemUpdate.mockResolvedValue({});
+
+    await syncLinkedWorkerTaskClock({
+      reminderId: "rem-linked",
+      workerItemId: "lucy-worker-1",
+      fireAt: new Date("2026-09-28T07:00:00.000Z"),
+    });
+
+    expect(itemUpdate).toHaveBeenCalledWith({
+      where: { id: "lucy-worker-1" },
+      data: expect.objectContaining({
+        data: expect.objectContaining({
+          "שם משימה": "להזכיר לקנות חלב ב־10:00",
+          "שעה לביצוע": "10:00",
+        }),
+      }),
+    });
+  });
+
+  it("never mutates a human speaker task even when its id is passed as workerItemId", async () => {
+    const speakerTaskId = "speaker-task-mislinked";
+    itemFindUnique.mockResolvedValue({
+      id: speakerTaskId,
+      itemKey: "לקנות חלב",
+      deletedAt: null,
+      data: {
+        "שם משימה": "לקנות חלב",
+        "תאריך לביצוע": "2026-11-20",
+        "שעה לביצוע": "09:00",
+      },
+      list: { employee: { kind: "human" } },
+    });
+    itemUpdate.mockResolvedValue({});
+
+    await syncLinkedWorkerTaskClock({
+      reminderId: "rem-linked",
+      workerItemId: speakerTaskId,
+      fireAt: new Date("2026-09-28T07:00:00.000Z"),
+      rule: { freq: "interval", interval: 1, unit: "days" },
+    });
+
+    expect(itemUpdate).not.toHaveBeenCalled();
   });
 });

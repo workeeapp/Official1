@@ -1,14 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { formatJerusalemDateTime } from "@workee/shared";
 
-const { reminderFindFirst, reminderUpdate } = vi.hoisted(() => ({
-  reminderFindFirst: vi.fn(),
-  reminderUpdate: vi.fn(),
-}));
+const { reminderFindFirst, reminderUpdate, itemFindUnique, itemUpdate } = vi.hoisted(
+  () => ({
+    reminderFindFirst: vi.fn(),
+    reminderUpdate: vi.fn(),
+    itemFindUnique: vi.fn(),
+    itemUpdate: vi.fn(),
+  }),
+);
 
 vi.mock("../src/database/prisma.js", () => ({
   prisma: {
     reminder: { findFirst: reminderFindFirst, update: reminderUpdate },
+    employeeListItem: { findUnique: itemFindUnique, update: itemUpdate },
   },
 }));
 vi.mock("../src/services/audit.service.js", () => ({ recordAuditEvent: vi.fn() }));
@@ -37,7 +42,7 @@ const clock = {
   occurrencesFired: 0,
   pingIds: ["amit-1"],
   status: "active",
-  workerItemId: null,
+  workerItemId: null as string | null,
 };
 
 function change(date: string, extra: { cancel?: boolean; time?: string }) {
@@ -52,8 +57,10 @@ function change(date: string, extra: { cancel?: boolean; time?: string }) {
 
 describe("applyReminderOccurrenceChange", () => {
   beforeEach(() => {
-    reminderFindFirst.mockReset().mockResolvedValue(clock);
+    reminderFindFirst.mockReset().mockResolvedValue({ ...clock, workerItemId: null });
     reminderUpdate.mockReset().mockImplementation(async ({ data }) => ({ ...clock, ...data }));
+    itemFindUnique.mockReset();
+    itemUpdate.mockReset().mockResolvedValue({});
   });
 
   it("cancelling the next fire moves fireAt to the following Friday", async () => {
@@ -86,5 +93,60 @@ describe("applyReminderOccurrenceChange", () => {
     reminderFindFirst.mockResolvedValue({ ...clock, repeat: "once", recurrence: null });
     expect(await change("2026-10-16", { cancel: true })).toBeNull();
     expect(reminderUpdate).not.toHaveBeenCalled();
+  });
+
+  it("Reminder→Task: occurrence change without workerItemId does not mutate speaker task", async () => {
+    // Old bug: sync fell back to findUnique({ reminderId }) and rewrote speaker state.
+    itemFindUnique.mockImplementation(
+      async (args: { where: Record<string, unknown> }) => {
+        if (args.where.reminderId === "rem-1") {
+          return {
+            id: "speaker-task-1",
+            itemKey: "לאסוף את הילדים",
+            deletedAt: null,
+            data: {
+              "שם משימה": "לאסוף את הילדים",
+              "תאריך לביצוע": "2026-10-16",
+              "שעה לביצוע": "12:00",
+            },
+          };
+        }
+        return null;
+      },
+    );
+    const out = await change("2026-10-16", { time: "11:00" });
+    expect(fmt(out?.fireAt ?? null)).toBe("2026-10-16 11:00");
+    expect(itemUpdate).not.toHaveBeenCalled();
+    expect(itemFindUnique).not.toHaveBeenCalledWith(
+      expect.objectContaining({ where: { reminderId: "rem-1" } }),
+    );
+  });
+
+  it("occurrence change with workerItemId still syncs Lucy worker להזכיר", async () => {
+    reminderFindFirst.mockResolvedValue({ ...clock, workerItemId: "lucy-worker-1" });
+    reminderUpdate.mockImplementation(async ({ data }) => ({
+      ...clock,
+      workerItemId: "lucy-worker-1",
+      ...data,
+    }));
+    itemFindUnique.mockResolvedValue({
+      id: "lucy-worker-1",
+      itemKey: "להזכיר לאסוף את הילדים ב־12:00",
+      deletedAt: null,
+      data: { "שם משימה": "להזכיר לאסוף את הילדים ב־12:00" },
+      list: { employee: { kind: "digital" } },
+    });
+    const out = await change("2026-10-16", { time: "11:00" });
+    expect(fmt(out?.fireAt ?? null)).toBe("2026-10-16 11:00");
+    expect(itemUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "lucy-worker-1" },
+        data: expect.objectContaining({
+          data: expect.objectContaining({
+            "שעה לביצוע": "12:00",
+          }),
+        }),
+      }),
+    );
   });
 });

@@ -1,15 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LlmReminderAction, PublicEmployee } from "@workee/shared";
 
-const { reminderFindMany, reminderUpdate, reminderCreate } = vi.hoisted(() => ({
+const {
+  reminderFindMany,
+  reminderUpdate,
+  reminderCreate,
+  itemFindUnique,
+  itemUpdate,
+} = vi.hoisted(() => ({
   reminderFindMany: vi.fn(),
   reminderUpdate: vi.fn(),
   reminderCreate: vi.fn(),
+  itemFindUnique: vi.fn(),
+  itemUpdate: vi.fn(),
 }));
 
 vi.mock("../src/database/prisma.js", () => ({
   prisma: {
     reminder: { findMany: reminderFindMany, update: reminderUpdate, create: reminderCreate },
+    employeeListItem: { findUnique: itemFindUnique, update: itemUpdate },
   },
 }));
 vi.mock("../src/services/audit.service.js", () => ({ recordAuditEvent: vi.fn() }));
@@ -87,6 +96,8 @@ describe("applyReminders recurrence updates", () => {
     reminderFindMany.mockReset().mockResolvedValue([existing]);
     reminderUpdate.mockReset().mockImplementation(async ({ data }) => ({ ...existing, ...data }));
     reminderCreate.mockReset();
+    itemFindUnique.mockReset();
+    itemUpdate.mockReset().mockResolvedValue({});
   });
 
   it("replaces the rule when the speaker changes the repeat", async () => {
@@ -185,5 +196,57 @@ describe("applyReminders recurrence updates", () => {
     const result = await run({ ...base, text: "לשלם באתר" });
     expect(result.saved).toHaveLength(1);
     expect(result.saved[0]?.hasComposeCondition).toBeUndefined();
+  });
+
+  it("Reminder→Task: applyReminders update without workerItemId does not mutate speaker task", async () => {
+    itemFindUnique.mockImplementation(
+      async (args: { where: Record<string, unknown> }) => {
+        if (args.where.reminderId === "rem-1") {
+          return {
+            id: "speaker-task-1",
+            itemKey: "לשלם ארנונה",
+            deletedAt: null,
+            data: {
+              "שם משימה": "לשלם ארנונה",
+              "תאריך לביצוע": "2030-11-01",
+              "שעה לביצוע": "09:00",
+            },
+          };
+        }
+        return null;
+      },
+    );
+    const result = await run({
+      ...base,
+      recurrence: { freq: "weekly", interval: 1, weekdays: [1], time: "10:00" },
+    });
+    expect(result.saved).toHaveLength(1);
+    expect(itemUpdate).not.toHaveBeenCalled();
+    expect(itemFindUnique).not.toHaveBeenCalledWith(
+      expect.objectContaining({ where: { reminderId: "rem-1" } }),
+    );
+  });
+
+  it("applyReminders update with workerItemId still syncs Lucy worker להזכיר", async () => {
+    const withWorker = { ...existing, workerItemId: "lucy-worker-1" };
+    reminderFindMany.mockResolvedValue([withWorker]);
+    reminderUpdate.mockImplementation(async ({ data }) => ({ ...withWorker, ...data }));
+    itemFindUnique.mockResolvedValue({
+      id: "lucy-worker-1",
+      itemKey: "להזכיר לשלם ארנונה ב־09:00",
+      deletedAt: null,
+      data: { "שם משימה": "להזכיר לשלם ארנונה ב־09:00" },
+      list: { employee: { kind: "digital" } },
+    });
+    const result = await run({
+      ...base,
+      recurrence: { freq: "weekly", interval: 1, weekdays: [1], time: "10:00" },
+    });
+    expect(result.saved).toHaveLength(1);
+    expect(itemUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "lucy-worker-1" },
+      }),
+    );
   });
 });
