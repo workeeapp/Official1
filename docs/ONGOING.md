@@ -3,7 +3,7 @@
 **Role:** Short execution mirror of `docs/LUCY_MASTER_ROADMAP.md` §7.  
 **Update rule:** §6.2 — sync on every completed work unit.
 
-**Last synced:** 2026-11-28 — **H1b verification closure** (`dcadccc` + `88a51ad` + gap-closure commit; **not pushed**)
+**Last synced:** 2026-11-28 — **Orch-Outcome-P0 IMPLEMENTED locally** (+ composition follow-up; not committed)
 
 ---
 
@@ -12,57 +12,56 @@
 | Field | Value |
 |-------|--------|
 | **Branch** | `feat/reminder-recurrence` (local ahead; **no push**) |
-| **Latest completed milestone** | **H1b** verified + verification commits local |
-| **In-progress** | *(none)* |
-| **Active gate** | H1b closed locally — next **Orch-Outcome-P0** (not approved); Push separate |
-| **Single next action** | Product: approve **Orch-Outcome-P0**, or **push** H1b stack, or other |
+| **Latest completed milestone** | **Orch-Outcome-P0** (local impl + composition follow-up; awaiting commit) |
+| **In-progress** | *(none — code done, not committed)* |
+| **Active gate** | Orch-Outcome-P0 local — **await commit approval**; Push H1b separate |
+| **Single next action** | Product: **commit Orch-Outcome-P0**, or push H1b, or other |
 
 ---
 
-## Commits (local, not pushed)
+## Orch-Outcome-P0 (this unit)
 
-| Hash | Role |
-|------|------|
-| `dcadccc` | H1b implementation |
-| `88a51ad` | Post-commit verification tests + docs |
-| `44598be` | Live tip-emit harness + eval-DB Lucy sync + docs |
+**Composition:** reply assembly keeps shopping applied + high-risk confirm/buttons + mission refuse in one turn (`formatHighRiskOfferWithAppliedAck` + `mergeMissionRefuseSpoken`).
+
+**P0-1 OO1:** High-risk confirm prepends safe applied acks. Confirm-only when nothing applied.
+
+**P0-2 OO2:** Mission refusals surfaced; no more `void missionApply`.
+
+**Follow-up:** Mission refuse **appends** when high-risk / Result-B / side-failure owns spoken; restores confirm buttons. No Planner.
+
+**Deferred:**
+- **OO3** — jobs have no `refused[]` on `JobApplyResult` (follow-up)
+- **OO4** — `withoutFailingTurn` redesign (follow-up)
+- OO5 collab/prospect wipe; OO6 cross-domain txn
+- Full `sendChatMessage` wire integration test (helper + wire-sim only)
+
+**Files:** `backend/src/services/apply-result-reply.ts`, `chat.service.ts`, `backend/tests/apply-result-reply.offline.test.ts`, docs + rule.
+
+**Evidence:** Offline apply-result* (incl. Orch-Outcome merge/wire-sim). Live/DB not run.
+
+**Product:** H1b untouched. No commit/push this unit.
 
 ---
 
-## Evidence by layer (do not conflate)
+## H1b (closed)
 
-| Layer | Result | Notes |
-|-------|--------|--------|
-| **Offline** | **84/84** | tip suites; unavailable-key case included |
-| **DB / stub chat-path** | **5/5** | silence / valid / invalid / suppressed / Soft Try XOR |
-| **Live tips-phase1-ab** | **7/7** | tipKeys=[] silence-allowed |
-| **Live shopping-intent-persist** | **10/10** | Act-first intact |
-| **Live tip-emit (targeted)** | **FAIL (honest)** | `h1b-tip-emit.live-sendchat.eval-db` — model `metadata.tips=[]`; shopping apply OK; **blocker: Live model silence** — cannot prove voluntary tip selection→emission. Report: `scripts/.tmp-h1b-tip-emit-live.json` |
-| **DB Lucy sync (eval)** | **WRITE OK** | `_h1b-lucy-sync-eval-db.ts` on `127.0.0.1:5436/workee_test`; lucyRowsUpdated=37; after SHA **equals file**; **H1b tip ladder NOT in LLM.config** (runtime Soft Try rule) — persisted instructions lack Tip ladder H1b text |
-| **WhatsApp tip E2E** | **Not run** | harness ≠ H1b member tips; not broadened |
-
-### Acceptance
-- Engine tip path (model key → emit): **proven** offline + stub chat-path
-- Live voluntary tip selection→emit: **not proven** (model silence blocker)
-- Act-first: Live 10/10
-- Eval Lucy file prompt sync: **proven** persisted SHA match; H1b tip contract remains runtime overlay
-
-**Product defects:** none. Product code unchanged this closure.
+`dcadccc` · `88a51ad` · `44598be` · `be99476` — not pushed.
 
 ---
 
 ## Proposed next (not approved)
 
-1. **Orch-Outcome-P0**  
-2. **PostSave→SoftTry** (later)  
-3. Optional **push** `dcadccc` / `88a51ad` / gap-closure / Soft Try SoT / Track A  
-4. TQ — not now  
+1. **Commit** Orch-Outcome-P0  
+2. Optional **push** H1b / Orch-Outcome  
+3. OO3 jobs refuse follow-up / OO4 withoutFailingTurn follow-up  
+4. **PostSave→SoftTry** (later)  
+5. TQ — not now  
 
-**NO-GO:** Planner · Tips-P0b · H1b-with-fallback  
+**NO-GO:** Planner · Tips-P0b · H1b-with-fallback · reopen H1b  
 
 ---
 
 ## Pointers
 
-- Roadmap §7 H1b  
+- Roadmap §7 Orch-Outcome-P0  
 - `.cursor/rules/lucy-master-roadmap.mdc`

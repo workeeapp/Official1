@@ -74,11 +74,13 @@ See **§7 סטטוס נוכחי** in the master roadmap and **`docs/ONGOING.md`*
 - **Engine-Authored Initiatives Classification is CLOSED** (read-only, 2026-11-28) — **Watch rewrites** + **mission tracking invent** = legitimate lifecycle (keep); **post-save reminder offer** = competing intelligence (after H1b → PostSave→SoftTry); **overdue/stale job seed** = structured jobs facts + defer raise-silence soften; **delete celebration** = mild PIE-bypass UX (defer low).
 - **Tips-P0b as audited engine-picker plan is NO-GO** — do **not** implement P0b-1..5.
 - **H1b-with-complementary-fallback is NO-GO / superseded**.
-- **H1b revised no-fallback is COMPLETED and verified locally (`dcadccc` + `88a51ad` + gap-closure, 2026-11-28)** — model-led tips; silence/invalid/unavailable = no substitute; Soft Try XOR + PIE preserved. **Offline 84/84**; stub chat-path **5/5**; Live tips-phase1-ab **7/7**; shopping-intent-persist **10/10**; **Live tip-emit FAIL** (model silence — not claimed pass); **eval Lucy sync WRITE OK** (SHA=file; H1b tip ladder = runtime Soft Try, not LLM.config). WhatsApp tip E2E **not run**. **Not pushed.** Do **not** reopen without new evidence.
-- **Recommended sequence after H1b:** (1) optional push H1b → (2) **Orch-Outcome-P0** (proposed) → (3) **PostSave→SoftTry** (later); TQ not now.
-- **Orch-Outcome-P0 / PostSave→SoftTry / H1c** — **not approved** until explicit user authorization.
+- **H1b revised no-fallback is COMPLETED and verified locally (`dcadccc` + `88a51ad` + `44598be` + `be99476`, 2026-11-28)** — do **not** reopen without new evidence. **Not pushed.**
+- **Orch-Outcome-P0 Audit is CLOSED** (read-only, 2026-11-28).
+- **Orch-Outcome-P0 is IMPLEMENTED locally (2026-11-28) — not committed / not pushed.** P0-1: `formatHighRiskOfferWithAppliedAck`. P0-2 + follow-up: `mergeMissionRefuseSpoken` appends refuse without wiping high-risk confirm/buttons or ApplyResult acks (composition, not per-engine wipe). **OO3 jobs refused[] deferred.** **OO4 withoutFailingTurn deferred.** Live/DB not run. **NO** Planner. Do **not** reopen without new evidence after commit.
+- **Recommended sequence:** (1) commit Orch-Outcome-P0 → (2) optional push H1b/Orch → (3) OO3/OO4 follow-ups → (4) **PostSave→SoftTry** (later); TQ not now.
+- **PostSave→SoftTry / H1c / OO3/OO4 follow-ups** — **not approved** until explicit user authorization.
 - **שלב TQ** — do **not** start until explicitly approved; keep §6.3 on every implementation unit.
-- **No active approved implementation task.** Do **not** start Orch-Outcome-P0, PostSave→SoftTry, Tips-P0b, Planner, further Track A, EI-Pilot, G2 P1, G5 expansion, TQ, or DB Lucy sync until the user explicitly approves.
-- Decision pending: approve **Orch-Outcome-P0**, or **Push** H1b / `9e323cf` / `f5c5642` / `4d68fc9`, or other — see roadmap §7.
+- **No active approved implementation task** (Orch-Outcome code complete, awaiting commit). Do **not** start PostSave→SoftTry, Tips-P0b, Planner, further Track A, EI-Pilot, G2 P1, G5 expansion, or TQ until the user explicitly approves.
+- Decision pending: **commit Orch-Outcome-P0**, or **Push** H1b / Soft Try SoT / Track A, or other — see roadmap §7.
 
 This rule does **not** replace `architecture.mdc`, `model-understands.mdc`, `product-roles.mdc`, or `security.mdc` — it points to the product/engineering plan those rules sit under.

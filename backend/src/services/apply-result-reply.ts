@@ -343,3 +343,77 @@ export function decideReplyFromApplyResult(input: {
         : formatFromResult(result),
   };
 }
+
+/**
+ * Orch-Outcome-P0 (OO1): high-risk confirm offer must not erase acknowledgments
+ * for safe ops that already applied this turn. When nothing applied → offer only.
+ */
+export function formatHighRiskOfferWithAppliedAck(input: {
+  applyResult: ApplyResult;
+  offerText: string;
+}): string {
+  const offer = input.offerText.trim();
+  const appliedLines = formatAppliedLines(flattenApplied(input.applyResult));
+  if (appliedLines.length === 0) {
+    return offer;
+  }
+  return [...appliedLines, offer].join("\n");
+}
+
+/** Engine line when missions.apply refused one or more actions (Orch-Outcome P0-2). */
+export const MISSION_APPLY_REFUSE_LINE =
+  "לא הצלחתי לבצע את פעולת המשימה המבוקשת.";
+
+/**
+ * Orch-Outcome-P0 (OO2): when missions refused, never leave a false full-success
+ * draft. Keep ApplyResult applied acks when present; append/replace with refuse.
+ */
+export function formatMissionRefuseWithAppliedAck(input: {
+  applyResult: ApplyResult;
+  refused: readonly string[];
+}): string | null {
+  if (input.refused.length === 0) {
+    return null;
+  }
+  const appliedLines = formatAppliedLines(flattenApplied(input.applyResult));
+  if (appliedLines.length === 0) {
+    return MISSION_APPLY_REFUSE_LINE;
+  }
+  return [...appliedLines, MISSION_APPLY_REFUSE_LINE].join("\n");
+}
+
+/**
+ * Orch-Outcome-P0 follow-up: merge mission refuse into the turn spoken without
+ * wiping high-risk confirm / Result-B / side-failure content already present.
+ *
+ * - `preserveCurrentSpoken: true` → append refuse line only (no rebuild; no dup).
+ * - `preserveCurrentSpoken: false` → replace false success via
+ *   {@link formatMissionRefuseWithAppliedAck}.
+ */
+export function mergeMissionRefuseSpoken(input: {
+  currentSpoken: string;
+  applyResult: ApplyResult;
+  refused: readonly string[];
+  preserveCurrentSpoken: boolean;
+}): string | null {
+  if (input.refused.length === 0) {
+    return null;
+  }
+  if (!input.preserveCurrentSpoken) {
+    return formatMissionRefuseWithAppliedAck({
+      applyResult: input.applyResult,
+      refused: input.refused,
+    });
+  }
+  const current = input.currentSpoken.trim();
+  const lines = current
+    ? current.split("\n").map((line) => line.trim()).filter(Boolean)
+    : [];
+  if (lines.includes(MISSION_APPLY_REFUSE_LINE)) {
+    return current || MISSION_APPLY_REFUSE_LINE;
+  }
+  if (lines.length === 0) {
+    return MISSION_APPLY_REFUSE_LINE;
+  }
+  return [...lines, MISSION_APPLY_REFUSE_LINE].join("\n");
+}

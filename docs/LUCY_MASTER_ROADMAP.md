@@ -3,7 +3,7 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-28 (**H1b verification closure** — `dcadccc` + `88a51ad` + gap-closure; Live tip-emit **blocked by model silence**; eval Lucy sync SHA match; **not pushed**)  
+**עדכון אחרון:** 2026-11-28 (**Orch-Outcome-P0 IMPLEMENTED locally** — P0-1+P0-2 + composition follow-up `mergeMissionRefuseSpoken`; OO3/OO4 deferred; **not committed**; H1b closed)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence** / **Unified Personalized Interaction Intelligence** / **Bounded Intelligence Architecture**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -647,7 +647,7 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **H1b revised no-fallback — COMPLETED + verification closure (2026-11-28), local `dcadccc`/`88a51ad`/gap-closure, not pushed.** **Offline 84/84** · **stub chat-path 5/5** · Live tips-phase1-ab **7/7** · shopping-intent-persist **10/10** · **Live tip-emit FAIL** (model `tips=[]` silence — not claimed as pass) · **eval Lucy sync WRITE OK** (SHA=file; H1b tip ladder **not** in LLM.config — runtime Soft Try rule) · WhatsApp tip E2E **not run** (not H1b scope). Next: Orch-Outcome-P0 (not approved). Planner / Tips-P0b / H1b-with-fallback = **NO-GO**.
+**שער פעיל:** **Orch-Outcome-P0 IMPLEMENTED locally (2026-11-28) — awaiting commit approval.** P0-1 high-risk+applied ack; P0-2 mission refuse; follow-up compose (shopping + high-risk confirm/buttons + mission refuse). **OO3/OO4 deferred.** Live/DB **not run**. H1b closed. Next: commit Orch-Outcome-P0, or Push H1b, or other. Planner / Tips-P0b = **NO-GO**.
 
 **הושלם:**
 
@@ -1046,7 +1046,7 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 
 **Acceptance map:** engine path proven (offline + stub). Live voluntary tip selection→emit **not proven** (honest fail). Eval file-prompt sync proven; H1b tip ladder remains runtime overlay.
 
-**מחוץ ל־H1b (נשאר מוצע / לא מאושר):** Orch-Outcome-P0 · PostSave→SoftTry · catalog prune · TQ · Track A נוסף.
+**מחוץ ל־H1b:** Orch-Outcome-P0 **implemented locally (awaiting commit)** · PostSave→SoftTry / catalog prune / TQ / Track A נוסף = **מוצע / לא מאושר**.
 
 **סטטוס:** Implementation `dcadccc` + verification commits local. **Push requires separate approval.** Product-code unchanged.
 
@@ -1168,16 +1168,107 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 
 #### רצף יישום מומלץ סופי (לא מאושר — ממתינים לאישור מפורש)
 
-1. **H1b revised no-fallback** — Tips model-led; silence = no tip; remove complementary / `web_lookup_followup` auto-pick. Closes primary Tips competing brain.  
-2. **Orch-Outcome-P0** — ApplyResult cover jobs/missions + high-risk mixed reply reporting safe applied rows (evidence-first). Execution coherence; not a planner.  
+1. **H1b revised no-fallback** — **done locally** (`dcadccc`+verification).  
+2. **Orch-Outcome-P0** — Audit **סגור**; יישום **IMPLEMENTED locally** (awaiting commit) — ראה Implementation להלן.  
 3. **PostSave→SoftTry** (later) — move post-save reminder offer to model Soft Try / opportunity; PIE keeps slot.  
 4. **Optional later:** overdue/stale raise silence under Quiet; delete-celebration PIE hygiene.  
-5. **Ops parallel anytime:** Push `9e323cf` / `f5c5642` / `4d68fc9`.  
+5. **Ops parallel anytime:** Push H1b stack / Soft Try SoT / Track A / Orch-Outcome after commit.  
 6. **TQ** — after implementation units; not now.
 
 **NO-GO נשמר:** Planner · Tips-P0b engine · H1b-with-fallback · inventing new recommendation engines · reopening closed gates without evidence.
 
-**GO/NO-GO לסיווג:** **GO לסגור Classification.** **NO-GO** ליישום בלי אישור מוצר מפורש ל־H1b (ואז Orch-Outcome).
+**GO/NO-GO לסיווג:** **GO לסגור Classification.** H1b יושם. **Orch-Outcome-P0** — code complete locally; **commit** requires explicit approval.
+
+### Orch-Outcome-P0 Audit — (CLOSED read-only, 2026-11-28)
+
+**משימה:** Evidence-first audit של נראות תוצאה חלקית / סירוב / high-risk מעורב ב־`sendChatMessage`. Docs-only. **לא** יישום. **לא** Planner. **לא** שינוי H1b.
+
+**ורדיקט מנהלים:** Orchestration Runtime כבר מריץ ACTION רב־תחומי בסדר קבוע. הפער האמיתי הוא **outcome visibility** — לא היעדר תיאום. ApplyResult + `decideReplyFromApplyResult` עובדים היטב ל־lists/filing/reminders/directory/list_ops (כולל partial). Jobs/missions ו־high-risk mixed reply הם הפערים הקונקרטיים ל־P0.
+
+#### Trace (production path)
+
+| שלב | קובץ / פונקציה | מה קורה |
+|-----|----------------|---------|
+| Capture requested | `captureRequestedFromMetadata` (`apply-result.ts`) | lists/filing/reminders/directory/list_ops בלבד — **אין** jobs/missions/messages |
+| High-risk gate | `applyHighRiskActionGate` → strip לפני apply (`chat.service` ~3710–3795) | שורות מסוכנות → `high_risk_gated` intent misses; safe נשארות ב־metadata |
+| Apply sequence | `sendChatMessage` | listOps → lists/filing (+nested) → reminders → directory → soft-link → **jobs** → **missions** → relays/consult → reply decide → PIE/tips… |
+| Build result | `buildApplyResult` | domains: `lists` \| `filing` \| `reminders` \| `directory` \| `list_ops` בלבד |
+| Reply decide | `decideReplyFromApplyResult` (`apply-result-reply.ts`) | `applyResultHasFailure` → keep model draft **או** `formatFromResult` (applied lines + miss lines) / unknown caution |
+| High-risk reply | `chat.service` ~5057–5066 | אם `highRiskDidStrip` → **`replaceSpokenForExecutionOverride` wholesale** ל־confirm offer — **מוחק** applied+miss מ־Result-B |
+| Missions | `applyMissionActions` → `void missionApply` (~4589) | `createdIds` / `refused` / `notices` **לא** נכנסים ל־ApplyResult ולא ל־reply decide |
+| Jobs | `applyJobActions` | תוצאה מקומית; reply רק ל־`askWhich.length > 1`; סירובים/כשלים לא ב־ApplyResult |
+| Swallow | `withoutFailingTurn` | catch → `null` + WA event; מודל עלול להישאר עם draft הצלחה |
+
+#### מה מדווח נכון היום
+
+| דומיין | דיוק הצלחה/כישלון | ראיה |
+|--------|-------------------|------|
+| lists / filing / reminders / directory / list_ops | **Good** (complete/partial/unknown) | `ApplyResult` + offline `apply-result*.offline.test.ts` (partial מחליף draft אופטימי) |
+| Share / attach / unshare (side) | **Good-enough** | `sideFailureLines` + `applySideFailureOverrides` אחרי Result-B |
+| High-risk strip alone (אין safe applied) | **OK** | confirm offer / `HIGH_RISK_NEEDS_CONFIRM` |
+| High-risk + safe already applied | **Gap** | Result-B יכול לבנות applied+confirm; ואז ~5059–5063 **מחליף הכל** ב־offer בלבד |
+| jobs | **Weak** | apply רץ; אין domain ב־ApplyResult; כמעט אין reporting סירוב |
+| missions | **Weak** | `refused[]` קיים ב־`applyMissionActions` אך `void missionApply` |
+| messages / live domains / tips / Soft Try | **Out of ApplyResult** (ערוצים אחרים) | לא Orch-Outcome primary |
+
+#### פערים מדורגים (Orch-Outcome)
+
+| ID | פער | חומרה | Evidence |
+|----|-----|--------|----------|
+| **OO1** | High-risk mixed: safe rows applied + strip → reply = confirm only (אין ack ל־safe) | **High (UX truth)** | `chat.service.ts` 5057–5066 אחרי `decideReplyFromApplyResult`; `formatFromResult` כן יודע applied+miss |
+| **OO2** | Missions refusals invisible to reply decide | **Medium** | `void missionApply` 4589; `MissionApplyResult.refused` ב־`mission.service.ts` |
+| **OO3** | Jobs outcomes mostly invisible (מלבד askWhich) | **Medium** | `applyJobActions` → `JobApplyResult`; לא ב־`ApplyResultDomain` |
+| **OO4** | `withoutFailingTurn` על job/mission apply → כשל שקט מול draft הצלחה | **Medium** | `withoutFailingTurn` 1028–1037 |
+| **OO5** | Collab/Prospect join wholesale replace — דפוס דומה ל־OO1 | **Low–Med** (defer) | ~5068–5095; לא חובה ב־P0 |
+| **OO6** | Cross-domain throw אחרי lists → 503 עם writes קודמים | **Med (ops)** | אין txn חוצה־דומיין — מחוץ ל־P0 reply |
+
+#### המלצת יישום קטנה ביותר (**היסטורי — אושר ויושם מקומית**; ראה Implementation)
+
+**שם:** Orch-Outcome-P0  
+**עקרון:** להרחיב ApplyResult / reply decide הקיימים — **לא** Planner / workflow / orchestration layer חדש.
+
+| Slice | התנהגות | קבצים |
+|-------|---------|--------|
+| **P0-1 (חובה)** | כש־`highRiskDidStrip` ויש `turnApplyResult` applied safe — **prepend** `formatAppliedLines` (או `formatFromResult` בלי למחוק applied) **לפני** confirm offer; אל תמחק ack ל־safe | `chat.service.ts` (~5057); reuse `apply-result-reply.ts` (`formatAppliedLines` — export אם צריך) |
+| **P0-2 (מומלץ באותה יחידה אם קטן)** | Mission/job refusals → `sideFailureLines` (או domain קל ב־ApplyResult) כדי ש־Result-B / side overrides יחליפו draft הצלחה שקרי | `chat.service.ts` (הפסק `void missionApply`); `apply-failure-overrides.ts`; אופציונלי הרחבת `ApplyResultDomain` רק אם side lines לא מספיק |
+
+**מחוץ ל־P0:** Planner; same-turn model re-loop; PostSave→SoftTry; collab/prospect reply merge (OO5); cross-domain txn (OO6); H1b reopen.
+
+#### Test plan (ליישום עתידי)
+
+| ראיה | חובה? | תוכן |
+|------|--------|------|
+| Offline unit | **כן** | high-risk strip + shopping add applied → spoken כולל ack פריט + confirm; לא confirm בלבד |
+| Offline | **כן** אם P0-2 | mission `refused` → keepDraft false / side line; לא «הצלחתי» בלבד |
+| Regression | **כן** | `apply-result-reply.offline` + `apply-result.offline` קיימים; high-risk confirm-only כשאין applied |
+| Live / DB | **לא חובה ל־P0-1** אם offline מכסה; Live smoke אופציונלי ל־high-risk+shopping mixed |
+| WhatsApp E2E | **לא** | |
+
+**Risks:** שינוי סדר/טקסט high-risk offer; כפתורי confirm חייבים להישאר; אל תשכתב NL.  
+**DB/Live:** לא נדרש לאישור P0-1 offline-first.
+
+**סטטוס Audit:** **CLOSED**.  
+
+### Orch-Outcome-P0 Implementation — (**IMPLEMENTED locally — not committed**, 2026-11-28)
+
+**Composition principle (reply assembly, not per-engine wipe):** capability engines return structured outcomes; the existing reply-assembly path composes them. Shopping applied + high-risk pending confirm (+ buttons) + mission refuse must all remain visible in one turn.
+
+**Scope done:**
+- **P0-1 OO1:** `formatHighRiskOfferWithAppliedAck` — high-risk confirm prepends ApplyResult applied lines; confirm-only when nothing applied. Wired in `chat.service.ts` high-risk reply block.
+- **P0-2 OO2 (minimal):** stop `void missionApply`; surface mission refuse.
+- **Follow-up (Medium fix):** `mergeMissionRefuseSpoken` **appends** refuse when high-risk / Result-B / side-failure already owns spoken (`preserveCurrentSpoken`); restores confirm buttons after `setEngineResponse` chrome drop. Does **not** rebuild/wipe unrelated outcomes. False-success-only path still replaces via `formatMissionRefuseWithAppliedAck`.
+
+**Deferred (explicit — not solved):**
+- **OO3 jobs:** `JobApplyResult` has no `refused[]` — silent skips only. Follow-up: add structured job refuse/miss accounting, then sideFailureLines. **Not in this unit.**
+- **OO4** `withoutFailingTurn` swallow → separate bounded follow-up (not redesigned here).
+- Collab/Prospect wholesale replace (OO5); cross-domain txn (OO6).
+- Full `sendChatMessage` wire integration test — helper + wire-sim only (gap documented).
+
+**Evidence:** Offline apply-result* suites (incl. Orch-Outcome merge / wire-sim cases). Live/DB **not run**.
+
+**קבצים:** `apply-result-reply.ts`, `chat.service.ts`, `apply-result-reply.offline.test.ts` (+ docs/rules).
+
+**סטטוס:** Implemented locally (incl. composition follow-up). **Commit/push require explicit approval.**
 
 ### H1a — Compact Capability Knowledge / Familiarity Inject (2026-11-28)
 
@@ -1925,12 +2016,12 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - **G5** נשאר נפרד (תחרות משבצת reminder).
 - **NI-P0** נשאר מועמד נפרד לטבעיות — לא מחליף G4.
 
-**החלטה שדורשת אישור מוצר עכשיו:** (א) **Orch-Outcome-P0**; (ב) **Push** `dcadccc` / Track A / Soft Try SoT; (ג) commit verification test+doc delta; (ד) אחר. **H1b implementation+verification done locally.** **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; TQ/Track A בלי אישור.
+**החלטה שדורשת אישור מוצר עכשיו:** (א) **commit Orch-Outcome-P0** (implemented locally — composition follow-up included); (ב) **Push** H1b/`dcadccc`+verification; (ג) אחר. **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; TQ בלי אישור.
 
 ### רצף מוצע הבא (לא מאושר — ממתינים לאישור מפורש)
 
 1. Audits סגורים: Alignment · Orchestration · **Engine-Authored Initiatives Classification**.
-2. **1) H1b no-fallback** → **2) Orch-Outcome-P0** → **3) PostSave→SoftTry** (later) — ראה §7 Classification. **לא מאושרים.**
+2. **H1b done** → **Orch-Outcome-P0 implemented locally (await commit)** → **PostSave→SoftTry** (later).
 3. **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; Kernel/Packs בלי ראיה; TQ עכשיו.
 4. Lifecycle keep: watch rewrites · mission tracking invent. Defer: overdue raise silence · delete celebration.
 5. **שלב TQ** (מתוכנן; לא עכשיו).

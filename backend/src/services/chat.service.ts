@@ -393,6 +393,8 @@ import {
 } from "./apply-result.js";
 import {
   decideReplyFromApplyResult,
+  formatHighRiskOfferWithAppliedAck,
+  mergeMissionRefuseSpoken,
   ORDINARY_MUTATION_EMPTY_ACK,
 } from "./apply-result-reply.js";
 import {
@@ -4586,7 +4588,6 @@ export async function sendChatMessage(input: {
           }
           return applied;
         });
-    void missionApply;
     // Removing a job task through lists.remove must also drop its follow-up clock
     // and notify the other party (full job end).
     const removedJobReports =
@@ -5056,11 +5057,18 @@ export async function sendChatMessage(input: {
     }
     // High-risk Gate: never keep a model success claim when ops were stripped.
     // Prefer PendingConfirm offer copy when staged; else honest needs-confirm line.
+    // Orch-Outcome-P0 OO1: prepend ApplyResult applied acks when safe ops already landed.
     if (highRiskDidStrip && !authorizedHighRiskConfirmId) {
       const offerText = highRiskOffer
         ? formatHighRiskConfirmOfferReply(highRiskOffer.summaryText)
         : HIGH_RISK_NEEDS_CONFIRM;
-      workingReply = replaceSpokenForExecutionOverride(workingReply, offerText);
+      workingReply = replaceSpokenForExecutionOverride(
+        workingReply,
+        formatHighRiskOfferWithAppliedAck({
+          applyResult: turnApplyResult,
+          offerText,
+        }),
+      );
       if (highRiskOffer?.buttons.length) {
         workingReply = setEngineButtons(workingReply, highRiskOffer.buttons);
       }
@@ -5151,18 +5159,55 @@ export async function sendChatMessage(input: {
         });
       }
     }
+    const sideFailureSpokenLines = sideFailureLines({
+      listMutations,
+      shareMisses,
+      attachmentOutcome,
+      unshareSummary: unshareSummaryForGate,
+    });
     workingReply = applySideFailureOverrides({
       reply: workingReply,
       resultBReplaced: !decidedReply.keepDraft,
-      lines: sideFailureLines({
-        listMutations,
-        shareMisses,
-        attachmentOutcome,
-        unshareSummary: unshareSummaryForGate,
-      }),
+      lines: sideFailureSpokenLines,
       // Stage 2B: failure overrides replace the full responses array.
       setResponse: replaceSpokenForExecutionOverride,
     });
+    // Orch-Outcome-P0 OO2 + follow-up: surface mission refusals without wiping
+    // high-risk confirm (text/buttons), Result-B misses, or side-failure lines.
+    // Jobs lack refused[] today (OO3). OO4 withoutFailingTurn deferred.
+    {
+      const refused = missionApply?.refused ?? [];
+      const highRiskPending =
+        highRiskDidStrip && !authorizedHighRiskConfirmId;
+      const preserveCurrentSpoken =
+        highRiskPending ||
+        !decidedReply.keepDraft ||
+        sideFailureSpokenLines.length > 0;
+      const priorButtons = parseLlmReply(workingReply).buttons ?? [];
+      const missionSpoken = mergeMissionRefuseSpoken({
+        currentSpoken: parseLlmReply(workingReply).response,
+        applyResult: turnApplyResult,
+        refused,
+        preserveCurrentSpoken,
+      });
+      if (missionSpoken) {
+        workingReply = replaceSpokenForExecutionOverride(
+          workingReply,
+          missionSpoken,
+        );
+        // setEngineResponse drops bubble chrome — restore only when we preserved
+        // the prior engine spoken (high-risk confirm / Result-B / side lines).
+        if (preserveCurrentSpoken) {
+          const buttonsToKeep =
+            highRiskPending && highRiskOffer?.buttons.length
+              ? highRiskOffer.buttons
+              : priorButtons;
+          if (buttonsToKeep.length > 0) {
+            workingReply = setEngineButtons(workingReply, buttonsToKeep);
+          }
+        }
+      }
+    }
     if (
       requestedListRemove &&
       appliedListRemove &&

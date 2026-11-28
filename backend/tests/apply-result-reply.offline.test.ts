@@ -12,12 +12,22 @@ import {
 import {
   APPLY_RESULT_UNKNOWN_CAUTION,
   decideReplyFromApplyResult,
+  formatHighRiskOfferWithAppliedAck,
+  formatMissionRefuseWithAppliedAck,
+  mergeMissionRefuseSpoken,
+  MISSION_APPLY_REFUSE_LINE,
   unknownCautionForAddress,
 } from "../src/services/apply-result-reply.js";
+import { HIGH_RISK_NEEDS_CONFIRM } from "../src/services/high-risk-action-gate.js";
 import { LIST_FIND_MISS } from "../src/services/employee-records.service.js";
 import { stripShowTurnMutates } from "../src/services/show-turn-guard.js";
 import {
+  replaceSpokenForExecutionOverride,
+  setEngineButtons,
+} from "../src/services/whatsapp-send.js";
+import {
   emptyLlmMetadata,
+  parseLlmReply,
   type LlmListAction,
   type LlmReminderAction,
 } from "@workee/shared";
@@ -884,5 +894,192 @@ describe("show_dump + mutates uses real stripShowTurnMutates", () => {
     expect(after).not.toBe(before);
     expect(after.lists).toEqual(lists);
     expect(after.showDump).toBeUndefined();
+  });
+});
+
+function resultShoppingAddApplied(): ApplyResult {
+  const requested = captureRequestedFromMetadata({
+    lists: [
+      {
+        action: "add",
+        listType: "shopping",
+        listName: "",
+        items: [{ "שם פריט": "חלב" }],
+        targets: [],
+      },
+    ],
+  });
+  return buildApplyResult({
+    requested,
+    listMutations: [
+      {
+        action: "add",
+        itemId: shoppingId,
+        employeeId: "e1",
+        listType: "shopping",
+        itemKey: "חלב",
+        itemLabel: "חלב",
+      },
+    ],
+  });
+}
+
+describe("Orch-Outcome-P0 high-risk + mission refuse helpers", () => {
+  it("OO1: shopping applied + high-risk offer → ack AND confirm", () => {
+    const spoken = formatHighRiskOfferWithAppliedAck({
+      applyResult: resultShoppingAddApplied(),
+      offerText: HIGH_RISK_NEEDS_CONFIRM,
+    });
+    expect(spoken).toContain("חלב");
+    expect(spoken).toContain(HIGH_RISK_NEEDS_CONFIRM);
+    expect(spoken.indexOf("חלב")).toBeLessThan(
+      spoken.indexOf(HIGH_RISK_NEEDS_CONFIRM),
+    );
+  });
+
+  it("OO1: no applied → confirm-only (existing behavior)", () => {
+    const empty = buildApplyResult({
+      requested: captureRequestedFromMetadata({ lists: [] }),
+      listMutations: [],
+    });
+    const spoken = formatHighRiskOfferWithAppliedAck({
+      applyResult: empty,
+      offerText: HIGH_RISK_NEEDS_CONFIRM,
+    });
+    expect(spoken).toBe(HIGH_RISK_NEEDS_CONFIRM);
+    expect(spoken).not.toMatch(/הוספתי|הסרתי|תייקתי/);
+  });
+
+  it("OO2: mission refuse alone → refuse line (no false full success)", () => {
+    const empty = buildApplyResult({
+      requested: captureRequestedFromMetadata({ lists: [] }),
+      listMutations: [],
+    });
+    const spoken = formatMissionRefuseWithAppliedAck({
+      applyResult: empty,
+      refused: ["missions.create needs goal + success_criteria"],
+    });
+    expect(spoken).toBe(MISSION_APPLY_REFUSE_LINE);
+  });
+
+  it("OO2: mission refuse + shopping applied → ack AND refuse", () => {
+    const spoken = formatMissionRefuseWithAppliedAck({
+      applyResult: resultShoppingAddApplied(),
+      refused: ["executor cannot create missions"],
+    });
+    expect(spoken).toContain("חלב");
+    expect(spoken).toContain(MISSION_APPLY_REFUSE_LINE);
+    expect(formatMissionRefuseWithAppliedAck({
+      applyResult: resultShoppingAddApplied(),
+      refused: [],
+    })).toBeNull();
+  });
+
+  it("OO2 follow-up: high-risk confirm + mission refuse → confirm stays, refuse appended", () => {
+    const offerOnly = formatHighRiskOfferWithAppliedAck({
+      applyResult: buildApplyResult({
+        requested: captureRequestedFromMetadata({ lists: [] }),
+        listMutations: [],
+      }),
+      offerText: HIGH_RISK_NEEDS_CONFIRM,
+    });
+    const merged = mergeMissionRefuseSpoken({
+      currentSpoken: offerOnly,
+      applyResult: buildApplyResult({
+        requested: captureRequestedFromMetadata({ lists: [] }),
+        listMutations: [],
+      }),
+      refused: ["missions.create needs goal + success_criteria"],
+      preserveCurrentSpoken: true,
+    });
+    expect(merged).toContain(HIGH_RISK_NEEDS_CONFIRM);
+    expect(merged).toContain(MISSION_APPLY_REFUSE_LINE);
+    expect(merged!.indexOf(HIGH_RISK_NEEDS_CONFIRM)).toBeLessThan(
+      merged!.indexOf(MISSION_APPLY_REFUSE_LINE),
+    );
+  });
+
+  it("OO2 follow-up: high-risk + shopping applied + mission refuse → ack, confirm, refuse", () => {
+    const base = formatHighRiskOfferWithAppliedAck({
+      applyResult: resultShoppingAddApplied(),
+      offerText: HIGH_RISK_NEEDS_CONFIRM,
+    });
+    const merged = mergeMissionRefuseSpoken({
+      currentSpoken: base,
+      applyResult: resultShoppingAddApplied(),
+      refused: ["executor cannot create missions"],
+      preserveCurrentSpoken: true,
+    });
+    expect(merged).toContain("חלב");
+    expect(merged).toContain(HIGH_RISK_NEEDS_CONFIRM);
+    expect(merged).toContain(MISSION_APPLY_REFUSE_LINE);
+    // No duplicate applied ack from rebuild.
+    expect(merged!.split("חלב").length - 1).toBe(1);
+  });
+
+  it("OO2 follow-up: preserve Result-B miss lines when appending mission refuse", () => {
+    const resultB = ["הוספתי את «אורז» לרשימת «הרשימה».", LIST_FIND_MISS].join(
+      "\n",
+    );
+    const merged = mergeMissionRefuseSpoken({
+      currentSpoken: resultB,
+      applyResult: resultShoppingAddApplied(),
+      refused: ["mission not found: x"],
+      preserveCurrentSpoken: true,
+    });
+    expect(merged).toContain("אורז");
+    expect(merged).toContain(LIST_FIND_MISS);
+    expect(merged).toContain(MISSION_APPLY_REFUSE_LINE);
+    expect(merged!.split(MISSION_APPLY_REFUSE_LINE).length - 1).toBe(1);
+  });
+
+  it("OO2 follow-up: preserveCurrentSpoken false still replaces false success", () => {
+    const merged = mergeMissionRefuseSpoken({
+      currentSpoken: "הצלחתי לבצע הכל.",
+      applyResult: buildApplyResult({
+        requested: captureRequestedFromMetadata({ lists: [] }),
+        listMutations: [],
+      }),
+      refused: ["executor cannot create missions"],
+      preserveCurrentSpoken: false,
+    });
+    expect(merged).toBe(MISSION_APPLY_REFUSE_LINE);
+    expect(merged).not.toContain("הצלחתי לבצע הכל");
+  });
+
+  it("OO2 follow-up wire-sim: confirm buttons survive mission refuse merge", () => {
+    const confirmButtons = [
+      { label: "כן", command: "hr:confirm:abc" },
+      { label: "לא", command: "hr:cancel:abc" },
+    ];
+    const applied = resultShoppingAddApplied();
+    let reply = JSON.stringify({
+      response: "טיוטת מודל שגויה",
+      metadata: {},
+    });
+    const offerText = formatHighRiskOfferWithAppliedAck({
+      applyResult: applied,
+      offerText: HIGH_RISK_NEEDS_CONFIRM,
+    });
+    reply = replaceSpokenForExecutionOverride(reply, offerText);
+    reply = setEngineButtons(reply, confirmButtons);
+
+    const priorButtons = parseLlmReply(reply).buttons ?? [];
+    const missionSpoken = mergeMissionRefuseSpoken({
+      currentSpoken: parseLlmReply(reply).response,
+      applyResult: applied,
+      refused: ["executor cannot create missions"],
+      preserveCurrentSpoken: true,
+    });
+    expect(missionSpoken).toBeTruthy();
+    reply = replaceSpokenForExecutionOverride(reply, missionSpoken!);
+    // Mirrors chat.service: restore buttons after setEngineResponse drop.
+    reply = setEngineButtons(reply, priorButtons);
+
+    const parsed = parseLlmReply(reply);
+    expect(parsed.response).toContain("חלב");
+    expect(parsed.response).toContain(HIGH_RISK_NEEDS_CONFIRM);
+    expect(parsed.response).toContain(MISSION_APPLY_REFUSE_LINE);
+    expect(parsed.buttons).toEqual(confirmButtons);
   });
 });
