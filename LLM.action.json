@@ -537,6 +537,10 @@
                               }
                             ]
                           },
+                          "keep_reminder_time": {
+                            "type": "boolean",
+                            "description": "lists.update on a one-off tasks item only: true ONLY when the speaker explicitly asked to reschedule the task but keep the linked one-shot reminder(s) at their exact original fireAt (date+time). Omit or false = default Task→Reminder sync (server shifts linked one-shot clocks by the same wall offset). FORBIDDEN inventing true from ambiguity; FORBIDDEN on standing/recurring task moves; FORBIDDEN inferring from free text on the server — model emits this structured field."
+                          },
                           "filing_id": {
                             "type": "string",
                             "description": "list_type filing: copy exactly from EMPLOYEE_SAVED_DATA filing[].filing_id. Required on remove/update — omitting it skips the mutate."

@@ -1368,14 +1368,14 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 |--------|--------|
 | Default Task → Reminder auto-sync (incl. offset preservation on shift path) | **Implemented** — proven Offline Reminder↔Task **55/55** + eval-db A+B (`shiftLinkedClocksForTaskMove` / RESCHEDULE) |
 | Explicit user notice that the reminder moved | **Product requirement locked** — **not** claimed as a dedicated Live/prompt acceptance gate under A+B |
-| Keep-clock exception (reschedule task, preserve reminder) | **NOT implemented / NOT verified** — do **not** claim supported |
+| Keep-clock exception (reschedule task, preserve reminder) | **Implemented locally (Keep-Clock P0)** — structured `keep_reminder_time` on `lists.update`; one-off only; verification pending close of this unit |
 | Reminder → Task forbidden | **Implemented** — Reminder→Task invariant + digital-kind guards proven offline/eval-db under A+B |
 
-#### Task–Reminder Keep-Clock Exception — (**FUTURE unit — NOT STARTED**)
+#### Task–Reminder Keep-Clock Exception — (**IMPLEMENTED locally — awaiting verification close / commit**, 2026-11-29)
 
-**When:** After Overdue/Stale A+B **commit** (verification already complete) — **separate** implementation unit; requires explicit approval to start.  
-**Scope (planned):** Model+engine support for “move the task, keep the reminder at original time”; tests; honest spoken notice when reminder is preserved vs moved.  
-**Out of scope until approved:** Do not fold into A+B commit.
+**Status:** Minimal P0 after A+B `b63991e`. Model emits structured `lists.update` field `keep_reminder_time: true` only on explicit keep-reminder asks; engine skips `shiftLinkedClocksForTaskMove` for that task (exact absolute `fireAt` preserved; digital worker להזכיר left put). Absent/false → default offset shift. Standing recurrence **out of scope** (`keep_reminder_time` does not skip `shiftLinkedClocksForStandingMove`). Overdue RESCHEDULE **honors** the same field via `keepReminderTimeById` in `overdue-stale-lifecycle.ts` (no silent bypass). Reminder→Task still prohibited. No new planner/table/engine.
+
+**קבצים:** `LLM.action.json`, `LLM.config.json`, `keep-reminder-time.ts`, `employee-records.service.ts`, `overdue-stale-lifecycle.ts`, `chat.service.ts` (ONE-OFF TASK MOVE prompt), tests `keep-reminder-time.offline|eval-db|live-sendchat`, docs/rules.
 
 #### WA-Invite-P0 — (**COMMITTED** `9d66e15`, 2026-11-28 — not pushed)
 
@@ -2173,8 +2173,8 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 
 ### רצף מוצע הבא (לא מאושר — ממתינים לאישור מפורש)
 
-1. **A+B closure** (commit Overdue/Stale A+B — verification CLOSED).
-2. **Task→Reminder Keep-Clock Exception** (separate future implementation unit; not started — only with explicit approval).
+1. **A+B closure** — committed locally `b63991e` (Keep-Clock P0 in progress on top).
+2. **Task→Reminder Keep-Clock Exception** — P0 implemented locally (structured `keep_reminder_time`); close verification + commit.
 3. **Remaining Intelligence and Onboarding verification**.
 4. **Cloud migration and WhatsApp account upgrade** (infra prerequisites for Templates).
 5. **WA-Templates-P0** — still **mandatory before pilot**; **deferred** until step 4 (cloud + template-capable WhatsApp business account) is ready.

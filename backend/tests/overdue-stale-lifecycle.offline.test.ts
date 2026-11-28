@@ -179,7 +179,10 @@ function removeLists(ids: string[]): LlmListAction[] {
   ];
 }
 
-function updateLists(dates: Record<string, string>): LlmListAction[] {
+function updateLists(
+  dates: Record<string, string>,
+  keepIds: ReadonlySet<string> = new Set(),
+): LlmListAction[] {
   return [
     {
       action: "update",
@@ -189,6 +192,7 @@ function updateLists(dates: Record<string, string>): LlmListAction[] {
       items: Object.entries(dates).map(([id, date]) => ({
         item_id: id,
         "תאריך לביצוע": date,
+        ...(keepIds.has(id) ? { keep_reminder_time: true } : {}),
       })),
     },
   ];
@@ -726,6 +730,66 @@ describe("atomic RESCHEDULE (task + clocks + job in one tx)", () => {
     expect(clockFire.get("rem-a")?.getTime()).toBe(fireAt.getTime());
     expect(clockFire.get("rem-b")?.getTime()).toBe(fireAt.getTime());
     expect(recordAuditEventMock).not.toHaveBeenCalled();
+  });
+
+  it("Keep-Clock: RESCHEDULE with keep_reminder_time skips clock shift", async () => {
+    itemFindUnique.mockImplementation(
+      async (args: { where: Record<string, unknown>; select?: unknown }) => {
+        const id = String(args.where.id ?? "");
+        if (id === JOB_ID) {
+          return { id: JOB_ID, deletedAt: null, data: {}, reminderId: null };
+        }
+        if (args.select) {
+          return { linkedReminderId: "rem-linked", reminderId: "rem-fk" };
+        }
+        return {
+          ...authzLive(ITEM_A),
+          reminderId: "rem-fk",
+          linkedReminderId: "rem-linked",
+        };
+      },
+    );
+    linkFindMany.mockResolvedValue([{ reminderId: "rem-join" }]);
+    reminderFindMany.mockResolvedValue([
+      oneShotClock("rem-fk", fireAt),
+      oneShotClock("rem-linked", fireAt),
+      oneShotClock("rem-join", fireAt),
+    ]);
+
+    const classification = classifyOverdueStaleResolution({
+      jobs: [
+        overdueJob({
+          meta: {
+            ...overdueJob().meta,
+            overdueItemIds: [ITEM_A],
+            overdueTitles: ["לקנות חלב"],
+          },
+        }),
+      ],
+      jobActions: [answer()],
+      listActions: updateLists({ [ITEM_A]: TODAY }, new Set([ITEM_A])),
+      todayYmd: TODAY,
+    });
+    expect(classification.intent).toBe("RESCHEDULE");
+    expect(classification.keepReminderTimeById[ITEM_A]).toBe(true);
+
+    const result = await resolveOverdueStaleLifecycle({
+      userId: "u1",
+      speakerId: SPEAKER,
+      actorIsOwner: false,
+      classification,
+      now: new Date("2026-11-28T10:00:00.000Z"),
+    });
+    expect(result.ok).toBe(true);
+    expect(reminderUpdate).not.toHaveBeenCalled();
+    expect(itemUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: ITEM_A },
+        data: expect.objectContaining({
+          data: expect.objectContaining({ "תאריך לביצוע": TODAY }),
+        }),
+      }),
+    );
   });
 
   it("shiftLinkedClocksForTaskMove with db uses the transaction client", async () => {

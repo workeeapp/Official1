@@ -3,7 +3,7 @@
 **Role:** Short execution mirror of `docs/LUCY_MASTER_ROADMAP.md` §7.  
 **Update rule:** §6.2 — sync on every completed work unit.
 
-**Last synced:** 2026-11-28 — **WA-Templates-P0 deferred** (cloud + WA business/template account); A+B verification COMPLETE (await commit); **WA-Invite-P0** `9d66e15`
+**Last synced:** 2026-11-29 — **Keep-Clock P0** implemented locally (await verification close / commit); A+B committed `b63991e`; **WA-Templates-P0 deferred**
 
 ---
 
@@ -12,20 +12,20 @@
 | Field | Value |
 |-------|--------|
 | **Branch** | `feat/reminder-recurrence` (local ahead; **no push**) |
-| **Latest completed milestone (committed)** | **WA-Invite-P0** `9d66e15` (not pushed) |
-| **Latest verification-complete (local)** | **Overdue/Stale A+B** — implementation + verification CLOSED; **await commit** |
-| **Active gate** | **Commit A+B** (or push Invite/Orch/H1b); Keep-Clock Exception = **future**; **WA-Templates-P0** = mandatory pre-pilot but **deferred** (cloud + template-capable WA account) — **not** immediate next / **not** a current-dev blocker |
-| **Single next action** | Product: **commit Overdue/Stale A+B**, or push Invite/Orch/H1b, or other approved units — **not** Templates until infra prerequisites |
+| **Latest completed milestone (committed)** | **Overdue/Stale A+B** `b63991e` (not pushed); prior **WA-Invite-P0** `9d66e15` |
+| **Latest in-progress (local)** | **Keep-Clock P0** — `keep_reminder_time` schema + engine gate + overdue honor + prompts/tests |
+| **Active gate** | Close Keep-Clock verification (offline / eval-db / Live) then **commit**; **WA-Templates-P0** deferred (cloud + template-capable WA account) |
+| **Single next action** | Finish Keep-Clock verification report → commit Keep-Clock when approved — **not** Templates until infra prerequisites |
 
 ---
 
-## Overdue/Stale A+B — VERIFICATION COMPLETE (local, not committed)
+## Overdue/Stale A+B — COMMITTED locally `b63991e` (not pushed)
 
-**Status:** Implementation + current verification scope **closed** (2026-11-28). Awaiting explicit **commit**.
+**Status:** Implementation + verification closed; committed `b63991e` (2026-11-28/29).
 
 **Evidence (consolidated):** Offline Reminder↔Task **55/55** · lifecycle **20/20** · VIEW precedence **3/3** · eval-db **7/7** · Live S1–S4 **PASS** · Live S5 VIEW re-proof **PASS**.
 
-**Not claimed by A+B:** standing-move / ordinary list-update atomicity; dedicated “reminder-moved” spoken Live gate; Keep-Clock Exception; production/commit/push.
+**Not claimed by A+B:** standing-move / ordinary list-update atomicity; dedicated “reminder-moved” spoken Live gate (Keep-Clock is a separate unit).
 
 ---
 
@@ -35,7 +35,7 @@
 |--------|--------|
 | Default Task→Reminder (preserve time offset) | **Implemented** |
 | Explicit user notice reminder moved | **Locked** — not a dedicated A+B Live gate |
-| Keep-clock exception | **NOT implemented** — future unit |
+| Keep-clock exception | **P0 implemented locally** — `keep_reminder_time`; one-off only; await verification close |
 | Reminder → Task forbidden | **Implemented** |
 
 ---
@@ -83,8 +83,8 @@ Known+closed → marker + notice; unknown-only invite; body preserved. **No Temp
 
 ## Proposed next (not approved)
 
-1. **A+B closure** (commit Overdue/Stale A+B)  
-2. **Task→Reminder Keep-Clock Exception** (separate future unit; not started)  
+1. **A+B closure** — done locally `b63991e`  
+2. **Task→Reminder Keep-Clock Exception** — P0 implemented locally; close verification + commit  
 3. **Remaining Intelligence and Onboarding verification**  
 4. **Cloud migration and WhatsApp account upgrade**  
 5. **WA-Templates-P0** — mandatory before pilot; **deferred** until step 4 (cloud + template-capable WA business account)  

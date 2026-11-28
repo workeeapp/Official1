@@ -90,6 +90,9 @@ import {
   shouldRewritePastOneOffDateUpdateAsAdd,
 } from "./one-off-task-occurrence.js";
 import { tasksItemIsMeeting } from "./capability-evidence.js";
+import { readKeepReminderTime } from "./keep-reminder-time.js";
+
+export { readKeepReminderTime } from "./keep-reminder-time.js";
 
 export type ItemScope = "personal" | "shared";
 
@@ -233,6 +236,8 @@ const CUSTOM_ITEM_META_KEYS = new Set([
   "unlinkListIds",
   "remind",
   "reminds",
+  "keep_reminder_time",
+  "keepReminderTime",
 ]);
 
 /** Read urgency from an ACTION item; undefined when the model omitted it. */
@@ -3443,6 +3448,7 @@ async function applyListAction(
       continue;
     }
 
+    const keepReminderTime = readKeepReminderTime(item);
     const done = extractOccurrenceDone(item);
     const occurrence = extractOccurrenceChange(done.item);
     const shaped = shapeItemRecurrence(occurrence.item);
@@ -3766,21 +3772,25 @@ async function applyListAction(
             : {}),
         },
       });
-      // A one-off task moved → its linked one-shot clocks move with it.
+      // A one-off task moved → its linked one-shot clocks move with it
+      // (unless Keep-Clock: keep_reminder_time === true → leave fireAt put).
       if (
         resolvedAction.action === "update" &&
         resolvedAction.listType === "tasks" &&
         !access &&
         !occurrence.change
       ) {
-        await shiftLinkedClocksForTaskMove({
-          listItemId: existing.id,
-          before: asRecord(existing.data),
-          after: nextDataRecord,
-          userId: listOwner?.userId,
-          actorEmployeeId: actorId,
-        });
-        // B1: a standing task moved → its linked repeating clocks follow it.
+        if (!keepReminderTime) {
+          await shiftLinkedClocksForTaskMove({
+            listItemId: existing.id,
+            before: asRecord(existing.data),
+            after: nextDataRecord,
+            userId: listOwner?.userId,
+            actorEmployeeId: actorId,
+          });
+        }
+        // B1: standing repeating clocks — Keep-Clock P0 is one-off only;
+        // keep_reminder_time does not skip this path.
         await shiftLinkedClocksForStandingMove({
           listItemId: existing.id,
           before: asRecord(existing.data),

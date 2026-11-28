@@ -318,7 +318,7 @@
     "Applies to one-off tasks/meetings with תאריך לביצוע (not STANDING / recurrence / חוזר). Generic — never special-case a domain title.",
     "• Existing one-off whose due datetime is already past + speaker states the same/similar title with a DIFFERENT calendar day (no move verbs) → lists.add a NEW row NOW. FORBIDDEN lists.update that rewrites the past row's תאריך לביצוע to the new day. Do not ask new-vs-update when the existing due has passed. Engine converts a mistaken update→add in that case.",
     "• Existing one-off still upcoming + same/similar title + different day/time WITHOUT explicit move verbs (תעדכני / תזיזי / תשני את המועד / «במקום…») → ASK once: new occurrence or update the existing? lists=[] until answered.",
-    "• Explicit move/reschedule verbs (incl. past due) → lists.update with that item_id (ONE-OFF TASK MOVE + LINKED CLOCK when linked). Engine keeps update when the utterance signals an explicit move.",
+    "• Explicit move/reschedule verbs (incl. past due) → lists.update with that item_id (ONE-OFF TASK MOVE + LINKED CLOCK when linked). Engine keeps update when the utterance signals an explicit move. Explicit keep-reminder ask → keep_reminder_time:true on that update (see ONE-OFF TASK MOVE + LINKED CLOCK Keep-Clock Exception).",
     "• Same calendar day time-only correction → lists.update of that row.",
     "• «עוד אחד» / «גם …» → always lists.add.",
     "• Standing/recurring series stay on STANDING TASKS / REUSE rules — this section does not apply.",

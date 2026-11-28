@@ -7,6 +7,7 @@ import type { LlmJobAction, LlmListAction } from "@workee/shared";
 import { prisma } from "../database/prisma.js";
 import { jerusalemYmd } from "../utils/relative-date.js";
 import type { OpenJobRow } from "./jobs.service.js";
+import { readKeepReminderTime } from "./keep-reminder-time.js";
 import { ymdFromTaskValue } from "./overdue-tasks.js";
 
 export type OverdueStaleIntent = "CLOSE" | "RESCHEDULE" | "VIEW" | "LEAVE_OPEN";
@@ -18,6 +19,11 @@ export type OverdueStaleClassification = {
   refIds: string[];
   /** RESCHEDULE: itemId → YYYY-MM-DD (today or future). */
   datesById: Record<string, string>;
+  /**
+   * RESCHEDULE Keep-Clock: itemId → true when lists.update emitted
+   * keep_reminder_time:true for that id (structured only).
+   */
+  keepReminderTimeById: Record<string, boolean>;
   /** VIEW: show_dump_ids failed subset check. */
   viewRefused: boolean;
   /** Job ids that must not be closed by ordinary applyJobActions. */
@@ -93,6 +99,7 @@ export function classifyOverdueStaleResolution(input: {
     job: null,
     refIds: [],
     datesById: {},
+    keepReminderTimeById: {},
     viewRefused: false,
     holdJobIds: [],
   };
@@ -129,6 +136,7 @@ export function classifyOverdueStaleResolution(input: {
         job: match,
         refIds: overdueStaleRefIds(match),
         datesById: {},
+        keepReminderTimeById: {},
         viewRefused: false,
         holdJobIds: selfJobs.map((j) => j.id),
       };
@@ -164,6 +172,7 @@ export function classifyOverdueStaleResolution(input: {
 
   const removeIds: string[] = [];
   const updateDates: Record<string, string> = {};
+  const keepReminderTimeById: Record<string, boolean> = {};
   for (const list of input.listActions) {
     if (list.listType !== "tasks") {
       continue;
@@ -186,6 +195,9 @@ export function classifyOverdueStaleResolution(input: {
         if (ymd && ymd >= today) {
           updateDates[id] = ymd;
         }
+        if (readKeepReminderTime(item)) {
+          keepReminderTimeById[id] = true;
+        }
       }
     }
   }
@@ -199,6 +211,7 @@ export function classifyOverdueStaleResolution(input: {
       job,
       refIds,
       datesById: {},
+      keepReminderTimeById: {},
       viewRefused: false,
       holdJobIds,
     };
@@ -210,6 +223,7 @@ export function classifyOverdueStaleResolution(input: {
       job,
       refIds,
       datesById: {},
+      keepReminderTimeById: {},
       viewRefused: false,
       holdJobIds,
     };
@@ -225,6 +239,7 @@ export function classifyOverdueStaleResolution(input: {
       job,
       refIds,
       datesById: updateDates,
+      keepReminderTimeById,
       viewRefused: false,
       holdJobIds,
     };
@@ -235,6 +250,7 @@ export function classifyOverdueStaleResolution(input: {
     job,
     refIds,
     datesById: {},
+    keepReminderTimeById: {},
     viewRefused: false,
     holdJobIds,
   };
@@ -595,7 +611,8 @@ export async function resolveOverdueStaleLifecycle(input: {
           data: { data: data as object },
         });
         const before = beforeById.get(itemId);
-        if (before) {
+        // Keep-Clock: structured keep_reminder_time:true → leave fireAt put.
+        if (before && !classification.keepReminderTimeById[itemId]) {
           const after = { ...before, [TASK_DATE_KEY]: ymd };
           const afterEnd = after[TASK_END_KEY];
           const afterEndYmd =
