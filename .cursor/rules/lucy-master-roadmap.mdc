@@ -57,10 +57,14 @@ See **§7 סטטוס נוכחי** in the master roadmap and **`docs/ONGOING.md`*
 - **NI-B4-P0 is COMPLETED** (2026-11-28) — Proposed Acceptance Matrix locked; Live #4/#6 + UPI multi-turn chain 3/3. **Caveats (retained gaps, no build now):** #1 new↔veteran = PARTIAL / NOT FULLY PROVEN; #6 = PASS final + Flaky residual (early blind-add). Scope: significant integration proof of tested capabilities — **not** proof that Unified Personal Intelligence (§1.1) is fully complete. Do **not** reopen without new evidence.
 - **Tips & Continuous Onboarding Audit is closed** (read-only, 2026-11-28). Soft Try ≠ Tips; no recommendation engine.
 - **Tips-Discovery is closed** (read-only, 2026-11-28). Deep catalog/pipeline map retained under §7.
-- **Tips-P0a is COMPLETED locally** (2026-11-28) — emitability + Tip↔Soft Try share ownership + entity `shopping_mid_qty`; Live tips-phase1-ab **7/7**; Act persist **10/10**. **Await Commit approval.** Do **not** reopen without new evidence. Do **not** expand/redo P0a without new evidence.
-- **Tips-P0b is proposed only** (Personalized Tips & Continuous Onboarding under §1.2) — **not approved** to implement; catalog P1 prune items are separate follow-ups.
+- **Tips-P0a is COMPLETED and committed** (`a95a54c`, 2026-11-28) — emitability + Tip↔Soft Try share ownership + entity `shopping_mid_qty`; Live tips-phase1-ab **7/7**; Act persist **10/10**. Do **not** reopen without new evidence.
+- **Tips-P0b-Audit is closed** (read-only, 2026-11-28) — architecture/gap map retained under §7. Do **not** treat as P0b implementation approval.
+- **H1 Feasibility Audit is closed** (read-only, 2026-11-28) — Model-led Hybrid feasible without a new recommendation engine.
+- **H1a is COMPLETED locally** (2026-11-28) — compact `SPEAKER_CAPABILITY_KNOWLEDGE` inject; CK heuristic Live ~120–134 (≤200); provider full-turn ~97k (`input_tokens` includes cache); Live smoke 2/2; G6 4/4; post-H1a non-reg **tips-phase1-ab 7/7** + **shopping-intent-persist 10/10**. Provider CK A/B not run. **Await Commit approval.** Do **not** expand to H1b/H1c without new approval.
+- **Tips-P0b is proposed only** — **not approved** to implement; may be subsumed by Hybrid slices.
+- **H1b / H1c are proposed only** — **not approved**.
 - **שלב TQ — Testing & Quality Hardening is planned** (post-implementation, before Pilot Readiness) — do **not** start until explicitly approved; keep §6.3 focused tests on every implementation unit.
-- **No active approved implementation task.** Do **not** start Tips-P0b, Tips overhaul, EI-Pilot, G2 P1, G5 expansion, #1/#6 harden, or TQ Hardening until the user explicitly approves.
-- Decision pending approval: (א) **Commit Tips-P0a** (+ §1.2 docs), (ב) Tips-P0b under §1.2, (ג) EI-Pilot / G5 expansion / other — see roadmap §7.
+- **No active approved implementation task.** Do **not** start H1b/H1c, Tips-P0b, Tips overhaul, EI-Pilot, G2 P1, G5 expansion, or TQ Hardening until the user explicitly approves.
+- Decision pending approval: (א) **Commit H1a**, (ב) H1b / Tips-P0b, (ג) EI-Pilot / G5 expansion / other — see roadmap §7.
 
 This rule does **not** replace `architecture.mdc`, `model-understands.mdc`, `product-roles.mdc`, or `security.mdc` — it points to the product/engineering plan those rules sit under.

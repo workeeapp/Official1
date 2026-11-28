@@ -326,6 +326,7 @@ import {
   applySoftTryLiftDecision,
   evaluateValidModelComplementaryOffer,
   formatRecentOffersForSpeaker,
+  formatSpeakerCapabilityKnowledgeForSpeaker,
   formatSpeakerHelpMemoryForSpeaker,
   persistedRowsFromApply,
   presentOpportunityReply,
@@ -2510,6 +2511,11 @@ export interface TurnContextParts {
    */
   speakerHelpMemory?: string;
   /**
+   * H1a: compact Soft Try–relevant Capability Knowledge (shown|unfamiliar + blurb).
+   * Omits tried/using/suppress (those stay in speakerHelpMemory). Empty when none.
+   */
+  speakerCapabilityKnowledge?: string;
+  /**
    * P1.2: Effective InitiativePreference mode for this speaker×worker
    * (quiet|balanced|proactive). Empty for guests/consult. PIE still enforces.
    */
@@ -2573,6 +2579,7 @@ export function composeTurnContext(parts: TurnContextParts): string {
     parts.askerPendingInvites ?? "",
     parts.tipsContext,
     guest ? "" : (parts.speakerHelpMemory?.trim() ?? ""),
+    guest ? "" : (parts.speakerCapabilityKnowledge?.trim() ?? ""),
     guest ? "" : (parts.recentOffers ?? ""),
   ]
     .filter(Boolean)
@@ -2906,6 +2913,17 @@ export async function sendChatMessage(input: {
             digitalEmployeeId: digital.id,
           }),
         )) ?? "");
+  // H1a: compact CK for Soft Try–relevant caps (no tip catalog; no HELP_MEMORY dup).
+  const speakerCapabilityKnowledge =
+    guestSpeaker || consultFrom
+      ? ""
+      : ((await withoutFailingTurn("speaker_capability_knowledge_failed", () =>
+          formatSpeakerCapabilityKnowledgeForSpeaker({
+            userId: input.userId,
+            speakerId: employee.id,
+            digitalEmployeeId: digital.id,
+          }),
+        )) ?? "");
   // P1.2: same InitiativePreference PIE already loads later — expose effective
   // mode to the model this turn (default balanced when no row).
   const speakerInitiative =
@@ -2996,6 +3014,7 @@ export async function sendChatMessage(input: {
     askerPendingInvites,
     tipsContext,
     speakerHelpMemory,
+    speakerCapabilityKnowledge,
     speakerInitiative,
     recentOffers,
     rulesInInstructions: shouldAttachLucyRuntimeEngine(

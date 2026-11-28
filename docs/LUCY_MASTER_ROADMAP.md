@@ -3,7 +3,7 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-28 (§1.2 Unified Personalized Interaction Intelligence — docs alignment; Tips-P0a local complete / Commit TBD)  
+**עדכון אחרון:** 2026-11-28 (H1a Capability Knowledge inject completed locally; Tips-P0a `a95a54c`; Tips-P0b-Audit closed; Hybrid H1b+ not approved)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence** / **Unified Personalized Interaction Intelligence**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -75,14 +75,14 @@ Lucy מתאימה ברציפות **איך** היא מבינה, מתקשרת, מ�
 |-------------|--------|------------------------------|-------------------|
 | **Relevance** | **Implemented (חלקי מוכח)** | שתיקה כברירת מחדל Soft Try; PIE חוסם יוזמה כפולה; Tips אחרי P0a emitable רק כשמתאים; NI «מתי להקשיב» | Tips עדיין לא בוחר לפי ESD/צרכים מתמשכים → **Tips-P0b מוצע** |
 | **Timing** | **Implemented** | G5-P0a משבצת אחת; cadence; Quiet; reminder≻tip; Soft Try preference peer | הרחבות Discovery/EI ל־slot — מוצע בלבד |
-| **Personalization** | **Partial** | G4 Soft Try מ־ESD; G1/G2 filings+lifecycle; NI-B4 שרשרת רב־תורית; HELP_MEMORY familiarity | Tips לא ESD-aware; NI-B4 #1 new↔veteran PARTIAL |
-| **Level** | **Partial** | Familiarity tried/using מדכא soft-try/action tips; tier ladder קיים אך חלש | אין רמת טיפ דינמית לפי familiarity ביכולת; אין תווית גלובלית (נכון לשמר) |
-| **Interaction** | **Partial / Implemented לפי ערוץ** | Model בוחר Soft Try vs tip vs ask vs Act; NI-P0 Voice; channel split Soft Try∉response | ערוצי Tips/Soft Try יושרו ב־P0a; הרחבת «demonstrate/explain» מעבר לקטלוג — פער מוצע |
-| **Learning** | **Partial** | TipProgress; IO tip:/soft: suppress; familiarity; G1 soft signals; כן/לא ל־reminder/FI | למידת טיפים מ־accept/ignore עדיין צרה; ESD-driven progression → P0b |
+| **Personalization** | **Partial** | G4 Soft Try מ־ESD; G1/G2 filings+lifecycle; NI-B4 שרשרת רב־תורית; HELP_MEMORY familiarity | Tips לא ESD-aware (Tips-P0b-Audit); NI-B4 #1 new↔veteran PARTIAL; Hybrid Decision מוצע |
+| **Level** | **Partial** | Familiarity tried/using מדכא soft-try/action tips; tier ladder קיים אך חלש | אין רמת הצעה דינמית לפי familiarity ביכולת; אין תווית גלובלית (נכון לשמר) |
+| **Interaction** | **Partial / Implemented לפי ערוץ** | Model בוחר Soft Try vs tip vs ask vs Act; NI-P0 Voice; channel split Soft Try∉response | ערוצי Tips/Soft Try יושרו ב־P0a; הרחבת «demonstrate/explain» מעבר לקטלוג — פער / Hybrid |
+| **Learning** | **Partial** | TipProgress; IO tip:/soft: suppress; familiarity; G1 soft signals; כן/לא ל־reminder/FI | למידת טיפים מ־accept/ignore עדיין צרה; ESD-driven progression → P0b / Hybrid |
 
-**לא נפתחים מחדש בלי ראיה סותרת:** G1/G2 · G4 · G5 · NI-P0 · EI-P0 · NI-B4-P0 · G6 · Act-first · Tips-P0a (מקומי) · DDA / הרשאות.
+**לא נפתחים מחדש בלי ראיה סותרת:** G1/G2 · G4 · G5 · NI-P0 · EI-P0 · NI-B4-P0 · G6 · Act-first · Tips-P0a (`a95a54c`) · Tips-P0b-Audit · DDA / הרשאות.
 
-**רצף מוצע תחת העקרון (לא אישור יישום):** Tips-P0b (יישום ממוקד בטיפים) → P1/P2 הרחבה הקשרית לפי פערים מוכחים → TQ אחרי מימושים → Pilot. ראה §7.
+**רצף מוצע תחת העקרון (לא אישור יישום):** **Hybrid Intelligence Architecture Decision** (חקירת ארכיטקטורה) → Tips-P0b / יישום ממוקד לפי תוצאת ההחלטה → P1/P2 לפי פערים מוכחים → TQ אחרי מימושים → Pilot. ראה §7.
 
 ---
 
@@ -149,7 +149,7 @@ Lucy צריכה:
 
 ## 3א. Natural Intelligence & Personal Assistant Experience
 
-**סטטוס:** עמוד ליבה מחייב תחת **Unified Personal Intelligence (§1.1)** + **§1.2 Unified Personalized Interaction Intelligence**. **NI-Audit / Unified Intelligence / G4 / G5 / NI-P0 / EI-Audit / EI-P0 / NI-B4 / Tips-Audit / Tips-Discovery / Tips-P0a (מקומי)** הושלמו (2026-11-28). **Tips-P0b** / EI-Pilot / G5 הרחבות **לא מאושרים** בלי אישור מפורש. ממצאים ב־§7.
+**סטטוס:** עמוד ליבה מחייב תחת **Unified Personal Intelligence (§1.1)** + **§1.2 Unified Personalized Interaction Intelligence**. **NI-Audit / Unified Intelligence / G4 / G5 / NI-P0 / EI-Audit / EI-P0 / NI-B4 / Tips-Audit / Tips-Discovery / Tips-P0a (`a95a54c`) / Tips-P0b-Audit** הושלמו (2026-11-28). **Tips-P0b יישום** / **Hybrid Intelligence Architecture Decision** / EI-Pilot / G5 הרחבות **לא מאושרים** בלי אישור מפורש. ממצאים ב־§7.
 
 זו יכולת מוצר מרכזית, לא ליטוש UX אופציונלי. שני מסלולים מחוברים אך נפרדים:
 
@@ -413,7 +413,7 @@ Lucy חייבת להבין ולהשתמש במידע מעבר למה שהמשת�
 
 Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, לא מערכת המלצות נפרדת ולא בעלי עקרון הפרסונליזציה.
 
-**סטטוס (2026-11-28):** Tips-Audit + Tips-Discovery סגורים · **Tips-P0a הושלם מקומית** (emitability + channel + entity qty; Commit TBD) · **Tips-P0b מוצע** (Personalized Tips & Continuous Onboarding תחת §1.2) — **לא מאושר**.
+**סטטוס (2026-11-28):** Tips-Audit + Tips-Discovery סגורים · **Tips-P0a committed** `a95a54c` (emitability + channel + entity qty) · **Tips-P0b-Audit סגור** (read-only) · **Tips-P0b יישום מוצע / לא מאושר** · **Hybrid Intelligence Architecture Decision מוצע** (חקירה — לא יישום).
 
 ### שלב 5 — Unified Proactive Slot
 
@@ -620,7 +620,7 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **§1.2 Unified Personalized Interaction Intelligence** מתועד כעקרון רוחבי תחת §1.1. **Tips-P0a COMPLETED מקומית** (ממתין Commit) — ראה §7. **Tips-P0b מוצע / לא מאושר**. Tips-Discovery/Audit סגורים. **NI-B4-P0 COMPLETED**; EI/NI/G4/G5 סגורים. **§6.3** בתוקף. **שלב TQ** — לא עכשיו.
+**שער פעיל:** **§1.2** מתועד. **Tips-P0a** `a95a54c`. **Tips-P0b-Audit סגור**. **H1a COMPLETED מקומית** (ממתין Commit) — ראה §7. **H1b/H1c / Tips-P0b יישום לא מאושרים**. Tips-Discovery/Audit סגורים. **NI-B4-P0 COMPLETED**; EI/NI/G4/G5 סגורים. **§6.3** בתוקף. **שלב TQ** — לא עכשיו.
 
 **הושלם:**
 
@@ -642,6 +642,11 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 - **NI-B4 Audit (סגור, 2026-11-28)** — ראה §7 «NI-B4 Audit».
 - **NI-B4-P0 Unified Personal Intelligence coverage (סגור, 2026-11-28)** — ראה §7 «NI-B4-P0».
 - **Tips & Continuous Onboarding Audit (סגור read-only, 2026-11-28)** — ראה §7 «Tips-Audit». **לא מאשר יישום**.
+- **Tips-Discovery (סגור read-only, 2026-11-28)** — ראה §7 «Tips-Discovery».
+- **Tips-P0a (סגור, committed `a95a54c`, 2026-11-28)** — ראה §7 «Tips-P0a».
+- **Tips-P0b Deep Architecture & Gap Mapping (סגור read-only, 2026-11-28)** — ראה §7 «Tips-P0b-Audit». **לא מאשר יישום P0b**.
+- **H1 Feasibility Audit (סגור read-only, 2026-11-28)** — Model-led Hybrid feasible; Soft Try already hybrid channel.
+- **H1a Compact Capability Knowledge inject (הושלם מקומית, 2026-11-28)** — ראה §7 «H1a». **ממתין Commit**.
 
 ### Tips-Audit — Tips & Continuous Onboarding (read-only, 2026-11-28)
 
@@ -768,17 +773,17 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 #### 10. Clear Recommendation
 
 1. **סגור Audit** — ממצאים לעיל.
-2. **היסטורי (בוצע מאז):** Tips-P0a הושלם מקומית (2026-11-28) — ראה §7 «Tips-P0a».
-3. **מועמד נוכחי:** **Tips-P0b** תחת §1.2 — **לא מאושר**; או EI-Pilot / G5 לפי אישור מוצר.
+2. **היסטורי (בוצע מאז):** Tips-P0a committed `a95a54c` (2026-11-28); Tips-P0b-Audit סגור — ראה §7.
+3. **מועמד נוכחי:** **Hybrid Intelligence Architecture Decision** (חקירה) ו/או **Tips-P0b יישום** תחת §1.2 — **לא מאושרים**; או EI-Pilot / G5 לפי אישור מוצר.
 4. **לא לפתח:** מנוע המלצות, scrap של Tips, הרחבת TQ «בשביל Tips».
 
 **Audit עצמו לא מאשר יישום** — נשמר כרקע.
 
 ### Tips-P0a — Emitability + Channel + Entity Qty (2026-11-28)
 
-**מאושר ומושלם מקומית** — אין Commit/Push/Deploy ללא אישור נפרד.
+**COMPLETED — committed** `a95a54c` (`feat(tips): complete P0a emitability and contextual tips`). Do **not** reopen without new evidence. Push/Deploy still require separate approval.
 
-**WIP audit:** שינויי Tips-P0a קודמים על הדיסק נשמרו והושלמו (לא נמחקו). Baseline מוצר = HEAD + D1–D9; WIP שימש כבסיס מימוש.
+**Baseline:** shipped at HEAD `a95a54c`. Unrelated dirty WIP elsewhere in the tree is preserved and not part of this milestone.
 
 | Scope | Done |
 |-------|------|
@@ -801,25 +806,77 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 | ESD/context-aware tip selection + capability-specific tip level | **Tips-P0b core (proposed)** | §1.2 Personalization/Level in Tips domain |
 | New vs established user differentiation (evidence-based) | **Tips-P0b core (proposed)** | Aligns NI-B4 #1 PARTIAL; not a global beginner label |
 | Learn from accept / use / reject / ignore + suppression progression | **Tips-P0b core (proposed)** | §1.2 Learning; reuse TipProgress + IO |
-| L7 qty Live after maxShows (harness hygiene) | **P0a evidence follow-up / test** | Not product feature; optional before/with Commit |
+| L7 qty Live after maxShows (harness hygiene) | **P0a evidence follow-up / test** | Not product feature; optional harness hygiene |
 | Unit-aware qty only from mutation evidence (never invent) | **Deferred / evidence-gated** | Needs `יחידת מידה` (or equiv.) on tip facts; not invent |
 | Catalog bare-ads prune / order `808` collision | **Catalog P1 (proposed)** | Distinct from P0b personalization |
 | `directory_mid_send` UNMAPPED in capability-catalog | **Catalog/map P1 (proposed)** | Familiarity bind; distinct from P0b |
 
+### Tips-P0b-Audit — Deep Architecture & Gap Mapping (read-only, 2026-11-28)
+
+**משימה מאושרת וסגורה:** Audit בלבד על HEAD `a95a54c`. אין שינוי קוד/בדיקות ביחידת ה-Audit; אין יישום P0b.
+
+**ורדיקט:** אחרי P0a, Tips **emitable ומפוצל ערוצים** — אך **רחוק** מ־§1.2 Personalized Tips / Continuous Onboarding. בחירת טיפ היא engine-gated (TipProgress + familiarity suppress + TipTurnGates + IO) — **לא** ESD-aware. Soft Try כבר model+ESD; Tips לא. Learning: show≠accept≠use. Catalog: 65 seeds; ~44 PASS under `requireNextStep`; 8 bare-blocked; `unlockAfterKey` unused; `directory_mid_send` UNMAPPED.
+
+**שש אחריויות §1.2 (Tips):** Timing Implemented (PIE) · Relevance Partial · Personalization Not for tip pick · Level Partial · Interaction Partial/channel-OK · Learning Mostly not.
+
+**פערים מדורגים (סיכום):** (1) ESD not in tip selection (2) thin tip learning (3) level=show ladder not familiarity rank (4) `directory_mid_send` unmapped (5) overlapping suppress (6) catalog dead weight → Catalog P1.
+
+**יחידות P0b מוצעות ב-Audit (לא מאושרות):** P0b-1 familiarity rank · P0b-2 ESD-lite gates · P0b-3 learn from use · P0b-4 narrow tip decline · P0b-5 map `directory_mid_send`. **אין** מנוע המלצות / טבלת פרופיל.
+
+**Additive notes:** AVAILABLE_TIPS אינו מיישם suppressKeys/gates; Soft Try↔Tip suppress דו-כיווני; «אל תציעי…» יכול לקשור `tip:`; meetings tips על tasks add.
+
 ### Tips-P0b — Personalized Tips & Continuous Onboarding (**proposed — not approved**)
 
-**כוונה:** יישום ממוקד של **§1.2** בתחום Tips/CO — לא מנוע המלצות, לא טבלת פרופיל, לא מסלול CO נפרד מהמנגנונים הקיימים.
+**כוונה:** יישום ממוקד של **§1.2** בתחום Tips/CO — לא מנוע המלצות, לא טבלת פרופיל, לא מסלול CO נפרד מהמנגנונים הקיימים. **תלוי** בתוצאת **Hybrid Intelligence Architecture Decision** (אם מאושרת חקירה/החלטה) — ייתכן ש-P0b יהפוך לשלב מיגרציה תחת Hybrid ולא לשיפור picker בלבד.
 
-**Scope מוצע (טיוטה לאישור מוצר):**
-1. בחירת טיפ מונעת ESD/הקשר + familiarity ליכולת (לא קטלוג גלובלי).
+**Scope מוצע (טיוטה לאישור מוצר; כפוף להחלטת Hybrid):**
+1. בחירת עזרה מונעת ESD/הקשר + familiarity ליכולת (לא קטלוג גלובלי כמנוע המלצות).
 2. הבחנת חדש/ותיק **לפי ראיה** (TipProgress / HELP_MEMORY / ESD) — בלי תווית beginner קבועה.
-3. רמת טיפ / progression לפי היכרות ביכולת הספציפית.
+3. רמת הצעה / progression לפי היכרות ביכולת הספציפית.
 4. למידה מקבלה, שימוש, דחייה, התעלמות + suppress הוגן.
 5. שמירת Soft Try / PIE / Act non-regression (§2.1 / §6.3).
 
-**מחוץ ל־P0b אלא אם אושר במפורש:** catalog prune גורף; prospect/guest enable; G4/G5 redesign; recommendation engine.
+**מחוץ ל־P0b אלא אם אושר במפורש:** catalog prune גורף; prospect/guest enable; G4/G5 redesign; recommendation engine; מחיקת/שכתוב 65 הטיפים.
 
-**סטטוס:** מוצע בלבד. **אין** להתחיל יישום בלי אישור מפורש נפרד מ־Commit של P0a.
+**סטטוס:** מוצע בלבד. **אין** להתחיל יישום בלי אישור מפורש. P0a כבר committed.
+
+### Hybrid Intelligence Architecture Decision — (direction adopted for H1a; further phases not approved)
+
+**ורדיקט H1:** Model-led Hybrid **feasible** על הארכיטקטורה הקיימת. Soft Try כבר ערוץ Hybrid; tip engine נשאר fallback. אין מנוע המלצות חדש.
+
+### H1a — Compact Capability Knowledge / Familiarity Inject (2026-11-28)
+
+**מאושר ומושלם מקומית** — אין Commit/Push/Deploy ללא אישור נפרד. **לא** H1b/H1c / Tips-P0b.
+
+**מה נעשה:** בלוק `SPEAKER_CAPABILITY_KNOWLEDGE` ב־`composeTurnContext` (אחרי HELP_MEMORY): Soft Try–relevant catalog ids בלבד; מצבים `shown` | `unfamiliar` + blurb קצר; **לא** מזריק tried/using/suppress (נשארים ב־HELP_MEMORY); **לא** 65 טיפים; speaker-scoped כ־HELP_MEMORY.
+
+**קבצים:** `opportunity.service.ts` (`formatSpeakerCapabilityKnowledge*`, `estimateFactBlockTokens`); `chat.service.ts` (wire); tests `h1a-capability-knowledge.offline.test.ts` + Live `h1a-capability-knowledge.live-sendchat.eval-db.test.ts`.
+
+**Token budget (acceptance):** preferred 100–150; max average **200** additional input tokens for the **CK block alone**.
+
+**Measurement (keep kinds separate):**
+- **Heuristic (CK block only):** `estimateFactBlockTokens` (Latin≈4 chars/token, Hebrew≈2.5) on the `SPEAKER_CAPABILITY_KNOWLEDGE` substring — **not** provider tokenizer.
+- **Provider-measured (full turn):** `usage.input_tokens` / `output_tokens` / `total_tokens` / `input_tokens_details.cached_tokens` from the live `createResponse` (`gpt-6-luna` via `LLM.config.json`). Per `llm-usage.service.ts`: **`input_tokens` already includes `cached_tokens`**; uncached ≈ `input_tokens - cached_tokens`. The ~97k figure is **full-turn** input (system instructions + all liveFacts + user message), **not** H1a-only.
+- **Provider A/B incremental CK delta:** **not measured** — no CK kill-switch without a code change; identical dual calls also fight prompt-cache / conversation variance. Do **not** treat heuristic CK size as a measured provider delta.
+- **Monetary $/1k–100k turns:** **not established** — no in-repo `LlmModelPrice` row proven for `gpt-6-luna` in this validation.
+
+| Scenario | Value | Kind |
+|----------|-------|------|
+| Full Soft Try–relevant unfamiliar CK | ≤150 | Heuristic (offline assert) |
+| Live CK fresh / after list_share using | ~134 / ~120 | Heuristic on CK substring |
+| Full-turn input (H1a Live) | ~97,060 / ~97,521 | **Provider-measured** |
+| Cached subset (same turns) | 0 or ~94,887 (order/cache-dependent) | **Provider-measured** (`cached_tokens` ⊆ `input_tokens`) |
+| Output (same turns) | ~387 / ~449 | **Provider-measured** |
+
+**Evidence (post focused validation 2026-11-28):**
+- Offline H1a + opportunity HELP_MEMORY + turn-context-parity + pie-arbitration + soft-try-tip-suppress-p16 + soft-try-pie-arbitration + capability-catalog.
+- G6: `filing-ambient-privacy.eval-db` 4/4.
+- Live H1a smoke **2/2** (`scripts/.tmp-h1a-capability-knowledge-live.json`).
+- **tips-phase1-ab Live: 7/7** (re-run after H1a).
+- **shopping-intent-persist Live: 10/10** (re-run after H1a).
+- **Not run:** WhatsApp tip E2E; provider CK on/off A/B.
+
+**Out of scope (unchanged):** tip picker/catalog; Soft Try capability enum; PIE; authz; H1b/H1c.
 
 ### Tips-Discovery — Deep Catalog & Pipeline Map (read-only, 2026-11-28)
 
@@ -959,8 +1016,8 @@ Full machine inventory: `backend/scripts/.tmp-tips-discovery-inventory.json` (ge
 #### D10. Clear recommendation (historical at Discovery close)
 
 1. **סגור Tips-Discovery** — ממצאים לעיל.  
-2. **בוצע מאז:** Tips-P0a מקומית (ראה §7 Tips-P0a) — לא לשכתב Discovery כאילו P0a עדיין ממתין ליישום.  
-3. **מועמד:** Tips-P0b (§1.2) / catalog P1 / prospect — נפרדים; לא מאושרים.  
+2. **בוצע מאז:** Tips-P0a committed `a95a54c` (ראה §7 Tips-P0a) — לא לשכתב Discovery כאילו P0a עדיין ממתין ליישום; שורות WIP היסטוריות למטה הן רקע Discovery בלבד.
+3. **מועמד:** Hybrid Intelligence Architecture Decision / Tips-P0b (§1.2) / catalog P1 / prospect — נפרדים; לא מאושרים.
 4. Preserve unrelated WIP.
 
 #### D11. Subagent cross-check (same day — read-only; HEAD vs WIP)
@@ -1533,15 +1590,15 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - **G5** נשאר נפרד (תחרות משבצת reminder).
 - **NI-P0** נשאר מועמד נפרד לטבעיות — לא מחליף G4.
 
-**החלטה שדורשת אישור מוצר עכשיו:** (א) **Commit Tips-P0a**, (ב) Tips-P0b תחת §1.2, (ג) EI-Pilot / G5 הרחבה / אחר.
+**החלטה שדורשת אישור מוצר עכשיו:** (א) **Commit H1a**, (ב) H1b / Tips-P0b / Hybrid next slice, (ג) EI-Pilot / G5 הרחבה / אחר.
 
 ### רצף מוצע הבא (לא מאושר — ממתינים לאישור מפורש)
 
-1. **G6 / G1 / G2 / NI-Audit / Unified Intelligence / G4-P0a / G5-P0a / NI-P0 / Act-first / §6.3 / Tips-Audit / Tips-Discovery / Tips-P0a (מקומי)** — הושלמו כמצוין ב־§7.  
-2. **שער מיידי:** אישור **Commit Tips-P0a** (+ docs) — לא יישום חדש.  
-3. **מועמד יישום הבא (לא מאושר):** **Tips-P0b** (Personalized Tips & CO תחת **§1.2**) **או** EI-Pilot-minimum **או** G5 הרחבה — לפי אישור מוצר.  
-4. **P1/P2 (מוצע):** הרחבה הקשרית / אופטימיזציה לאורך זמן ביכולות — רק לפי פערים מוכחים תחת §1.1/§1.2.  
-5. **שלב TQ** (מתוכנן; לא עכשיו): אחרי מימושים → Audit תשתיות־בדיקה → סשן מקיף → **Pilot Readiness**.
+1. **… / Tips-P0a (`a95a54c`) / Tips-P0b-Audit / H1 Feasibility / H1a (מקומי)** — הושלמו כמצוין ב־§7.  
+2. **שער מיידי:** אישור **Commit H1a** (+ docs) — לא H1b.  
+3. **מועמד יישום הבא (לא מאושר):** **H1b** (Soft Try cover tip-only cases) **או** Tips-P0b **או** EI-Pilot / G5 — לפי אישור מוצר.  
+4. **P1/P2 (מוצע):** הרחבה הקשרית לפי פערים מוכחים תחת §1.1/§1.2.  
+5. **שלב TQ** (מתוכנן; לא עכשיו): אחרי מימושים → Pilot Readiness.
 
 התוכנית מצטברת תחת **Unified Personal Intelligence (§1.1)** + **Unified Personalized Interaction Intelligence (§1.2)** — Natural Intelligence / Memory / Soft Try / Tips / Slot / EI הם פנים של אותה מטרה, לא תוכניות מתחרות. Testing & Quality הוא שער איכות לפני פיילוט — לא מנוע מקביל ולא תחליף ל־§6.3 השוטף.
 
@@ -1578,7 +1635,7 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - Common Probe זהה בין הקשרים — אין לדרוש הבדל מלאכותי; Soft Try מותאם כשיש ESD שונה **הוכח ב־G4-P0a**.
 - **Act-first Live עבר** (`shopping-intent-persist` 10/10) — גם כ־Non-regression אחרי G4/G5/NI-P0.
 - External Intelligence: **EI-Audit + EI-P0 סגורים**; EI-Pilot / underuse מדידה / Calendar עדיין פתוחים.
-- NI-Audit + Unified Intelligence + EI-Audit + **NI-B4 Audit + NI-B4-P0** + **Tips-Audit** + **Tips-Discovery** + **Tips-P0a** סגורים (P0a מקומי; Commit TBD); **G5 / NI-P0 / EI-P0 סגורים**; **Tips-P0b** / EI-Pilot / G5 הרחבה לא מאושרים.
+- NI-Audit + Unified Intelligence + EI-Audit + **NI-B4 Audit + NI-B4-P0** + **Tips-Audit** + **Tips-Discovery** + **Tips-P0a (`a95a54c`)** + **Tips-P0b-Audit** סגורים; **G5 / NI-P0 / EI-P0 סגורים**; **Tips-P0b יישום** / **Hybrid Intelligence Architecture Decision** / EI-Pilot / G5 הרחבה לא מאושרים.
 - **Testing & Quality Hardening (שלב TQ)** מתוכנן אחרי מימושים — עדיין לא Audit תשתיות ולא סשן מקיף; Test Studio לא בבנייה כעת.
 
 ---

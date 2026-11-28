@@ -42,6 +42,142 @@ const TIP_SUPPRESS_PREFIX = "capability_opportunity:tip:";
 /** Hard cap — HELP_MEMORY stays a short fact block, not a history dump. */
 export const SPEAKER_HELP_MEMORY_MAX_LINES = 8;
 
+/**
+ * H1a: compact Capability Knowledge body lines (excludes header).
+ * Soft Try–relevant catalog ids only; tried/using omitted (live in HELP_MEMORY).
+ * Target: ~100–150 additional tokens typical; hard-cap keeps worst case ≤200.
+ */
+export const SPEAKER_CAPABILITY_KNOWLEDGE_MAX_LINES = 8;
+
+/**
+ * Short English blurbs from existing capability catalog ids (Soft Try domains).
+ * Not tip catalog copy. Kept terse for token budget.
+ */
+const CAPABILITY_KNOWLEDGE_BLURB: Readonly<Record<string, string>> = {
+  custom_list: "named custom lists/trackers",
+  list_share: "share lists/items with peers",
+  directory_share: "share contacts/phone book",
+  filing_store: "durable filed facts/memory",
+  filing_media: "file images/docs to memory",
+  reminder_one_shot: "one-shot reminder clocks",
+  reminder_recurring: "recurring reminder clocks",
+  reminder_watch: "condition/watch reminders",
+};
+
+/** Soft Try–mapped catalog ids eligible for H1a CK inject (deduped, stable order). */
+export function softTryRelevantCapabilityIds(): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const ids of Object.values(USING_IDS_BY_OPPORTUNITY)) {
+    for (const id of ids) {
+      if (seen.has(id)) {
+        continue;
+      }
+      seen.add(id);
+      out.push(id);
+    }
+  }
+  return out;
+}
+
+/**
+ * Estimate GPT-family input tokens for a UTF-8 fact block.
+ * Heuristic (no local tiktoken): ~4 Latin chars / token; Hebrew denser ~2.5.
+ * Mark as estimate — provider usage is authoritative when available.
+ */
+export function estimateFactBlockTokens(text: string): number {
+  const s = String(text ?? "");
+  if (!s) {
+    return 0;
+  }
+  let latin = 0;
+  let other = 0;
+  for (const ch of s) {
+    const code = ch.codePointAt(0) ?? 0;
+    if (
+      (code >= 0x20 && code <= 0x7e) ||
+      ch === "\n" ||
+      ch === "\t" ||
+      ch === "\r"
+    ) {
+      latin += 1;
+    } else {
+      other += 1;
+    }
+  }
+  return Math.ceil(latin / 4 + other / 2.5);
+}
+
+/**
+ * H1a SPEAKER_CAPABILITY_KNOWLEDGE — does not duplicate HELP_MEMORY tried/using
+ * or tip:/soft: suppress lines. Emits Soft Try–relevant caps that are still
+ * unfamiliar, or shown-only (TipProgress) without tried/using.
+ */
+export function formatSpeakerCapabilityKnowledge(input: {
+  familiarity: Iterable<
+    Pick<CapabilityFamiliarity, "capabilityId" | "shown" | "tried" | "using">
+  >;
+  maxLines?: number;
+}): string {
+  const max = Math.max(
+    0,
+    input.maxLines ?? SPEAKER_CAPABILITY_KNOWLEDGE_MAX_LINES,
+  );
+  const byId = new Map<
+    string,
+    Pick<CapabilityFamiliarity, "capabilityId" | "shown" | "tried" | "using">
+  >();
+  for (const row of input.familiarity) {
+    byId.set(row.capabilityId, row);
+  }
+
+  const lines: string[] = [];
+  for (const id of softTryRelevantCapabilityIds()) {
+    if (lines.length >= max) {
+      break;
+    }
+    const row = byId.get(id);
+    const using = row?.using === true;
+    const tried = row?.tried === true;
+    // tried/using already appear in SPEAKER_HELP_MEMORY — do not repeat.
+    if (using || tried) {
+      continue;
+    }
+    const shown = row?.shown === true;
+    const state = shown ? "shown" : "unfamiliar";
+    const blurb =
+      CAPABILITY_KNOWLEDGE_BLURB[id] ??
+      (getCapability(id)?.whenToOffer?.slice(0, 40) || id);
+    lines.push(`- ${id}: ${state} | ${blurb}`);
+  }
+
+  if (lines.length === 0) {
+    return "";
+  }
+  return [
+    "SPEAKER_CAPABILITY_KNOWLEDGE (tried/using/suppress → SPEAKER_HELP_MEMORY):",
+    ...lines,
+  ].join("\n");
+}
+
+/** Load H1a CK for this speaker×worker — same familiarity scope as HELP_MEMORY. */
+export async function formatSpeakerCapabilityKnowledgeForSpeaker(input: {
+  userId: string;
+  speakerId: string;
+  digitalEmployeeId: string;
+  now?: Date;
+}): Promise<string> {
+  const familiarity = await resolveSpeakerCapabilityFamiliarity({
+    userId: input.userId,
+    employeeId: input.speakerId,
+    digitalEmployeeId: input.digitalEmployeeId,
+    now: input.now,
+  });
+  return formatSpeakerCapabilityKnowledge({
+    familiarity: familiarity.values(),
+  });
+}
+
 const OFFER_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 

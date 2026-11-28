@@ -4,7 +4,7 @@
 **Not** a parallel product roadmap — vision, stage order, and architecture decisions live only in the master roadmap.  
 **Update rule:** §6.2 — sync on every completed work unit (audit or implementation). Mandatory; no separate user reminder required.
 
-**Last synced:** 2026-11-28 — **§1.2 Unified Personalized Interaction Intelligence** documented (docs-only); **Tips-P0a COMPLETED locally** — **await Commit**; Tips-P0b proposed / not approved
+**Last synced:** 2026-11-28 — **H1a COMPLETED locally** (CK inject + token budget); await Commit; H1b/Tips-P0b **not** approved
 
 ---
 
@@ -25,13 +25,13 @@
 | Field | Value |
 |-------|--------|
 | **Branch** | `feat/reminder-recurrence` (local ahead of origin; **no push** unless approved) |
-| **Latest completed milestone** | **Tips-P0a** (local) + **§1.2 roadmap alignment** (docs) |
-| **Latest relevant product commits** | NI-B4-P0 `1a8c7ca`; EI-P0 `12334be`; NI-P0 `13086ef`; G5 `17999f5`; G4 `9dda0c2` |
+| **Latest completed milestone** | **H1a** (local) — compact `SPEAKER_CAPABILITY_KNOWLEDGE` |
+| **Latest relevant product commits** | Tips-P0a `a95a54c`; NI-B4-P0 `1a8c7ca`; EI-P0 `12334be` |
 | **In-progress** | *(none)* |
 | **Paused** | *(none)* |
-| **Active gate** | Await **Commit Tips-P0a**; §1.2 principle documented; Tips-P0b **not** approved; §6.3 in force; TQ later |
-| **Blockers** | Unrelated dirty tree; Commit/Push/Deploy not approved |
-| **Single next action** | **Await Commit approval** for Tips-P0a (+ docs incl. §1.2); then product may approve Tips-P0b / EI-Pilot / other |
+| **Active gate** | Await **Commit H1a**; H1b / Tips-P0b **not** approved; §6.3 in force |
+| **Blockers** | Unrelated dirty tree preserved; Commit/Push/Deploy not approved |
+| **Single next action** | **Await Commit approval** for H1a (+ docs); then product may approve H1b / Tips-P0b / other |
 
 ---
 
@@ -39,53 +39,48 @@
 
 | Milestone | Commit(s) | Status |
 |-----------|-----------|--------|
-| G6 / G1 / G2 | `666d6b5` / `ff1496b` / `1e9010a` | completed |
-| NI-Audit / Unified Intelligence | `6e613a3` / `768de0e` | completed |
-| Act-first + §6.3 | `c92a7da` + docs | completed |
-| G4 / G5 / NI-P0 / EI-P0 | `9dda0c2` / `17999f5` / `13086ef` / `12334be` | completed |
-| NI-B4-P0 | `1a8c7ca` | COMPLETED (caveats #1/#6 retained) |
-| Tips-Audit / Tips-Discovery | docs | completed (read-only) |
-| **Tips-P0a** | **uncommitted** | **completed locally** (Live 7/7 + Act 10/10) |
-| **§1.2 UPII alignment** | docs only (uncommitted) | **completed** (read-only docs) |
+| Tips-P0a | `a95a54c` | completed |
+| Tips-P0b-Audit / H1 Feasibility | docs + chat | completed (read-only) |
+| **H1a CK inject** | **uncommitted** | **completed locally** |
 
 ---
 
-## §1.2 note (docs-only)
-
-**Unified Personalized Interaction Intelligence** sits under **§1.1** as a cross-cutting principle (Relevance / Timing / Personalization / Level / Interaction / Learning). Tips is one application — not the owner. No new engine. Mapping of G1–G6 / G4 / G5 / NI / EI / Tips-P0a retained in roadmap §1.2.
-
----
-
-## Tips-P0a evidence (retained)
+## H1a evidence (retained)
 
 | Kind | Result |
 |------|--------|
-| Offline | Pass (WhatsApp preview 2 fails = env) |
-| Live tips-phase1-ab | **7/7** |
-| Live shopping-intent-persist | **10/10** |
+| Offline H1a + HELP_MEMORY / PIE / Soft Try tip suppress / capability-catalog | Pass |
+| G6 filing-ambient-privacy.eval-db | **4/4** |
+| Live H1a smoke | **2/2** (`scripts/.tmp-h1a-capability-knowledge-live.json`) |
+| tips-phase1-ab (post-H1a) | **7/7** |
+| shopping-intent-persist (post-H1a) | **10/10** |
+| CK token (heuristic) Live | ~134 / ~120 (≤200; preferred band) — **not** provider delta |
+| Provider full-turn input | ~97k measured (`input_tokens` includes cache); uncached = input − cached |
+| Provider CK on/off A/B | **Not run** (needs kill-switch / identical dual call) |
+| Monetary $/1k turns | **Not established** — no proven in-repo price for `gpt-6-luna` |
+
+**Not run:** WhatsApp tip E2E; provider-token A/B with CK disabled.
 
 ---
 
 ## Proposed (not approved)
 
-1. **Commit Tips-P0a** (+ §1.2 / Tips docs) — explicit approval required.
-2. **Tips-P0b** — Personalized Tips & Continuous Onboarding under §1.2 (ESD/familiarity/learning). Catalog P1 items stay **separate**.
-3. EI-Pilot / G5 expansion if prioritized.
-4. **שלב TQ** (later) → Pilot Readiness.
+1. **Commit H1a** (+ roadmap/ONGOING/rule docs).
+2. **H1b** — Soft Try cover tip-only cases (optional Hybrid next).
+3. **Tips-P0b** — only if still needed under Hybrid.
+4. EI-Pilot / G5 expansion / **שלב TQ** later.
 
 ---
 
 ## Do not start without approval
 
-- Tips-P0b implementation, Tips overhaul, EI-Pilot, G2 P1, G5 expansion
-- Testing & Quality Hardening / Test Studio
-- Recommendation engine / new CO profile tables
-- Reopening closed gates without new evidence
+- H1b/H1c, Tips-P0b, catalog rewrite, Soft Try enum expansion
 - Commit / Push / Deploy
+- Recommendation engine / new tables
 
 ---
 
 ## Pointers
 
-- Canonical plan: [`docs/LUCY_MASTER_ROADMAP.md`](./LUCY_MASTER_ROADMAP.md) (§1.2 + §7 Tips-P0a / Tips-P0b)
+- Canonical plan: [`docs/LUCY_MASTER_ROADMAP.md`](./LUCY_MASTER_ROADMAP.md) (§7 H1a)
 - Always-apply gate: [`.cursor/rules/lucy-master-roadmap.mdc`](../.cursor/rules/lucy-master-roadmap.mdc)
