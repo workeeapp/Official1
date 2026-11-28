@@ -65,11 +65,13 @@ See **§7 סטטוס נוכחי** in the master roadmap and **`docs/ONGOING.md`*
 - **Prompt Architecture & Token Efficiency Audit is CLOSED** (read-only, 2026-11-28) — ~97K = full-turn provider input (not Lucy-only / not H1a); assembled instructions ~276k chars + schema ~62k; Oct Kernel/Packs direction partially landed (per-turn facts, FACTS_RULES, buildLucyInstructions) but Kernel/Packs/Track A dedupe incomplete; cache helps economics ≠ complexity. Do **not** reopen without new evidence. Do **not** treat findings as implementation approval.
 - **Track A / Slice A — registry single-emission: COMPLETED and committed** (`f5c5642`, 2026-11-28) — A≡B verified; offline **7/7**. **Not pushed.** Do **not** reopen.
 - **Track A / Slice B — VALUE DISCOVERY duplication audit: CLOSED** (read-only, 2026-11-28).
-- **Track A / Slice B — §6→registry SoT: COMPLETED and committed** (2026-11-28) — `capabilities.registry.ts` authoritative for VD reply + surface + ESD/fit; `LLM.config` §6 pointer only; §1 Stage A unchanged; Soft Try/Tips/EI/Act/guest/schema/`LLM.action.json`/DB Lucy sync untouched; offline core **10/10**; open-jobs-rules-single-copy fail = pre-existing WIP. **Not pushed.** Do **not** reopen without new evidence.
+- **Track A / Slice B — §6→registry SoT: COMPLETED and committed** (`4d68fc9`, 2026-11-28) — `capabilities.registry.ts` authoritative for VD reply + surface + ESD/fit; `LLM.config` §6 pointer only; §1 Stage A unchanged; Soft Try/Tips/EI/Act/guest/schema/`LLM.action.json`/DB Lucy sync untouched; offline core **10/10**; open-jobs-rules-single-copy fail = pre-existing WIP. **Not pushed.** Do **not** reopen without new evidence.
+- **Prompt Architecture Consolidation Plan is CLOSED** (read-only, 2026-11-28).
+- **Soft Try SoT is COMPLETED and committed** (2026-11-28) — `SOFT_TRY_OPPORTUNITY_RULE` authoritative; LLM.config pointers; offline 17/17; G4 Live 6/6; Act 10/10; assembled −24 chars. **Not pushed.** Do **not** reopen without new evidence. **Stop gate:** no further Track A unit without new evidence.
 - **Tips-P0b is proposed only** — **not approved** to implement; may be subsumed by Hybrid / Bounded Intelligence slices.
 - **H1b / H1c are proposed only** — **not approved**.
 - **שלב TQ — Testing & Quality Hardening is planned** (post-implementation, before Pilot Readiness) — do **not** start until explicitly approved; keep §6.3 focused tests on every implementation unit.
-- **No active approved implementation task.** Do **not** start Soft Try SoT, further Track A cuts, H1b/H1c, Tips-P0b, Tips overhaul, EI-Pilot, G2 P1, G5 expansion, TQ Hardening, or DB Lucy instructions sync until the user explicitly approves.
-- Decision pending approval: (א) **Push** `f5c5642` / Slice B, (ב) Soft Try SoT / H1b / Tips-P0b / other — see roadmap §7.
+- **No active approved implementation task.** Do **not** start further Track A, H1b/H1c, Tips-P0b, Tips overhaul, EI-Pilot, G2 P1, G5 expansion, TQ Hardening, Kernel/Packs rewrite, or DB Lucy instructions sync until the user explicitly approves.
+- Decision pending approval: (א) **Push** Soft Try SoT / `f5c5642` / `4d68fc9`, (ב) other with new evidence — see roadmap §7.
 
 This rule does **not** replace `architecture.mdc`, `model-understands.mdc`, `product-roles.mdc`, or `security.mdc` — it points to the product/engineering plan those rules sit under.

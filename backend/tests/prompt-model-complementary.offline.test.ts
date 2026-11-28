@@ -112,7 +112,7 @@ describe("S2 OPPORTUNITY complementary ownership", () => {
 
   it("keeps quiet Soft Try without mutate", () => {
     expect(instructions).toMatch(
-      /Soft Try on a quiet turn with no mutate stays the same/,
+      /Soft Try on a quiet turn with no mutate: allowed for capability lists/,
     );
   });
 

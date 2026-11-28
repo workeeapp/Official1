@@ -643,7 +643,7 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** Slice A `f5c5642` סגור. **Track A Slice B** סגור (committed; לא pushed) — registry = SoT ל־VALUE DISCOVERY reply + surface; `LLM.config` §6 מצביע; ESD/fit פעם אחת; §1 Stage A ללא שינוי; offline 10/10. **Prompt Architecture Audit סגור**. **H1b/Tips-P0b לא מאושרים**. **§6.3** בתוקף.
+**שער פעיל:** **Soft Try SoT סגור** (committed; לא pushed) — `SOFT_TRY_OPPORTUNITY_RULE` SoT; G4 Live 6/6; Act 10/10; assembled −24. **עצירה:** אין יחידת Track A נוספת בלי ראיה חדשה. Slice A/B סגורים (לא pushed). Kernel/Packs/thin-schema = **NO-GO**. **H1b/Tips-P0b לא מאושרים**. **§6.3** בתוקף.
 
 **הושלם:**
 
@@ -688,7 +688,7 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 | **Thin Schema Companion** | **Partial** — schema is `LLM.action.json` → `text.format` only (no `tools[]` on main chat); schema still thick (~62k chars; ~35k at `04cfb2e`) with long Hebrew scenario prose |
 | **Per-turn Facts** | **Implemented** — `liveFacts` via `composeTurnContext`; excluded from stored OpenAI conversation (`createLiveFactsResponse` / `store:false`) so history prefix stays cacheable (`llm-client.ts`) |
 | **Hierarchy Kernel > Capability > Examples > Personality** | **Not enforced** — no explicit priority layer; last/loudest rule wins |
-| **Slice A / Track A join dedupe** | **Slice A done** (`f5c5642`); **Slice B done** (VD §6→registry; committed, not pushed); Soft Try SoT / further Track A still open |
+| **Slice A / Track A join dedupe** | **Slice A done** (`f5c5642`); **Slice B done** (`4d68fc9`; VD §6→registry; not pushed); Soft Try SoT / further Track A still open |
 | **Stage 2 FACTS_RULES in instructions** | **Implemented** — rules ride in instructions; fact blocks data-only (`rulesInInstructions`) |
 | **`buildLucyInstructions` single path** | **Implemented** — shared by production + evals (`chat.service.ts`) |
 | **`04cfb2e` DECISION & FOCUS / live domains** | **Landed** — then catalog continued to grow (Soft Try, EI, Voice, missions, …) |
@@ -796,6 +796,28 @@ sendChatMessage (chat.service.ts)
 5. Whether `llm-config.test.ts` substring freezes still block Track A (Oct finding).
 
 **סטטוס:** Audit **סגור**. יישום Track A / Bounded Intelligence slices / H1b / Tips-P0b — **לא מאושרים** עד אישור מוצר מפורש.
+
+### Prompt Architecture Consolidation Plan — (**CLOSED read-only, 2026-11-28**)
+
+**משימה מאושרת:** תוכנית מצטברת בלבד (לא יישום). Guardrails: אין greenfield rewrite; Evidence Before Change; Smallest Useful Change; Incremental Delivery; Stop When Good Enough.
+
+**ורדיקט:** אחרי Slice A/B, **אין** לפתוח תוכנית Kernel/Packs/thin-schema/collapse-extras. היחידה הבאה המוצדקת היחידה = **Soft Try SoT** (כפילות מוכחת: `LLM.config` Soft Try/CHANNEL ~12 אזכורים + runtime `OPPORTUNITY` ~7.3k chars) בסגנון Slice B — ואז **עצירה ומדידה מחדש**. Cache ≠ פתרון ארכיטקטורה.
+
+**מידות post-A/B (vitest assemble):** systemMessage **130,262**; assembled **273,370** (~−2.9k vs pre-A/B ~276k); registry **1× / 3,025**; schema **62,457**; heuristic instr+schema ~**84k** tok/4; provider full-turn עדיין ~**97k** (H1a Live, לא נמדד מחדש ביחידה זו).
+
+**GO (אז):** Soft Try SoT כיחידה יחידה. **NO-GO:** Kernel extract, Capability Packs loader, thin-schema mega-cut, `prompt_behavior_refactor` full collapse, reopen A/B, TQ.
+
+**Artifact:** canvas `prompt-architecture-consolidation.canvas.tsx`.
+
+### Soft Try SoT — (**COMPLETED, 2026-11-28, committed; not pushed**)
+
+**היקף:** `export const SOFT_TRY_OPPORTUNITY_RULE` = SoT ל־CHANNEL SPLIT / G4 / decline-suppress-lift; `LLM.config` Stage D + STRUCTURED LIST HOW + soft-signal → pointers; STRUCTURED LIST BAR/ON APPROVAL/illustration נשמרו. אין PIE/engine/schema/Tips/EI/Act/DB sync.
+
+**מידות:** assembled **273,370 → 273,346** (−24); systemMessage **130,262 → 130,238**.
+
+**ראיות:** offline Soft Try SoT + complementary + registry **17/17**; Live G4 Soft Try **6/6**; Act shopping-intent-persist **10/10**. Tips-phase1 / provider ~97k **לא** הורצו מחדש.
+
+**Stop gate:** **אין** יחידת Track A נוספת עכשיו — החיסכון בטוקנים זניח; הערך היה SoT/conflict. דורש ראיה חדשה לפני near-copy / Kernel / packs.
 
 ### Tips-Audit — Tips & Continuous Onboarding (read-only, 2026-11-28)
 
@@ -1739,7 +1761,7 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - **G5** נשאר נפרד (תחרות משבצת reminder).
 - **NI-P0** נשאר מועמד נפרד לטבעיות — לא מחליף G4.
 
-**החלטה שדורשת אישור מוצר עכשיו:** (א) **Push** `f5c5642` / Slice B, (ב) Soft Try SoT / H1b / Tips-P0b / other, (ג) DB Lucy `Employees.instructions` sync.
+**החלטה שדורשת אישור מוצר עכשיו:** (א) **Push** Soft Try SoT / `f5c5642` / `4d68fc9`, (ב) H1b / Tips-P0b / DB Lucy sync / other — **לא** יחידת Track A נוספת בלי ראיה חדשה.
 
 ### רצף מוצע הבא (לא מאושר — ממתינים לאישור מפורש)
 
@@ -1785,7 +1807,7 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - Common Probe זהה בין הקשרים — אין לדרוש הבדל מלאכותי; Soft Try מותאם כשיש ESD שונה **הוכח ב־G4-P0a**.
 - **Act-first Live עבר** (`shopping-intent-persist` 10/10) — גם כ־Non-regression אחרי G4/G5/NI-P0.
 - External Intelligence: **EI-Audit + EI-P0 סגורים**; EI-Pilot / underuse מדידה / Calendar עדיין פתוחים.
-- NI-Audit + Unified Intelligence + EI-Audit + **NI-B4** + **Tips-*** + **H1a (`9858c80`)** + **Prompt Architecture Audit** סגורים; **§1.3** מתועד; **Track A Slice A (`f5c5642`) + Slice B (local)**; **H1b / Tips-P0b / EI-Pilot / G5 הרחבה** לא מאושרים ליישום.
+- NI-Audit + Unified Intelligence + EI-Audit + **NI-B4** + **Tips-*** + **H1a (`9858c80`)** + **Prompt Architecture Audit** סגורים; **§1.3** מתועד; **Track A Slice A (`f5c5642`) + Slice B (`4d68fc9`)**; **H1b / Tips-P0b / EI-Pilot / G5 הרחבה** לא מאושרים ליישום.
 - **Testing & Quality Hardening (שלב TQ)** מתוכנן אחרי מימושים — עדיין לא Audit תשתיות ולא סשן מקיף; Test Studio לא בבנייה כעת.
 
 ---
