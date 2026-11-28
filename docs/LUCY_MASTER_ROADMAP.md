@@ -3,7 +3,7 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-28 (G4-P0a Soft Try personalization closed; Act-first non-regression re-verified)  
+**עדכון אחרון:** 2026-11-28 (planned milestone: Lucy Testing & Quality Hardening — docs only; post-implementation)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -400,7 +400,31 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 
 אין לסווג כל הצעה כ-Soft Try; יש לזהות את המקור האמיתי שלה.
 
+### שלב TQ — Lucy Testing & Quality Hardening (מתוכנן; לא מאושר עכשיו)
+
+**עיקרון:** ממשיכים בקצב הפיתוח המתוכנן (NI-P0 / G5 / Tips / EI וכו׳ לפי אישור מוצר). במקביל נשמרת משמעת **§6.3** — בדיקות ממוקדות לפי סיכון בכל יחידת מימוש. **אין** לעכב מסלולי מימוש בגלל אבן־דרך זו; **אין** להרחיב יחידות מימוש (כולל G4 שכבר נסגר) «למען» Testing & Quality.
+
+**מיקום ברצף:** אחרי השלמת מסלולי המימוש המתוכננים הרלוונטיים לפיילוט, **ולפני** סגירת **Pilot Readiness (§שלב 6)**. לא המשימה הפעילה הבאה.
+
+**תנאי כניסה (חובה לפי סדר):**
+
+1. מסלולי המימוש המתוכננים לפיילוט הושלמו או הוקפאו במפורש (לא «חצי־דרך»).
+2. **Audit ממוקד של תשתיות הבדיקות** (read-only / docs+inventory) — מה קיים, מה flaky, מה חסר, מה כפול; הבחנת offline / DB / Live / E2E.
+3. רק אחרי ממצאי ה־Audit — הגדרה ואישור מפורש של **סשן Testing & Quality מקיף** (היקף, סוויטות, קריטריוני קבלה).
+4. **אין** להתחיל פיתוח Test Studio או מנגנון בדיקות חדש בלי הצדקה מוכחת מה־Audit; **אין** מערכת בדיקות כפולה.
+
+**מטרות הסשן המקיף (אחרי אישור):**
+
+1. **Comprehensive Regression** — יכולות קיימות; Act (משימות / קניות / רשימות / תזכורות / תיוק); Soft Try / Tips / PIE / proactive; פרטיות והרשאות.
+2. **Production-path Live Testing** — `sendChatMessage` + LLM אמיתי; שיחות מרובות־תורות; הבנה / זיכרון / עדכון / ביצוע / יוזמה / למידה ממשוב; אינטראקציה בין יכולות.
+3. **Test Quality Improvement** — פערי כיסוי; assertions על התנהגות ותוצאה (לא רק «רץ»); צמצום flaky וכפילויות; הבחנת סוגי ראיה; תיעוד ראיות ושחזור כשלים.
+4. **Test Studio — Reassessment & Completion** — לאתר עבודה קודמת ומצב נוכחי; מה קיים / מה תוכנן ולא הושלם; הערכת שימוש לתכנון־הרצה־ניתוח־תיעוד (כולל מרובי־שיחות / Live); המלצה: להשלים כתשתית מרכזית **או** להמשיך בתשתיות הקיימות — בלי לבנות מקבילה.
+
+**כללי ביצוע:** §6.3 נשאר חובה בכל מימוש עד הסשן ואחריו; Push/Deploy נפרדים (§6.1).
+
 ### שלב 6 — Pilot Readiness
+
+**שער קדם:** **שלב TQ (Testing & Quality Hardening)** — אחרי מסלולי המימוש המתוכננים: תחילה Audit תשתיות־בדיקה, אחר כך סשן מקיף מאושר — לפני סגירת מוכנות לפיילוט. ראה שלב TQ לעיל. אינו מעכב מימוש שוטף.
 
 כל הדרישות הבאות הן חלק מתנאי המוכנות לפיילוט:
 
@@ -563,7 +587,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **G4-P0a סגור** (Soft Try personalization + channel split). **§6.3** בתוקף. **אין משימת יישום מאושרת הבאה** — המשימה הבאה = **רק** אחרי אישור מוצר (NI-P0 Voice / G5 / Tips / EI-Audit / אחר).
+**שער פעיל:** **G4-P0a סגור**. **§6.3** בתוקף. **אין משימת יישום מאושרת הבאה** — המשך מימוש לפי אישור מוצר (NI-P0 Voice / G5 / Tips / EI-Audit / אחר). **שלב TQ (Testing & Quality Hardening)** מתוכנן **אחרי** מסלולי המימוש ולפני סגירת Pilot Readiness — **לא להתחיל עכשיו** (גם לא Audit תשתיות־בדיקה / Test Studio) בלי אישור מפורש נפרד.
 
 **הושלם:**
 
@@ -878,7 +902,8 @@ Speaker (web / WhatsApp webhook)
 3. **G4 מותאם (מועמד):** Soft Try personalization + channel split; **גדר מפורשת** ש-B-IMPLICIT-SAVE קניות לא הופך ל-Soft Try; שמירת WIP קיים לסקירה.  
 4. **NI-P0 Voice (מועמד מקביל/אחרי):** שערי טבעיות.  
 5. **G5** Unified Slot.  
-6. Tips/Onboarding → **EI-Audit** → Pilot Readiness.
+6. Tips/Onboarding → **EI-Audit**.  
+7. **שלב TQ — Testing & Quality Hardening** (אחרי מימושים; תחילה Audit תשתיות־בדיקה, אז סשן מקיף מאושר) → **Pilot Readiness**.
 
 Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנת סוג ראיה; §2.1 לא נשבר; אין schema בלי פער מוכח.
 
@@ -896,13 +921,12 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 
 ### רצף מוצע הבא (לא מאושר — ממתינים לאישור מפורש)
 
-1. **G6 / G1 / G2 / NI-Audit / Unified Intelligence Audit** — הושלמו (Audits read-only כמצוין).  
-2. **מועמד יישום (לא מאושר):** G4 מותאם (+ §2.1 Act-first) **או** NI-P0 Voice **או** Act-first regression בלבד — לפי החלטת מוצר אחרי Audit זה.  
-3. **G5** — Unified Proactive Slot / PIE.  
-4. Tips / Continuous Onboarding.  
-5. External Intelligence + Pilot Readiness לפי תלויות קיימות.
+1. **G6 / G1 / G2 / NI-Audit / Unified Intelligence Audit / G4-P0a / Act-first evidence / §6.3** — הושלמו כמצוין ב־§7.  
+2. **מועמד יישום הבא (לא מאושר):** NI-P0 Voice **או** G5 Unified Slot **או** Tips/Onboarding **או** EI-Audit — לפי אישור מוצר.  
+3. המשך מסלולי מימוש מתוכננים לפי תלויות (Tips → EI → …) עם §6.3 בכל יחידה.  
+4. **שלב TQ — Testing & Quality Hardening** (מתוכנן; לא עכשיו): אחרי מימושים → Audit תשתיות־בדיקה → סשן מקיף מאושר (כולל reassessment של Test Studio) → אז סגירת **Pilot Readiness**.
 
-התוכנית מצטברת תחת **Unified Personal Intelligence (§1.1)** — Natural Intelligence / Memory / Soft Try / Tips / Slot / EI הם פנים של אותה מטרה, לא תוכניות מתחרות.
+התוכנית מצטברת תחת **Unified Personal Intelligence (§1.1)** — Natural Intelligence / Memory / Soft Try / Tips / Slot / EI הם פנים של אותה מטרה, לא תוכניות מתחרות. Testing & Quality הוא שער איכות לפני פיילוט — לא מנוע מקביל ולא תחליף ל־§6.3 השוטף.
 
 **אין להתייחס ל-P1.7 או ל-G6 כתחליף לשלבים הבאים.**
 
@@ -937,6 +961,7 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - **Act-first Live עבר** (`shopping-intent-persist` 10/10) — גם כ־Non-regression אחרי G4-P0a.
 - External Intelligence: חסר EI-Audit שימוש מלא.
 - NI-Audit + Unified Intelligence Audit סגורים; **יישום NI-P0 / G5 לא מאושר**.
+- **Testing & Quality Hardening (שלב TQ)** מתוכנן אחרי מימושים — עדיין לא Audit תשתיות ולא סשן מקיף; Test Studio לא בבנייה כעת.
 
 ---
 

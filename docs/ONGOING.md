@@ -4,7 +4,7 @@
 **Not** a parallel product roadmap — vision, stage order, and architecture decisions live only in the master roadmap.  
 **Update rule:** §6.2 — sync on every completed work unit (audit or implementation). Mandatory; no separate user reminder required.
 
-**Last synced:** 2026-11-28 (G4-P0a Soft Try personalization closed; Act-first non-regression re-verified)
+**Last synced:** 2026-11-28 (docs: planned milestone Lucy Testing & Quality Hardening — post-implementation; not started)
 
 ---
 
@@ -29,9 +29,9 @@
 | **Latest relevant product commits** | G4-P0a `9dda0c2`; Act-first suite `c92a7da`; Act-first docs `9469c48`; Unified Intelligence `768de0e` |
 | **In-progress** | *(none)* |
 | **Paused** | *(none for Soft Try — G4-P0a closed)* |
-| **Active gate** | G4-P0a closed; §6.3 in force; **no Soft Try/NI/G5 implementation approved next** |
-| **Blockers** | Unrelated dirty tree must stay out of this commit; push/deploy not approved |
-| **Single next action** | **Await product approval:** NI-P0 Voice, G5 Unified Slot, Tips/Onboarding, or EI-Audit |
+| **Active gate** | G4-P0a closed; §6.3 in force; continue planned implementation only with product approval; **TQ Hardening is planned later — do not start now** |
+| **Blockers** | Unrelated dirty tree must stay out of docs commits; push/deploy not approved |
+| **Single next action** | **Await product approval:** NI-P0 Voice, G5 Unified Slot, Tips/Onboarding, or EI-Audit — **not** Testing & Quality session / Test Studio build |
 
 ---
 
@@ -68,6 +68,20 @@ Report: `backend/scripts/.tmp-g4-soft-try-personalization-live.json`
 
 ---
 
+## Planned later — Testing & Quality Hardening (proposed; not approved to start)
+
+| Field | Value |
+|-------|--------|
+| **Label** | **proposed** |
+| **Canonical** | `docs/LUCY_MASTER_ROADMAP.md` — **שלב TQ** |
+| **When** | After planned implementation paths for pilot; **before** closing Pilot Readiness |
+| **Entry** | (1) implementations done/explicitly frozen → (2) focused test-infra Audit → (3) approve comprehensive session |
+| **Includes** | Comprehensive regression; production-path multi-turn Live; test-quality improvement; Test Studio reassessment (complete **or** keep existing harness — no duplicate stack) |
+| **Does not** | Delay current implementation; expand G4; start Test Studio build now; invent a new test engine without proven need |
+| **Parallel now** | §6.3 focused non-regression on every implementation unit only |
+
+---
+
 ## Permanent engineering rules (pointers)
 
 | Rule | Where |
@@ -83,13 +97,15 @@ Report: `backend/scripts/.tmp-g4-soft-try-personalization-live.json`
 
 1. **NI-P0 Voice** — scored Live naturalness.
 2. **G5** Unified Proactive Slot (reminder-vs-Soft Try arbitration).
-3. Tips/Onboarding → EI-Audit / Pilot Readiness.
+3. Tips/Onboarding → EI-Audit.
+4. **שלב TQ — Testing & Quality Hardening** (later; after implementations; Audit-first) → Pilot Readiness.
 
 ---
 
 ## Do not start without approval
 
 - NI-P0, G5, EI-Audit, Tips overhaul, G2 P1
+- **Testing & Quality Hardening session / test-infra Audit / Test Studio build**
 - Reopening G1 / G2 / G6 without new evidence
 - Push / Deploy
 
@@ -97,5 +113,5 @@ Report: `backend/scripts/.tmp-g4-soft-try-personalization-live.json`
 
 ## Pointers
 
-- Canonical plan: [`docs/LUCY_MASTER_ROADMAP.md`](./LUCY_MASTER_ROADMAP.md) (§2.1, §6.3, §7 G4-P0a)
+- Canonical plan: [`docs/LUCY_MASTER_ROADMAP.md`](./LUCY_MASTER_ROADMAP.md) (§2.1, §6.3, §7, **שלב TQ**, Pilot Readiness)
 - Always-apply gate: [`.cursor/rules/lucy-master-roadmap.mdc`](../.cursor/rules/lucy-master-roadmap.mdc)
