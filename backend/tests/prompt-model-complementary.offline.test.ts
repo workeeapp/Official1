@@ -104,9 +104,12 @@ describe("S2 OPPORTUNITY complementary ownership", () => {
     expect(instructions).not.toMatch(/photographer|employed_parent|persona catalog/i);
   });
 
-  it("keeps tip ladder as system fallback, not model complementary", () => {
-    expect(instructions).toMatch(
-      /not a tip key and not metadata\.tips|AVAILABLE_TIPS \/ tip ladder are system fallback/,
+  it("H1b: tip ladder is model-selected via metadata.tips (not Soft Try / not engine fallback)", () => {
+    expect(instructions).toMatch(/Tip ladder \(H1b\)/);
+    expect(instructions).toMatch(/metadata\.tips/);
+    expect(instructions).toMatch(/engine never invents a tip/);
+    expect(instructions).not.toMatch(
+      /AVAILABLE_TIPS \/ tip ladder are system fallback only/,
     );
   });
 

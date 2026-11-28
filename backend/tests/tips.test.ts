@@ -505,7 +505,11 @@ describe("tips service", () => {
           topic: "reminders",
         },
       ],
-      modelTipKeys: [],
+      modelTipKeys: [
+        "reminders_basic_store",
+        "reminders_basic_ask",
+        "reminders_mid_relative",
+      ],
     });
     expect(first.texts).toEqual(["basic one"]);
 
@@ -530,7 +534,11 @@ describe("tips service", () => {
           topic: "reminders",
         },
       ],
-      modelTipKeys: [],
+      modelTipKeys: [
+        "reminders_basic_store",
+        "reminders_basic_ask",
+        "reminders_mid_relative",
+      ],
     });
     // Still prefer remaining basic (order 501) before mid
     expect(second.texts).toEqual(["basic two"]);
@@ -561,7 +569,11 @@ describe("tips service", () => {
           topic: "reminders",
         },
       ],
-      modelTipKeys: [],
+      modelTipKeys: [
+        "reminders_basic_store",
+        "reminders_basic_ask",
+        "reminders_mid_relative",
+      ],
     });
     expect(third.texts).toEqual(["mid tip"]);
   });
@@ -589,7 +601,7 @@ describe("tips service", () => {
       appliedOps: [
         { area: "lists", op: "add", listType: "shopping", topic: "shopping" },
       ],
-      modelTipKeys: [],
+      modelTipKeys: ["shopping_delete_howto"],
       turnFactItems: [
         { listType: "shopping", op: "add", itemLabel: "חלב", itemKey: "חלב" },
       ],
@@ -658,7 +670,7 @@ describe("tips service", () => {
       appliedOps: [
         { area: "lists", op: "add", listType: "shopping", topic: "shopping" },
       ],
-      modelTipKeys: [],
+      modelTipKeys: ["shopping_dyn"],
       turnFactItems: [
         { listType: "shopping", op: "add", itemLabel: "חלב", itemKey: "חלב" },
       ],
@@ -682,7 +694,7 @@ describe("tips service", () => {
       appliedOps: [
         { area: "lists", op: "add", listType: "shopping", topic: "shopping" },
       ],
-      modelTipKeys: [],
+      modelTipKeys: ["shopping_dyn"],
       turnFactItems: [
         { listType: "shopping", op: "add", itemLabel: "חלב", itemKey: "חלב" },
       ],
@@ -723,7 +735,7 @@ describe("tips service", () => {
       appliedOps: [
         { area: "lists", op: "add", listType: "shopping", topic: "shopping" },
       ],
-      modelTipKeys: [],
+      modelTipKeys: ["shopping_cool"],
     });
     expect(blocked.texts).toEqual([]);
 
@@ -749,7 +761,7 @@ describe("tips service", () => {
       appliedOps: [
         { area: "lists", op: "add", listType: "shopping", topic: "shopping" },
       ],
-      modelTipKeys: [],
+      modelTipKeys: ["shopping_cool"],
     });
     expect(allowed.texts).toEqual(["tip"]);
   });
@@ -961,7 +973,7 @@ describe("tips service", () => {
       appliedOps: [
         { area: "lists", op: "add", listType: "shopping", topic: "shopping" },
       ],
-      modelTipKeys: ["general_weather"],
+      modelTipKeys: ["general_weather", "shopping_basic_add"],
     });
     expect(turn.texts).toEqual(["action tip"]);
     expect(turn.texts).not.toContain("general tip");
@@ -1000,7 +1012,7 @@ describe("tips service", () => {
         { area: "lists", op: "add", listType: "shopping", topic: "shopping" },
         { area: "lists", op: "add", listType: "tasks", topic: "tasks" },
       ],
-      modelTipKeys: [],
+      modelTipKeys: ["shopping_basic_add", "tasks_basic_add"],
     });
     expect(turn.texts).toHaveLength(1);
     expect(turn.texts[0]).toBe("shop tip");
@@ -1194,7 +1206,7 @@ describe("tips service", () => {
     );
     expect(shownKeys).not.toContain("general_market");
     expect(shownKeys).not.toContain("general_routes");
-    expect(shownKeys).not.toContain("shopping_basic_add");
+    expect(shownKeys).toContain("shopping_basic_add"); /* H1b */
 
     const generalShown = shownKeys.filter((key) =>
       allTips.some((tip) => tip.key === key && tip.triggerKind === "general"),
@@ -1245,7 +1257,7 @@ describe("tips service", () => {
       appliedOps: [
         { area: "lists", op: "add", listType: "shopping", topic: "shopping" },
       ],
-      modelTipKeys: ["general_weather"],
+      modelTipKeys: ["general_weather", "shopping_basic_add"],
     });
     expect(actionWins.texts).toEqual(["shop ladder"]);
 
@@ -1289,7 +1301,7 @@ describe("sendTipForUser", () => {
   beforeEach(() => {
     tipFindFirst.mockReset();
     sendWhatsAppText.mockReset();
-    sendWhatsAppText.mockResolvedValue({ ok: true });
+    sendWhatsAppText.mockResolvedValue("sent");
   });
 
   afterEach(() => {
@@ -1320,7 +1332,6 @@ describe("sendTipForUser", () => {
     expect(sendWhatsAppText).toHaveBeenCalledWith(
       "972544365812",
       "Preview tip",
-      { ignoreSession: true },
     );
   });
 
@@ -1335,7 +1346,6 @@ describe("sendTipForUser", () => {
     expect(sendWhatsAppText).toHaveBeenCalledWith(
       "972544365812",
       "תמחקי את חלב",
-      { ignoreSession: true },
     );
   });
 
@@ -1571,7 +1581,7 @@ describe("Stage B contextual next-action tips", () => {
       await hasEligibleTipCandidateForTurn({
         ...basePick,
         appliedOps: ops,
-        modelTipKeys: [],
+        modelTipKeys: ["shopping_adv_share", "shopping_basic_add"],
         ...facts,
         contextualGates: { hasHouseholdPeer: true },
       }),
@@ -1581,21 +1591,31 @@ describe("Stage B contextual next-action tips", () => {
       await hasEligibleTipCandidateForTurn({
         ...basePick,
         appliedOps: ops,
-        modelTipKeys: [],
+        modelTipKeys: ["shopping_basic_add"],
         ...facts,
         contextualGates: { hasHouseholdPeer: false },
       }),
-    ).toBe(true); // how-to shopping_basic_add still eligible without peer
+    ).toBe(true); // how-to when model selects it
+
+    expect(
+      await hasEligibleTipCandidateForTurn({
+        ...basePick,
+        appliedOps: ops,
+        modelTipKeys: [],
+        ...facts,
+        contextualGates: { hasHouseholdPeer: true },
+      }),
+    ).toBe(false); // H1b silence — no complementary auto-pick
 
     const emitted = await resolveAndRecordTipsForTurn({
       ...basePick,
       appliedOps: ops,
-      modelTipKeys: [],
+      modelTipKeys: ["shopping_adv_share", "shopping_basic_add"],
       ...facts,
       contextualGates: { hasHouseholdPeer: true },
       recordProgress: false,
     });
-    // Prefer complementary share tip over how-to when peer present.
+    // Prefer complementary among model-selected keys when peer present.
     expect(emitted.tipKeys).toEqual(["shopping_adv_share"]);
     expect(emitted.texts[0]).toContain("חלב");
     expect(emitted.texts[0]).toMatch(/\?/);
@@ -1626,7 +1646,7 @@ describe("Stage B contextual next-action tips", () => {
       await hasEligibleTipCandidateForTurn({
         ...basePick,
         appliedOps: ops,
-        modelTipKeys: [],
+        modelTipKeys: ["tasks_mid_when"],
         ...facts,
         contextualGates: { undatedTaskAdded: false },
       }),
@@ -1635,7 +1655,7 @@ describe("Stage B contextual next-action tips", () => {
     const turn = await resolveAndRecordTipsForTurn({
       ...basePick,
       appliedOps: ops,
-      modelTipKeys: [],
+      modelTipKeys: ["tasks_mid_when"],
       ...facts,
       contextualGates: { undatedTaskAdded: true },
       recordProgress: false,
@@ -1672,7 +1692,7 @@ describe("Stage B contextual next-action tips", () => {
       await hasEligibleTipCandidateForTurn({
         ...basePick,
         appliedOps: ops,
-        modelTipKeys: [],
+        modelTipKeys: ["reminders_adv_repeat"],
         ...facts,
         contextualGates: { nonRecurringReminderAdded: false },
       }),
@@ -1681,7 +1701,7 @@ describe("Stage B contextual next-action tips", () => {
     const turn = await resolveAndRecordTipsForTurn({
       ...basePick,
       appliedOps: ops,
-      modelTipKeys: [],
+      modelTipKeys: ["reminders_adv_repeat"],
       ...facts,
       contextualGates: { nonRecurringReminderAdded: true },
       recordProgress: false,
@@ -1717,7 +1737,7 @@ describe("Stage B contextual next-action tips", () => {
       await hasEligibleTipCandidateForTurn({
         ...basePick,
         appliedOps: ops,
-        modelTipKeys: [],
+        modelTipKeys: ["directory_mid_send"],
         tipExtraFacts: { assignee_name: null },
         contextualGates: { directoryContactName: null },
       }),
@@ -1726,7 +1746,7 @@ describe("Stage B contextual next-action tips", () => {
     const turn = await resolveAndRecordTipsForTurn({
       ...basePick,
       appliedOps: ops,
-      modelTipKeys: [],
+      modelTipKeys: ["directory_mid_send"],
       tipExtraFacts: { assignee_name: "מיכל" },
       contextualGates: { directoryContactName: "מיכל" },
       recordProgress: false,
@@ -1761,7 +1781,7 @@ describe("Stage B contextual next-action tips", () => {
             topic: "shopping",
           },
         ],
-        modelTipKeys: [],
+        modelTipKeys: ["shopping_mid_bought"],
         tipExtraFacts: { item_label: "חלב" },
         contextualGates: { hasHouseholdPeer: true },
       }),
@@ -1792,7 +1812,7 @@ describe("Stage B contextual next-action tips", () => {
             topic: "shopping",
           },
         ],
-        modelTipKeys: [],
+        modelTipKeys: ["shopping_mid_qty"],
         tipExtraFacts: { item_label: "חלב" },
         contextualGates: { hasHouseholdPeer: true },
       }),
@@ -1897,7 +1917,7 @@ describe("Stage B contextual next-action tips", () => {
             topic: "shopping",
           },
         ],
-        modelTipKeys: [],
+        modelTipKeys: ["shopping_adv_share"],
         tipExtraFacts: { item_label: "חלב" },
         contextualGates: { hasHouseholdPeer: true },
       }),
@@ -1973,7 +1993,7 @@ describe("Stage B contextual next-action tips", () => {
           topic: "shopping" as const,
         },
       ],
-      modelTipKeys: [] as string[],
+      modelTipKeys: ["shopping_adv_share"] as string[],
       tipExtraFacts: { item_label: "חלב" },
       contextualGates: { hasHouseholdPeer: true },
     };
@@ -2025,7 +2045,7 @@ describe("Stage B contextual next-action tips", () => {
           topic: "shopping",
         },
       ],
-      modelTipKeys: [],
+      modelTipKeys: ["shopping_adv_share", "shopping_generic_qty_ask"],
       tipExtraFacts: { item_label: "חלב" },
       contextualGates: { hasHouseholdPeer: true },
       recordProgress: false,
@@ -2057,7 +2077,7 @@ describe("Stage B contextual next-action tips", () => {
           topic: "shopping",
         },
       ],
-      modelTipKeys: [],
+      modelTipKeys: ["shopping_generic_qty_ask"],
       tipExtraFacts: { item_label: "חלב" },
       contextualGates: { hasHouseholdPeer: true },
       recordProgress: false,

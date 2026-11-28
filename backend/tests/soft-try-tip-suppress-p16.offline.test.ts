@@ -203,7 +203,8 @@ describe("P1.6 tip picker honors soft:{capability}", () => {
     requireNextStep: true as const,
     prospectOnboarding: { enabled: false, inboundTurnCount: 1 },
     appliedOps: [shoppingAddOp],
-    modelTipKeys: [] as string[],
+    // H1b: tip peek requires model-selected keys (no complementary auto-pick).
+    modelTipKeys: ["shopping_adv_share"] as string[],
     tipExtraFacts: { item_label: "חלב" },
     contextualGates: { hasHouseholdPeer: true },
   };
@@ -237,6 +238,7 @@ describe("P1.6 tip picker honors soft:{capability}", () => {
     expect(
       await hasEligibleTipCandidateForTurn({
         ...basePick,
+        modelTipKeys: ["shopping_mid_qty"],
         suppressKeys: new Set([softTryOpportunityKey("share")]),
       }),
     ).toBe(true);
@@ -251,6 +253,22 @@ describe("P1.6 tip picker honors soft:{capability}", () => {
       }),
     ]);
     expect(await hasEligibleTipCandidateForTurn(basePick)).toBe(true);
+  });
+
+  it("H1b silence: empty modelTipKeys → Share tip not eligible even without suppress", async () => {
+    tipFindMany.mockResolvedValue([
+      tipRow({
+        id: "share-adv",
+        key: "shopping_adv_share",
+        text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
+      }),
+    ]);
+    expect(
+      await hasEligibleTipCandidateForTurn({
+        ...basePick,
+        modelTipKeys: [],
+      }),
+    ).toBe(false);
   });
 
   it("soft:reminders blocks reminder tip; Share tip stays eligible", async () => {
@@ -277,6 +295,7 @@ describe("P1.6 tip picker honors soft:{capability}", () => {
     expect(
       await hasEligibleTipCandidateForTurn({
         ...basePick,
+        modelTipKeys: ["shopping_adv_share", "reminders_adv_repeat"],
         suppressKeys: new Set([softTryOpportunityKey("reminders")]),
       }),
     ).toBe(true);

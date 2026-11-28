@@ -24,11 +24,15 @@ Do **not** invent separate mechanisms, profiles, or duplicated info layers for I
 
 ## Model = Contextual Intelligence
 
-The model understands the speaker and the real conversation: context, actual usage, familiarity with Lucy’s capabilities, prior attempts, preferences, and reactions. It judges **what** might help, **when** and **how** to offer it — and when to **offer nothing**. Product decisions and offers live in prompts + ACTION / metadata; the server does not re-interpret free text to invent help.
+The model understands the speaker and the real conversation: context, actual usage, familiarity with Lucy’s capabilities, prior attempts, preferences, and reactions. It judges **what** might help, **when** and **how** to offer it — and when to **offer nothing**. It may emit a **declarative multi-capability ACTION** in one turn. It interprets apply outcomes on **later turns** from injected facts (ESD / OPEN_JOBS / missions) — not via a same-turn re-loop. Product decisions live in prompts + ACTION / metadata; the server does not re-interpret free text to invent help.
+
+## Orchestration Runtime = Deterministic Coordination
+
+`sendChatMessage` apply order, nested/FK linking, consult/handoff hops, and authz gates coordinate execution mechanically. This is **not** a second contextual intelligence, planner, or recommendation engine. Do not add a general Workflow/Orchestrator layer without proven gap evidence (roadmap §2 / Multi-Capability Orchestration Audit).
 
 ## PIE = Timing & Arbitration
 
-PIE owns timing, cadence, priority, suppression, and preventing colliding or redundant initiatives in a turn. It arbitrates among candidates the system already produced. It does **not** replace the model’s contextual understanding or invent product meaning from the utterance.
+PIE owns timing, cadence, priority, suppression, and preventing colliding or redundant initiatives in a turn. It arbitrates among candidates the system already produced. It does **not** replace the model’s contextual understanding, invent product meaning from the utterance, or own general multi-step task orchestration.
 
 ## Backend = Truth & Enforcement
 
@@ -36,7 +40,7 @@ The backend owns facts, persisted state, capability availability, permissions, c
 
 ## Tips = Supporting Mechanism
 
-Tip catalogs, mappings, and complementary next-step candidates are **aids**. They feed or follow model/PIE decisions. They are not a substitute for the model’s contextual judgment, and must not become a capability brochure or engine-driven intent parser.
+Tip catalogs, mappings, and complementary next-step candidates are **aids**. They feed or follow model/PIE decisions. They are not a substitute for the model’s contextual judgment, and must not become a capability brochure, engine-driven intent parser, or **independent complementary auto-pick when the model is silent** (silence is valid; see roadmap §1.1 / §2 / H1b revised).
 
 ## Simplicity First
 
@@ -46,9 +50,11 @@ Do not add rules, state, mappings, or layers without a proven need. Prefer exhau
 
 | Need | Put it in |
 |------|-----------|
-| What the user means / whether to offer help | Model |
+| What the user means / whether to offer help / multi-capability plan | Model |
+| Deterministic apply order / linking / hops | Orchestration Runtime |
 | Whether this turn may show an initiative / which one wins | PIE |
 | What is true, allowed, or already applied | Backend |
 | Catalog / complementary candidate text | Tips (support only) |
 | Initial vs Ongoing as separate engines / profiles / memory stacks | **Forbidden** — same intelligence, stage only |
+| New general Planner/Workflow engine | **Forbidden** without proven gap — reuse ACTION + apply order + Missions |
 | Fix offers/response by server NL regex / scrubbing prose | **Forbidden** — see Model → Action → Engine (No Server-Side Language Logic) |

@@ -1051,9 +1051,10 @@ function pickSortedTip(
 
 /**
  * Resolve which tip texts to append this turn and bump progress.
- * Action, then model-kind keys; seeded general only when model selects an
- * eligible key (no automatic general fallback). At most one tip.
- * Dynamic tips: compose from tip.text + turn FACTS; fail/empty → skip (no progress).
+ * H1b: model is sole tip selector — action / model / general tips emit only when
+ * their key is in modelTipKeys and still passes eligibility + apply match.
+ * No complementary auto-pick; no web_lookup_followup auto-pick without a key.
+ * At most one tip. Dynamic tips: compose from tip.text + turn FACTS; fail → skip.
  */
 const PROSPECT_ONBOARD_TIP_PREFIX = "prospect_onboard_";
 
@@ -1142,9 +1143,17 @@ async function pickTipCandidateForTurn(
     return !tipBlockedBySoftTrySuppress(tip.key, input.suppressKeys);
   };
 
+  const modelKeys = new Set(
+    input.modelTipKeys.map((key) => key.trim()).filter(Boolean),
+  );
+
   const contextual: Tip[] = [];
+  // H1b: action tips require an explicit model key (no complementary auto-pick).
   for (const tip of eligible) {
     if (tip.triggerKind !== "action") {
+      continue;
+    }
+    if (!modelKeys.has(tip.key)) {
       continue;
     }
     if (!tipEligibleByQuotaAndCooldown(tip, showCountByTip, lastShownByTip, now)) {
@@ -1165,9 +1174,6 @@ async function pickTipCandidateForTurn(
     contextual.push(tip);
   }
 
-  const modelKeys = new Set(
-    input.modelTipKeys.map((key) => key.trim()).filter(Boolean),
-  );
   for (const tip of eligible) {
     if (tip.triggerKind !== "model") {
       continue;
@@ -1195,6 +1201,7 @@ async function pickTipCandidateForTurn(
     input.tipExtraFacts,
   );
 
+  // Rank among model-selected keys only (never invent a tip the model omitted).
   const preferComplementary = input.appliedOps.length > 0;
   const contextualFiltered = contextual.filter(
     (tip) =>
@@ -1242,34 +1249,8 @@ async function pickTipCandidateForTurn(
     chosen = pickSortedTip(generals, false);
   }
 
-  if (!chosen && facts.search_topic?.trim()) {
-    const webTips: Tip[] = [];
-    for (const tip of eligible) {
-      if (tip.key !== "web_lookup_followup") {
-        continue;
-      }
-      if (
-        !tipEligibleByQuotaAndCooldown(tip, showCountByTip, lastShownByTip, now)
-      ) {
-        continue;
-      }
-      if (tipSuppressedByCapability(tip, familiarityById)) {
-        continue;
-      }
-      if (!tipAllowedBySuppress(tip)) {
-        continue;
-      }
-      if (!tipTemplateReadyForEmit(tip, facts)) {
-        continue;
-      }
-      webTips.push(tip);
-    }
-    chosen = pickSortedTip(webTips, false);
-  }
-
-  // Tips-P0a: when product enables prospectOnboarding, auto-pick works even
-  // under requireNextStep (keys allowed via allowProspectOnboard). Chat keeps
-  // enabled:false — do not flip that without a separate approval.
+  // Prospect onboard auto-pick remains gated on prospectOnboarding.enabled
+  // (chat keeps enabled:false). Still requires no silent member complementary.
   if (
     !chosen &&
     input.prospectOnboarding?.enabled &&
@@ -1368,9 +1349,9 @@ export async function resolveAndRecordTipsForTurn(input: TipPickInput & {
 
 /**
  * Remaining tips the speaker may still receive (for AVAILABLE_TIPS).
- * Lists model-kind and general tips that pass the same eligibility gates as
- * recording (shared tip universe + tipFullyEligibleForKeyPick). Listing is
- * optional — the model need not emit any key.
+ * H1b: lists action + model + general tips that pass eligibility
+ * (tipFullyEligibleForKeyPick + next-step gates). Model may emit a key in
+ * metadata.tips; omit/[] when none fit. Engine never auto-picks on silence.
  */
 export async function formatAvailableTipsContext(input: {
   userId: string;
@@ -1433,7 +1414,9 @@ export async function formatAvailableTipsContext(input: {
   const keyToTipId = new Map(eligible.map((tip) => [tip.key, tip.id] as const));
   const remaining = eligible.filter(
     (tip) =>
-      (tip.triggerKind === "model" || tip.triggerKind === "general") &&
+      (tip.triggerKind === "action" ||
+        tip.triggerKind === "model" ||
+        tip.triggerKind === "general") &&
       tipFullyEligibleForKeyPick(
         tip,
         eligible,
@@ -1448,7 +1431,7 @@ export async function formatAvailableTipsContext(input: {
     return "";
   }
   return [
-    "AVAILABLE_TIPS (optional). Match this turn's chat to a tip's catalog text only when it naturally fits — then emit that key in metadata.tips. Omit metadata.tips / use [] when none fit. Never invent keys or rewrite tip copy in responses. Engine appends catalog tip text (static or FACTS-grounded). Listing a tip does not require emitting it:",
+    "AVAILABLE_TIPS (optional). You are the sole tip selector: when a listed tip truly helps THIS turn (and Soft Try is not the better channel), emit that key in metadata.tips. Omit metadata.tips / use [] when none fit — silence is valid; the engine never invents a tip. Never invent keys or rewrite tip copy in responses. Engine appends catalog tip text (static or FACTS-grounded) only for a key you emitted that still passes eligibility. Listing a tip does not require emitting it:",
     ...remaining.map((tip) => {
       const body = tip.text.trim().replace(/\s+/g, " ");
       const mode = tipOutputMode(tip);

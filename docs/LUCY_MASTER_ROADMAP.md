@@ -3,7 +3,7 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-28 (**Prompt Architecture & Token Efficiency Audit** CLOSED read-only; §1.3 Bounded Intelligence; H1a `9858c80`)  
+**עדכון אחרון:** 2026-11-28 (**H1b revised no-fallback COMPLETED** — offline evidence; local commit; **not pushed**; Orch-Outcome-P0 / PostSave→SoftTry still proposed)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence** / **Unified Personalized Interaction Intelligence** / **Bounded Intelligence Architecture**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -32,6 +32,8 @@ Lucy **אינה** אוסף יכולות מנותקות. היא פועלת כעו
 | 6 | **Learn** | להתאים לפי קבלה, דחייה, תיקונים, התנהגות ונסיבות משתנות |
 
 Conversational Intelligence, Natural Intelligence, Memory Evolution, Soft Try, Tips, Discovery, PIE ו-External Intelligence הם **פנים של אותה מטרה** — לא תוכניות מקבילות שמתחרות זו בזו.
+
+**אינטליגנציה אחת + מנועי יכולת (לא מוחות מתחרים):** אינטליגנציה הקשרית אחת (המודל) מבינה את הדובר, מעריכה הקשר רלוונטי, ומחליטה איך לוסי תעזור — Act / Soft Try / Tip / יכולת אחרת / שאלה / הסבר / **שתיקה** — כולל **תכנון דקלרטיבי של מספר יכולות ב־ACTION אחד**. מנועים מתמחים מספקים קטלוג/מצב/אילוץ/ביצוע דומיין — **לא** מפרשים את המשתמש ולא מחליטים המלצות. **Orchestration Runtime** (סדר apply דטרמיניסטי ב־`sendChatMessage`) מתאם ביצוע — **לא** אינטליגנציה הקשרית שנייה. **שתיקה תקפה** — אין fallback recommendation. PIE = תזמון/משבצת יוזמה (לא orchestration כללי); Backend = עובדות/הרשאות/אכיפה. ראה §1.2 / §2 / §7 Alignment + Multi-Capability Orchestration.
 
 היא צריכה:
 
@@ -67,22 +69,22 @@ Lucy מתאימה ברציפות **איך** היא מבינה, מתקשרת, מ�
 
 **חל על:** Conversational Intelligence · Memory/ESD/Filing · Tips & Continuous Onboarding · Soft Try / Proactive · Tasks/workflows · Reminders · Shopping/Lists · External Intelligence · וכל יכולת קיימת/עתידית רלוונטית.
 
-**ארכיטקטורה (שימור — לא מנוע חדש):** Model = הבנה / רלוונטיות / רמה / איך; Memory/context (ESD, HELP_MEMORY, TipProgress, IO, InitiativePreference) = ידע והיכרות; PIE = תזמון / cadence / משבצת יוזמה; Capability services = התנהגות דומיין; Backend = עובדות / הרשאות / אכיפה / ביצוע. **Reuse before build.** פרסונליזציה **לעולם לא** עוקפת הרשאת משתמש או אכיפת Backend. DDA / Stateless Intelligence·Stateful Reality / G6 privacy נשארים.
+**ארכיטקטורה (שימור — לא מנוע חדש):** Model = הבנה / תכנון דקלרטיבי רב־יכולות / רלוונטיות / רמה / איך / בחירת ערוץ (Act · Soft Try · Tip · ask · silence) / פרשנות תוצאות **בתור הבא** מ־ESD; Memory/context = ידע והיכרות; **Orchestration Runtime** = סדר apply דטרמיניסטי + קישורי FK/nested + gates — **לא** planner/recommendation; PIE = תזמון / cadence / משבצת יוזמה **בלבד**; Capability engines = דומיין; Backend = עובדות / הרשאות / אכיפה. **שתיקה = החלטה** — אין complementary fallback. **Reuse before build.** DDA / G6 privacy נשארים.
 
 #### מיפוי ליכולות שכבר הושלמו (alignment — לא redesign)
 
 | אחריות §1.2 | סיווג | מה כבר קיים (ראיה / מנגנון) | פער אמיתי (אם יש) |
 |-------------|--------|------------------------------|-------------------|
-| **Relevance** | **Implemented (חלקי מוכח)** | שתיקה כברירת מחדל Soft Try; PIE חוסם יוזמה כפולה; Tips אחרי P0a emitable רק כשמתאים; NI «מתי להקשיב» | Tips עדיין לא בוחר לפי ESD/צרכים מתמשכים → **Tips-P0b מוצע** |
+| **Relevance** | **Partial** | Soft Try: model `opportunity` + engine validate; PIE חוסם כפילות; NI «מתי להקשיב» | **Tips:** complementary auto-pick ב־engine כשהמודל שותק (ממצא Alignment Audit) → **H1b revised (no-fallback)** |
 | **Timing** | **Implemented** | G5-P0a משבצת אחת; cadence; Quiet; reminder≻tip; Soft Try preference peer | הרחבות Discovery/EI ל־slot — מוצע בלבד |
-| **Personalization** | **Partial** | G4 Soft Try מ־ESD; G1/G2 filings+lifecycle; NI-B4 שרשרת רב־תורית; HELP_MEMORY familiarity | Tips לא ESD-aware (Tips-P0b-Audit); NI-B4 #1 new↔veteran PARTIAL; Hybrid Decision מוצע |
+| **Personalization** | **Partial** | G4 Soft Try מ־ESD; G1/G2; NI-B4; HELP_MEMORY; H1a CK | Tips pick עדיין engine-led; **H1b no-fallback מוצע**; Tips-P0b engine = **NO-GO**; NI-B4 #1 PARTIAL |
 | **Level** | **Partial** | Familiarity tried/using מדכא soft-try/action tips; tier ladder קיים אך חלש | אין רמת הצעה דינמית לפי familiarity ביכולת; אין תווית גלובלית (נכון לשמר) |
-| **Interaction** | **Partial / Implemented לפי ערוץ** | Model בוחר Soft Try vs tip vs ask vs Act; NI-P0 Voice; channel split Soft Try∉response | ערוצי Tips/Soft Try יושרו ב־P0a; הרחבת «demonstrate/explain» מעבר לקטלוג — פער / Hybrid |
-| **Learning** | **Partial** | TipProgress; IO tip:/soft: suppress; familiarity; G1 soft signals; כן/לא ל־reminder/FI | למידת טיפים מ־accept/ignore עדיין צרה; ESD-driven progression → P0b / Hybrid |
+| **Interaction** | **Partial** | Soft Try model-led; Act model-led; channel split Soft Try∉response; NI-P0 Voice | Tip channel **לא** model-led בפועל (action tips); post-save reminder offer engine-authored (פער נפרד) |
+| **Learning** | **Partial** | TipProgress; IO tip:/soft: suppress; familiarity; G1 soft signals | למידת tip-accept צרה; לא חוסם H1b |
 
-**לא נפתחים מחדש בלי ראיה סותרת:** G1/G2 · G4 · G5 · NI-P0 · EI-P0 · NI-B4-P0 · G6 · Act-first · Tips-P0a (`a95a54c`) · Tips-P0b-Audit · DDA / הרשאות.
+**לא נפתחים מחדש בלי ראיה סותרת:** G1/G2 · G4 · G5 · NI-P0 · EI-P0 · NI-B4-P0 · G6 · Act-first · Tips-P0a (`a95a54c`) · Tips-P0b-Audit · Soft Try SoT · Track A · DDA / הרשאות.
 
-**רצף מוצע תחת העקרון (לא אישור יישום):** Prompt Architecture Audit (**סגור**) → **Track A / Slice A dedupe** → thin-schema / packs / H1b / Tips-P0b לפי פערים → P1/P2 → TQ → Pilot. ראה §7.
+**רצף מוצע תחת העקרון (לא אישור יישום):** … Soft Try SoT / UPI Resume / **Unified Intelligence Alignment** (**סגורים**) → **H1b revised (no complementary fallback)** → P1/P2 לפי פערים → TQ → Pilot. Tips-P0b engine picker = **NO-GO**. ראה §7.
 
 ### 1.3 Bounded Intelligence Architecture (עקרון ארכיטקטורה מחייב חוצה־יכולות)
 
@@ -93,7 +95,7 @@ Lucy מתאימה ברציפות **איך** היא מבינה, מתקשרת, מ�
 | רכיב | דרישה |
 |------|--------|
 | **Core Instructions** | קטנות ויציבות — חוזה מוצר, זהות, Model→ACTION→Engine, אבטחה/הרשאות, כללי ליבה שלא משתנים בכל יכולת חדשה |
-| **Context by relevance** | ESD / HELP_MEMORY / CK / יוזמה / עובדות חיות נטענים **לפי רלוונטיות לתור** — לא «הכל תמיד» |
+| **Context by relevance** | ESD / HELP_MEMORY / CK / יוזמה / עובדות חיות נטענים **לפי רלוונטיות לתור** — לא «הכל תמיד». **פער מאומת (Alignment Audit):** ESD/Contacts/TEAM_SCHEDULES כיום **full dump תמיד** ב־`composeTurnContext`; HELP_MEMORY/CK/AVAILABLE_TIPS/OPEN_JOBS מותנים בתוכן — לא retrieval לפי נושא |
 | **Modular Capability Knowledge** | ידע יכולות מודולרי (כמו H1a CK) — לא קטלוג טיפים שלם ולא העתקת כללי דומיין לתוך הליבה |
 | **Specialized instructions on demand** | הוראות דומיין/EI/חיבורים נטענות **רק כשנדרשות** לתור או ליכולת הפעילה |
 | **One authoritative source per rule** | מקור סמכות אחד לכל כלל — בלי שכפול בין LLM.config / extras / CK / Tips / prompts שמייצרים התנגשויות |
@@ -110,20 +112,22 @@ Lucy מתאימה ברציפות **איך** היא מבינה, מתקשרת, מ�
 
 ## 2. עקרונות ארכיטקטורה מחייבים
 
-1. **המודל:** אחראי להבנת ההקשר, זיהוי הצורך, הלמידה, השיפוט האישי וההחלטה אם ואיך להציע עזרה.
-2. **PIE:** אחראי לתזמון, תדירות, Quiet Hours, תיאום בין יוזמות ובחירת משבצת יוזמה אחת.
-3. **Backend:** אחראי לעובדות מקור, הרשאות, הסכמות, זכאות, אכיפת חסימות, תזמון, ביצוע ושליחה.
-4. **Memory / Capability Evidence:** מספקים תמונה מצטברת של המשתמש, המידע שנשמר והיכולות שהוא מכיר או ניסה.
-5. **Tips וקטלוגים:** מספקים מידע למודל, אך אינם מחליפים את שיקול הדעת שלו.
-6. **External Intelligence:** ליבת מוצר מחייבת — שימוש חכם ב-APIs מחוברים ובמודיעין רשת מעבר למה שנאמר או נשמר פנימית. **UWM הוא מקור אחד** בתוך היכולת הזו, לא כל היכולת ולא מנוע יוזמה נפרד.
-7. **אין כפילות:** אין ליצור מנגנונים מקבילים לאחריות שכבר קיימת במערכת (כולל לא לבנות תשתית Lookup/Compose/Watch חלופית).
-8. **Reuse before build:** להעדיף EmployeeFiling/ESD, HELP_MEMORY, InteractionOpportunity, InitiativePreference, PIE, Prompt, ואת מנגנוני live ACTION / External Lookup / Compose / Cache / UWM הקיימים.
-9. **Generic by design:** אין לוגיקה ייעודית לפרסונות מסוימות. צלמת, הורה עובד, סטודנט או בעל עסק הם תרחישי בדיקה בלבד. המוצר חייב לעבוד עבור משתמשים ונסיבות שלא הכרנו מראש.
-10. **Evidence before architecture:** אין להוסיף טבלאות, מנועי זיכרון, מנגנוני המלצה או תשתיות Retrieval חדשות ללא Audit והוכחה שהמנגנונים הקיימים אינם מספיקים.
-11. **Provenance & confirmation:** להבחין בין עובדה מאומתת ממקור חיצוני לבין מידע לא ודאי; לכבד הרשאות/הסכמה/גבולות שירות; לא לטעון שפעולה חיצונית בוצעה בלי אישור Backend.
-12. **Unified Personal Intelligence:** כל עבודת Lucy נמדדת מול §1.1 — חיבור Understand→Remember→Know state→Act→Proactive→Learn במנגנונים הקיימים, לא כשכבות מקבילות.
-13. **Unified Personalized Interaction Intelligence (§1.2):** Relevance / Timing / Personalization / Level / Interaction / Learning — עקרון רוחבי תחת §1.1; Tips אינו הבעלים; אין מנוע/פרופיל/זיכרון מקביל בלי ראיית פער.
-14. **Bounded Intelligence Architecture (§1.3):** גידול אינטליגנציה בלי צמיחת prompt בלתי־מוגבלת; ליבה יציבה; הקשר/ידע/הוראות מודולריים לפי רלוונטיות; מקור סמכות אחד לכלל; תקציבים ומדדי token/עלות מדידים; cache לא מחליף פשטות; אופטימיזציה לא על חשבון Act/privacy/authz/איכות.
+1. **המודל (אינטליגנציה הקשרית האחת):** אחראי להבנת ההקשר, זיהוי הצורך, **תכנון דקלרטיבי של יכולת אחת או כמה** ב־ACTION/metadata, השיפוט האישי, וההחלטה **אם ואיך** לעזור — Act / Soft Try / Tip / יכולת אחרת / שאלה / הסבר / **שתיקה**; ופרשנות תוצאות בתורות הבאים מ־facts. אין מנוע שני שמחליף החלטה זו.
+2. **Orchestration Runtime (דטרמיניסטי):** מתאם ביצוע מכני בתוך `sendChatMessage` — סדר apply קבוע, קישורי nested/FK, consult/handoff hops, gates. **אינו** מפרש צורך, לא מתכנן מחדש הקשרית, ולא ממציא המלצות. אין Planner/Workflow engine כללי מעבר לכך (Missions = מסלול async נפרד לתוכניות ארוכות).
+3. **PIE:** תזמון, תדירות, Quiet Hours, תיאום בין יוזמות ומשבצת אחת. **אינו** orchestration כללי של משימות רב־שלבים ואינו ממציא המלצה.
+4. **Backend:** עובדות מקור, הרשאות, הסכמות, זכאות, אכיפת חסימות, תזמון, ביצוע ושליחה. אכיפה דטרמיניסטית ≠ אינטליגנציה מתחרה.
+5. **Memory / Capability Evidence:** תמונה מצטברת כ־facts למודל — לא מנוע המלצות.
+6. **מנועי יכולת (Tips / Tasks / Reminders / Soft Try-IO / EI…):** קטלוג, מצב, אילוצים טכניים וביצוע lifecycle. **אינם** מפרשים את המשתמש ולא בוחרים המלצה כשהמודל שתק.
+7. **שתיקה תקפה / אין fallback intelligence:** אין complementary auto-pick / recommendation engine כשהמודל שתק. בחירה לא־זמינה → fail-safe; PIE/Backend שומרים אכיפה.
+8. **External Intelligence:** ליבת מוצר מחייבת — APIs מחוברים ומודיעין רשת. **UWM מקור אחד**. בחירת lookup = מודל; ביצוע = engine.
+9. **אין כפילות:** אין מנגנונים מקבילים (כולל לא Planner/Orchestrator כללי חדש, לא Lookup/Compose חלופי, לא recommendation engine).
+10. **Reuse before build:** EmployeeFiling/ESD, HELP_MEMORY, IO, InitiativePreference, PIE, Prompt, live ACTION / Lookup / Compose / Cache / UWM, וסדר apply + ApplyResult הקיימים.
+11. **Generic by design:** אין לוגיקה לפרסונות. תרחישי בדיקה בלבד.
+12. **Evidence before architecture:** אין טבלאות / מנועי זיכרון / המלצה / Retrieval / Workflow engine חדשים בלי Audit והוכחת פער.
+13. **Provenance & confirmation:** עובדה מאומתת vs לא ודאי; הרשאות/הסכמה; לא לטעון ביצוע חיצוני בלי Backend.
+14. **Unified Personal Intelligence (§1.1):** Understand→Remember→Know state→Act→Proactive→Learn — לא שכבות מקבילות.
+15. **Unified Personalized Interaction Intelligence (§1.2):** Relevance / Timing / Personalization / Level / Interaction / Learning — Tips אינו הבעלים.
+16. **Bounded Intelligence Architecture (§1.3):** גידול אינטליגנציה בלי צמיחת prompt בלתי־מוגבלת; הקשר לפי רלוונטיות; מקור סמכות אחד.
 
 ### 2.1 Non-regression of existing capabilities (קריטריון רוחבי מחייב)
 
@@ -172,7 +176,7 @@ Lucy צריכה:
 
 ## 3א. Natural Intelligence & Personal Assistant Experience
 
-**סטטוס:** עמוד ליבה מחייב תחת **Unified Personal Intelligence (§1.1)** + **§1.2 Unified Personalized Interaction Intelligence**. **NI-Audit / Unified Intelligence / G4 / G5 / NI-P0 / EI-Audit / EI-P0 / NI-B4 / Tips-Audit / Tips-Discovery / Tips-P0a (`a95a54c`) / Tips-P0b-Audit** הושלמו (2026-11-28). **Tips-P0b יישום** / **Hybrid Intelligence Architecture Decision** / EI-Pilot / G5 הרחבות **לא מאושרים** בלי אישור מפורש. ממצאים ב־§7.
+**סטטוס:** עמוד ליבה מחייב תחת **§1.1 / §1.2**. Audits + Tips-P0a + H1a + Soft Try SoT + **Unified Intelligence Alignment** הושלמו (2026-11-28). **Tips-P0b יישום = NO-GO**. **H1b revised no-fallback מוצע / לא מאושר**. EI-Pilot / G5 הרחבות **לא מאושרים**. ממצאים ב־§7.
 
 זו יכולת מוצר מרכזית, לא ליטוש UX אופציונלי. שני מסלולים מחוברים אך נפרדים:
 
@@ -436,7 +440,7 @@ Lucy חייבת להבין ולהשתמש במידע מעבר למה שהמשת�
 
 Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, לא מערכת המלצות נפרדת ולא בעלי עקרון הפרסונליזציה.
 
-**סטטוס (2026-11-28):** Tips-Audit + Tips-Discovery סגורים · **Tips-P0a committed** `a95a54c` (emitability + channel + entity qty) · **Tips-P0b-Audit סגור** (read-only) · **Tips-P0b יישום מוצע / לא מאושר** · **Hybrid Intelligence Architecture Decision מוצע** (חקירה — לא יישום).
+**סטטוס (2026-11-28):** Tips-Audit + Tips-Discovery סגורים · **Tips-P0a committed** `a95a54c` · **Tips-P0b-Audit סגור** · **Tips-P0b יישום = NO-GO** · **H1b revised no-fallback מוצע / לא מאושר** · Hybrid direction adopted for H1a; tip complementary auto-pick מיועד לפירוק ב־H1b.
 
 ### שלב 5 — Unified Proactive Slot
 
@@ -643,7 +647,7 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **Soft Try SoT סגור** (committed; לא pushed) — `SOFT_TRY_OPPORTUNITY_RULE` SoT; G4 Live 6/6; Act 10/10; assembled −24. **עצירה:** אין יחידת Track A נוספת בלי ראיה חדשה. Slice A/B סגורים (לא pushed). Kernel/Packs/thin-schema = **NO-GO**. **H1b/Tips-P0b לא מאושרים**. **§6.3** בתוקף.
+**שער פעיל:** **H1b revised no-fallback — COMPLETED (2026-11-28), local commit, not pushed.** Model-led tips; silence/invalid key = no substitute; no complementary / web_lookup auto-pick; AVAILABLE_TIPS includes eligible action tips. **Offline evidence:** h1b-tips-model-led 10/10; tips.test 46/46; soft-try-tip-suppress 10/10; prompt-model-complementary 10/10; soft-try-sot 3/3; soft-try-pie 14/14; tips-p0a-seeds 4/4. **Live / shopping-intent-persist / tips-phase1-ab: NOT run this unit.** Next proposed: Orch-Outcome-P0 (not approved). PostSave→SoftTry proposed later. Planner / Tips-P0b / H1b-with-fallback = **NO-GO**. TQ לא מתחיל. **§6.3** בתוקף.
 
 **הושלם:**
 
@@ -996,24 +1000,170 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 
 **Additive notes:** AVAILABLE_TIPS אינו מיישם suppressKeys/gates; Soft Try↔Tip suppress דו-כיווני; «אל תציעי…» יכול לקשור `tip:`; meetings tips על tasks add.
 
-### Tips-P0b — Personalized Tips & Continuous Onboarding (**proposed — not approved**)
+### Tips-P0b — Personalized Tips & Continuous Onboarding (**superseded as engine-picker plan — see H1b**)
 
-**כוונה:** יישום ממוקד של **§1.2** בתחום Tips/CO — לא מנוע המלצות, לא טבלת פרופיל, לא מסלול CO נפרד מהמנגנונים הקיימים. **תלוי** בתוצאת **Hybrid Intelligence Architecture Decision** (אם מאושרת חקירה/החלטה) — ייתכן ש-P0b יהפוך לשלב מיגרציה תחת Hybrid ולא לשיפור picker בלבד.
+**כוונה היסטורית:** יישום ממוקד של **§1.2** בתחום Tips/CO — לא מנוע המלצות / טבלת פרופיל / מסלול CO נפרד.
 
-**Scope מוצע (טיוטה לאישור מוצר; כפוף להחלטת Hybrid):**
-1. בחירת עזרה מונעת ESD/הקשר + familiarity ליכולת (לא קטלוג גלובלי כמנוע המלצות).
-2. הבחנת חדש/ותיק **לפי ראיה** (TipProgress / HELP_MEMORY / ESD) — בלי תווית beginner קבועה.
-3. רמת הצעה / progression לפי היכרות ביכולת הספציפית.
-4. למידה מקבלה, שימוש, דחייה, התעלמות + suppress הוגן.
-5. שמירת Soft Try / PIE / Act non-regression (§2.1 / §6.3).
+**Reassessment (UPI Resume + Alignment Audit, 2026-11-28, read-only):** **Tips-P0b-Audit P0b-1..5 כשיפור picker בצד ה־engine = NO-GO**. סיבות: (1) ESD-lite/familiarity-rank על השרת = אינטליגנציה מתחרה; (2) Soft Try כבר Hybrid; (3) H1a CK כבר למודל; (4) complementary auto-pick הקיים **גם הוא** אינטליגנציה מתחרה (Alignment) — יש לפרק אותו ב־**H1b no-fallback**, לא להעמיק picker. Tip engine = קטלוג/lifecycle — **לא** fallback intelligence.
 
-**מחוץ ל־P0b אלא אם אושר במפורש:** catalog prune גורף; prospect/guest enable; G4/G5 redesign; recommendation engine; מחיקת/שכתוב 65 הטיפים.
+**מה נשמר מכוונת P0b:** יעדי Personalization/Level/Learning של §1.2 לטיפים — תחת **H1b revised**, לא תחת P0b-1..5.
 
-**סטטוס:** מוצע בלבד. **אין** להתחיל יישום בלי אישור מפורש. P0a כבר committed.
+**סטטוס:** Audit נשאר סגור כמפת פערים. **יישום P0b כמתוכנן = לא מומלץ / לא מאושר.** P0a committed.
 
 ### Hybrid Intelligence Architecture Decision — (direction adopted for H1a; further phases not approved)
 
-**ורדיקט H1:** Model-led Hybrid **feasible** על הארכיטקטורה הקיימת. Soft Try כבר ערוץ Hybrid; tip engine נשאר fallback. אין מנוע המלצות חדש.
+**ורדיקט H1 (מעודכן אחרי Alignment Audit):** Model-led Hybrid **feasible**. Soft Try = ערוץ Hybrid מוכח (model preview + engine validate + PIE). **Tip engine = ספק קטלוג/lifecycle/compose — לא «fallback intelligence».** ניסוח ישן «tip engine נשאר fallback» **מבוטל** כהצדקה ל־complementary auto-pick. אין מנוע המלצות חדש.
+
+### H1b — Model-led tip key selection / Hybrid Tips (**COMPLETED — local commit; not pushed**)
+
+**מקור:** Alignment + Engine-Authored Classification. Approved for implementation 2026-11-28.
+
+**דחייה מפורשת (נשמרת):** Tips-P0b engine · H1b-with-complementary-fallback = **NO-GO**.
+
+**מה יושם (committed locally):**
+1. `tips.service.ts` `pickTipCandidateForTurn` — action tips דורשים `modelTipKeys`; אין complementary auto-pick; הוסר `web_lookup_followup` auto בלי key; `preferComplementary` רק בין מפתחות שהמודל בחר.
+2. `formatAvailableTipsContext` — כולל action+model+general זכאים תחת next-step; חוזה «sole tip selector / silence / never invents».
+3. `SOFT_TRY_OPPORTUNITY_RULE` — Tip ladder (H1b) model-selected; לא system fallback.
+4. Soft Try XOR / PIE / TipProgress / suppress / Act-first / authz — ללא שינוי ארכיטקטוני (tip peek יורש model keys).
+
+**Evidence (Offline only — this unit):**
+- `h1b-tips-model-led.offline.test.ts` **10/10**
+- `tips.test.ts` **46/46** (adapted to model keys)
+- `soft-try-tip-suppress-p16` **10/10**; `soft-try-pie-arbitration` **14/14**; `soft-try-sot` **3/3**; `prompt-model-complementary` **10/10**; `tips-p0a-seeds` **4/4**
+- **Not run:** Live tips-phase1-ab; Live shopping-intent-persist; WhatsApp tip E2E; DB Lucy instructions sync
+
+**מחוץ ל־H1b (נשאר מוצע / לא מאושר):** Orch-Outcome-P0 · PostSave→SoftTry · catalog prune · TQ · Track A נוסף.
+
+**סטטוס:** Completed locally (committed). **Push requires separate approval.** Live/Act non-reg still outstanding.
+
+### UPI Resume Gate — Next-unit selection (CLOSED read-only, 2026-11-28)
+
+**משימה:** אחרי Soft Try SoT — יחידה הבאה תחת UPI; reassessment Tips-P0b.
+
+**עדכון Alignment:** המלצת Resume נשארת **H1b**, אך **בלי** complementary fallback (ראה H1b revised + Alignment Audit). Tips-P0b engine = NO-GO.
+
+| מועמד | ורדיקט (אחרי Alignment) |
+|--------|-------------------------|
+| **H1b no-fallback** | **מומלץ** (לא מאושר) |
+| H1b-with-complementary-fallback | **NO-GO** (superseded) |
+| Tips-P0b engine P0b-1..5 | **NO-GO** |
+| Catalog P1 / EI-Pilot / G5 / G2 P1 / TQ / Track A / H1c | דחה / נפרד / חסום כמפורט קודם |
+| Push `9e323cf`/A/B | ops נפרד |
+
+### Unified Intelligence Architecture Alignment — (CLOSED read-only, 2026-11-28)
+
+**משימה:** Audit קוד production מול חזון §1.1/§1.2 — אינטליגנציה אחת; מנועים ≠ מוחות; שתיקה תקפה. Docs-only. אין יישום H1b.
+
+**ורדיקט מנהלים:** המערכת **קרובה חלקית**. Soft Try + Act + PIE + Backend authz מיושרים לכיוון. **Tips complementary auto-pick** (ועוד יוזמות engine-authored) הם **אינטליגנציה מתחרה מוכחת** — הפער המרכזי ליישור הארכיטקטורה. לא מנוע חדש; יישור H1b no-fallback.
+
+**סטטוס שכבות (verified vs docs):**
+
+| רכיב | סטטוס |
+|------|--------|
+| Act Model→ACTION→Engine | **Implemented + Live** (shopping-intent-persist 10/10) |
+| Soft Try model-led + G4 ESD | **Implemented + Live** (G4 6/6); SoT `9e323cf` |
+| PIE single slot G5 | **Implemented + offline/Live smoke** |
+| H1a CK inject | **Implemented + Live smoke** |
+| Tips complementary / action auto-pick | **Implemented — misaligned** (engine decides) |
+| Tips model `metadata.tips` ל־action | **Documented path inert** ל־members (רק model/general; seed model≈guest_terms) |
+| H1b | **Proposed revised** — not approved |
+| Tips-P0b engine | **Rejected** |
+| ESD relevance-loaded (§1.3) | **Aspired; not implemented** (full dump) |
+| Post-save reminder offer engine text | **Implemented — competing initiative** (מחוץ ל־H1b) |
+| ProspectWriteGate / G6 filings | **Implemented** (deterministic authz) |
+
+**Decision-maker map (production `sendChatMessage`):** WhatsApp `runWhatsAppTurn` → `sendChatMessage` → `composeTurnContext` (ESD/HELP_MEMORY/CK/AVAILABLE_TIPS) → LLM → apply ACTION → Soft Try validate → `decidePieArbitration` → `resolveAndRecordTipsForTurn` / `settleMemberOpportunity`.
+
+**Competing intelligence (proven):**  
+1. `pickTipCandidateForTurn` action tips ללא `modelTipKeys` + `preferComplementary`.  
+2. `web_lookup_followup` auto ללא model key.  
+3. `shouldInjectPostSaveReminderOffer` + fixed copy (PIE reminder peer).  
+*(NL regex leakage נוספים — InitiativePreference / HighRisk lexicon / כן-לא — מתועדים כ־responsibility leakage; לא כולם «recommendation engines»; ראה דוח Audit.)*
+
+**H1b:** ראה סעיף H1b revised לעיל. **Next:** ראה גם «Multi-Capability Orchestration Audit» — בחירת יחידה הבאה עדיין לאישור מוצר.
+
+### Multi-Capability Orchestration Audit — (CLOSED read-only, 2026-11-28)
+
+**משימה:** המשך Alignment — האם Unified Intelligence יכולה לתאם **מספר יכולות** כתהליך קוהרנטי אחד? Docs-only. **לא** יישום H1b. **לא** Planner חדש.
+
+**ורדיקט מנהלים:** תיאום רב־יכולות **קיים חלקית ומספיק כבסיס** — המודל פולט תוכנית דקלרטיבית ב־metadata אחד; Orchestration Runtime מריץ סדר apply קבוע. **אין** לבנות מנוע orchestration/workflow כללי. פערים אמיתיים = **נראות כישלון חלקי ותשובה קוהרנטית**, לא היעדר תכנון רב־יכולות. H1b (Tips competing intelligence) **נשאר בלתי־תלוי** ולא חסום ע״י orchestration.
+
+#### אחריויות (שימור Alignment)
+
+| שכבה | אחריות orchestration |
+|------|----------------------|
+| **Model** | מבין בקשה רב־יכולתית; בוחר יכולות; פולט ACTION רב־תחומי; מפרש תוצאות **בתור הבא** מ־ESD/OPEN_JOBS/ACTIVE_MISSIONS; מחליט להמשיך / לשאול / לעצור |
+| **Orchestration Runtime** | סדר apply דטרמיניסטי, nested remind txn, FK links, consult/handoff hops, HighRisk/Prospect gates — **לא** מוח |
+| **Capability engines** | ביצוע דומיין + אילוצים טכניים |
+| **PIE** | משבצת יוזמה / cadence — **לא** orchestration משימות |
+| **Backend** | הרשאות, consent, persistence, שליחה |
+
+#### מה קיים (verified בקוד — לא Live מלא ליחידה זו)
+
+| יכולת | סטטוס | ראיה |
+|--------|--------|------|
+| תוכנית רב־יכולות בתור אחד | **Implemented** | metadata אחד: lists/filing/reminders/directory/messages/jobs/missions + live domains + opportunity/tips |
+| סדר ביצוע | **Implemented (sequential fixed)** | `sendChatMessage`: listOps → lists/filing → nested remind → reminders → directory → link → jobs → missions → relays/consult → reply decide → live domains → PIE/tips → attachments → handoff |
+| Parallel apply בטוח | **Not implemented** ב־apply path (אין `Promise.all` על domains); live domains גם sequential |
+| תלות תוצאה→החלטת מודל באותו תור | **By design: No** — קריאה אחת ל־`createResponse`; תוצאות למודל רק בתור הבא (ESD) או consult נפרד |
+| תלות engine באותו תור | **Implemented** | listMutations → nested/link/jobs; live domains קוראים snapshot אחרי apply |
+| Nested task+reminder atomic | **Implemented** | `createItemWithNestedRemindersAtomic` / compensate on nested update fail |
+| Self-nudge רב־ACTION | **Implemented (partial atomicity)** | speaker item + worker task + clock; קישור post-apply / FK — לא txn אחד לכל השלושה |
+| Consult worker | **Implemented (depth 1)** | recursive `sendChatMessage` + job open/close |
+| Missions multi-step | **Implemented (async)** | plan/approve/wake/`runMissionTurn` מחוץ לתור הצ׳אט |
+| Jobs | **Implemented as state machine** | לא planner; התקדמות רב־תורית דרך OPEN_JOBS |
+| Partial failure → reply | **Partial** | `ApplyResult` + `decideReplyFromApplyResult` ל־lists/filing/reminders/directory/list_ops בלבד |
+| Consent / high-risk mixed | **Partial** | strip לפי שורה + PendingConfirm; reply שלם מוחלף ב־offer (שורות safe שכבר נשמרו עלולות לא להיות מדווחות) |
+| Retries | **Outside chat apply** | reminder delivery / WhatsApp ledger / watch→action / mission wake — לא retry של domain apply בתור |
+
+#### פערים מדורגים (לא «חסר orchestrator»)
+
+| # | פער | חומרה | הערה |
+|---|-----|--------|------|
+| O1 | jobs/missions refusals מחוץ ל־`ApplyResult`; `void missionApply` / `withoutFailingTurn` → הצלחת מודל מדומה אפשרית | Medium | reuse ApplyResult |
+| O2 | High-risk strip מחליף את כל ה־reply — לא מדווח safe rows שכבר applied | Medium | prepend applied lines |
+| O3 | אין structured outcome למודל בתור הבא מעבר ל־DB live rows; engine-replaced reply לא נשמר בשיחת המודל | Low–Medium | by design חלקי; לא דורש planner |
+| O4 | throw ב־core apply אחרי lists → 503 עם writes קודמים (אין txn חוצה־דומיין) | Medium (code-read) | דורש fault-injection evidence |
+| O5 | יוזמות engine — **סווגו** ב־«Engine-Authored Initiatives Classification» להלן | — | לא חוסם orchestration |
+
+#### NO-GO
+
+- Planner / Workflow / Orchestrator engine חדש
+- Same-turn model re-loop אחרי כל engine
+- לפתוח מחדש Soft Try / G4 / G5 / Tips-P0a / Track A / Alignment decisions
+- ליישם H1b / Orch-Outcome בלי אישור מפורש
+
+### Engine-Authored Initiatives Classification — (CLOSED read-only, 2026-11-28)
+
+**משימה:** סיווג יוזמות engine שזוהו ב־Alignment + Orchestration — לפני אישור H1b. Docs-only.
+
+**מבחן:** Deterministic lifecycle / invariant **מול** contextual decision (whether/when/what to offer or do for the user). האם Unified Intelligence ו/או PIE שולטים? Competing intelligence או Backend לגיטימי?
+
+| Initiative | Evidence | Deterministic vs contextual | Independent whether/when/what? | Governed by Model / PIE? | Classification | Smallest safe alignment |
+|------------|----------|------------------------------|--------------------------------|---------------------------|----------------|-------------------------|
+| **Watch rewrites** (`retargetLucyWatchTaskLists`, `ensureLucyWatchWorkerLinks`; `softDeleteProvenSameTurnWatchOrphans` = stub `[]`) | `reminder.service.ts` + `chat.service` pre/post apply | **Deterministic lifecycle** — structured `compose_condition` / Lucy-owned watch ⇒ worker ownership + FK link | No product offer; rewrites ACTION rows to satisfy watch invariant | N/A (execution integrity) | **Legitimate Backend / Orchestration Runtime** | **None** — keep; do not treat as competing intelligence |
+| **Mission tracking invent** (`ensureOrchestratorTrackingTask`) | After `missions.create` if model omitted Lucy tasks add | **Deterministic lifecycle** — completes mission↔tracking invariant from model-created mission | Invents tracking **row** only after model already chose mission; not a user-facing offer | Model chose mission; engine fills structural gap | **Legitimate Backend lifecycle** | **None urgent** — prefer model emit tracking (already preferred path); invent stays safety net |
+| **Overdue / stale job seed** (`ensureOverdueTasksJob` / `ensureStaleUndatedTasksJob` on `needsContext`) | `chat.service` ~2807; `jobs.service` | **Mixed:** engine seeds **structured OPEN_JOBS fact** from calendar DB; **raise wording** is model (prompt: «mandatory when raisable») | Engine decides **that a job exists**; model decides raise text (prompt pressures against silence) | Facts→Model; PIE holds tips when raisable jobs; **not** Soft Try/Tips channel | **Legitimate jobs/state machinery + prompt tension** with «silence valid» | **Defer** — optional later soften «mandatory raise» → model may silence under Quiet; **not** H1b / Orch-Outcome scope |
+| **Delete celebration** (`runDeleteCelebration`) | After task removes + profile image; appends tip bubble + image | **UX flourish** — structural trigger (remove + avatar); copy via side LLM | Independently injects proactive bubble; **bypasses PIE slot** | **Not** Model-led; **not** PIE-gated | **Mild PIE-bypass / non-capability initiative** — not Tips/Soft Try competing brain | **Defer low** — optional later PIE awareness or model-emitted celebration; do not block H1b |
+| **Post-save reminder offer** (`shouldInjectPostSaveReminderOffer` + fixed copy) | Timed tasks add applied, no reminder; PIE `injectReminderOffer` | **Contextual complementary offer** — engine decides user may want a clock | **Yes** — whether + what (fixed text); **when** via PIE peer vs Soft Try/tips | Timing/slot: **PIE**; whether/what: **engine** — not Unified Intelligence | **Genuine competing intelligence** (same class as Tips complementary; Soft Try channel would own this) | **After H1b:** migrate to model Soft Try (`opportunity` reminders) or require model emit — proposed **PostSave→SoftTry** (not approved); do **not** deepen engine offer |
+
+**סיכום סיווג:**  
+- **Lifecycle OK (no change):** Watch rewrites · Mission tracking invent.  
+- **Competing proactive offer:** Post-save reminder offer (+ Tips complementary already under H1b).  
+- **Borderline / defer:** Overdue job seed (facts OK; mandatory-raise prompt later) · Delete celebration (UX PIE-bypass).
+
+#### רצף יישום מומלץ סופי (לא מאושר — ממתינים לאישור מפורש)
+
+1. **H1b revised no-fallback** — Tips model-led; silence = no tip; remove complementary / `web_lookup_followup` auto-pick. Closes primary Tips competing brain.  
+2. **Orch-Outcome-P0** — ApplyResult cover jobs/missions + high-risk mixed reply reporting safe applied rows (evidence-first). Execution coherence; not a planner.  
+3. **PostSave→SoftTry** (later) — move post-save reminder offer to model Soft Try / opportunity; PIE keeps slot.  
+4. **Optional later:** overdue/stale raise silence under Quiet; delete-celebration PIE hygiene.  
+5. **Ops parallel anytime:** Push `9e323cf` / `f5c5642` / `4d68fc9`.  
+6. **TQ** — after implementation units; not now.
+
+**NO-GO נשמר:** Planner · Tips-P0b engine · H1b-with-fallback · inventing new recommendation engines · reopening closed gates without evidence.
+
+**GO/NO-GO לסיווג:** **GO לסגור Classification.** **NO-GO** ליישום בלי אישור מוצר מפורש ל־H1b (ואז Orch-Outcome).
 
 ### H1a — Compact Capability Knowledge / Familiarity Inject (2026-11-28)
 
@@ -1761,15 +1911,15 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - **G5** נשאר נפרד (תחרות משבצת reminder).
 - **NI-P0** נשאר מועמד נפרד לטבעיות — לא מחליף G4.
 
-**החלטה שדורשת אישור מוצר עכשיו:** (א) **Push** Soft Try SoT / `f5c5642` / `4d68fc9`, (ב) H1b / Tips-P0b / DB Lucy sync / other — **לא** יחידת Track A נוספת בלי ראיה חדשה.
+**החלטה שדורשת אישור מוצר עכשיו:** (א) **H1b revised no-fallback** — **מומלץ ראשון**; (ב) אחריו **Orch-Outcome-P0**; (ג) **Push** ops; (ד) אחר. **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; TQ/Track A בלי אישור.
 
 ### רצף מוצע הבא (לא מאושר — ממתינים לאישור מפורש)
 
-1. **… / Tips-P0a (`a95a54c`) / H1a (`9858c80`) / §1.3 / Prompt Architecture Audit (read-only)** — הושלמו כמצוין ב־§7.  
-2. **שער מיידי (מוצע):** **Track A / Slice A dedupe** — שימור כיוון Oct Kernel/Packs; פישוט מנגנונים קיימים; מדידת before/after; §6.3. **לא מאושר.**  
-3. **מועמדים אחרי Track A (לא מאושרים):** thin-schema trim / capability packs on-demand / H1b / Tips-P0b — לפי פערים.  
-4. **P1/P2 (מוצע):** הרחבה הקשרית לפי פערים מוכחים תחת §1.1/§1.2/§1.3.  
-5. **שלב TQ** (מתוכנן; לא עכשיו): אחרי מימושים → Pilot Readiness.
+1. Audits סגורים: Alignment · Orchestration · **Engine-Authored Initiatives Classification**.
+2. **1) H1b no-fallback** → **2) Orch-Outcome-P0** → **3) PostSave→SoftTry** (later) — ראה §7 Classification. **לא מאושרים.**
+3. **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; Kernel/Packs בלי ראיה; TQ עכשיו.
+4. Lifecycle keep: watch rewrites · mission tracking invent. Defer: overdue raise silence · delete celebration.
+5. **שלב TQ** (מתוכנן; לא עכשיו).
 
 התוכנית מצטברת תחת **Unified Personal Intelligence (§1.1)** + **Unified Personalized Interaction Intelligence (§1.2)** + **Bounded Intelligence Architecture (§1.3)** — Natural Intelligence / Memory / Soft Try / Tips / Slot / EI / Prompt efficiency הם פנים של אותה מטרה, לא תוכניות מתחרות. Testing & Quality הוא שער איכות לפני פיילוט — לא מנוע מקביל ולא תחליף ל־§6.3 השוטף.
 
@@ -1807,7 +1957,7 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - Common Probe זהה בין הקשרים — אין לדרוש הבדל מלאכותי; Soft Try מותאם כשיש ESD שונה **הוכח ב־G4-P0a**.
 - **Act-first Live עבר** (`shopping-intent-persist` 10/10) — גם כ־Non-regression אחרי G4/G5/NI-P0.
 - External Intelligence: **EI-Audit + EI-P0 סגורים**; EI-Pilot / underuse מדידה / Calendar עדיין פתוחים.
-- NI-Audit + Unified Intelligence + EI-Audit + **NI-B4** + **Tips-*** + **H1a (`9858c80`)** + **Prompt Architecture Audit** סגורים; **§1.3** מתועד; **Track A Slice A (`f5c5642`) + Slice B (`4d68fc9`)**; **H1b / Tips-P0b / EI-Pilot / G5 הרחבה** לא מאושרים ליישום.
+- … + Alignment + Orchestration + **Engine-Authored Initiatives Classification** סגורים; post-save = competing (אחרי H1b); watch/mission-track = lifecycle; **רצף מומלץ H1b → Orch-Outcome-P0 → PostSave→SoftTry**; Planner / Tips-P0b / H1b-with-fallback = **NO-GO**; TQ לא מתחיל.
 - **Testing & Quality Hardening (שלב TQ)** מתוכנן אחרי מימושים — עדיין לא Audit תשתיות ולא סשן מקיף; Test Studio לא בבנייה כעת.
 
 ---
