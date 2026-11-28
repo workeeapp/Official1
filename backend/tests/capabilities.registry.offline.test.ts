@@ -12,6 +12,12 @@ describe("capabilities.registry — VALUE DISCOVERY default", () => {
     expect(rule).toContain("FORBIDDEN on these asks: FULL catalog");
     expect(rule).toMatch(/2–3|2-3/);
     expect(rule).toContain("ONE natural question");
+    // ESD / contextual fit — single authoritative copy (Slice B).
+    expect(rule).toContain(
+      "if they already have filings/lists in EMPLOYEE_SAVED_DATA",
+    );
+    expect(rule).toContain("if they sound forgetful → lean remember");
+    expect(rule).toContain("if they name one area → stay on that area");
     // Full list remains available only on explicit ask.
     expect(rule).toContain("Only on that explicit full-list ask");
     expect(rule).toContain(formatMemberCapabilityCatalogHe());

@@ -643,7 +643,7 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **Track A registry single-emission הושלם מקומית** (A≡B verified; לא committed). **Prompt Architecture Audit סגור**. **H1a** `9858c80`. **H1b/H1c / Tips-P0b לא מאושרים**. **§6.3** בתוקף. **שלב TQ** — לא עכשיו.
+**שער פעיל:** Slice A `f5c5642` סגור. **Track A Slice B** סגור (committed; לא pushed) — registry = SoT ל־VALUE DISCOVERY reply + surface; `LLM.config` §6 מצביע; ESD/fit פעם אחת; §1 Stage A ללא שינוי; offline 10/10. **Prompt Architecture Audit סגור**. **H1b/Tips-P0b לא מאושרים**. **§6.3** בתוקף.
 
 **הושלם:**
 
@@ -688,7 +688,7 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 | **Thin Schema Companion** | **Partial** — schema is `LLM.action.json` → `text.format` only (no `tools[]` on main chat); schema still thick (~62k chars; ~35k at `04cfb2e`) with long Hebrew scenario prose |
 | **Per-turn Facts** | **Implemented** — `liveFacts` via `composeTurnContext`; excluded from stored OpenAI conversation (`createLiveFactsResponse` / `store:false`) so history prefix stays cacheable (`llm-client.ts`) |
 | **Hierarchy Kernel > Capability > Examples > Personality** | **Not enforced** — no explicit priority layer; last/loudest rule wins |
-| **Slice A / Track A join dedupe** | **Planned, not executed** (`slice_a_dedup_plan_8f3ae544` Phase 3 pending; prompt_behavior_refactor pending catalog sign-off) |
+| **Slice A / Track A join dedupe** | **Slice A done** (`f5c5642`); **Slice B done** (VD §6→registry; committed, not pushed); Soft Try SoT / further Track A still open |
 | **Stage 2 FACTS_RULES in instructions** | **Implemented** — rules ride in instructions; fact blocks data-only (`rulesInInstructions`) |
 | **`buildLucyInstructions` single path** | **Implemented** — shared by production + evals (`chat.service.ts`) |
 | **`04cfb2e` DECISION & FOCUS / live domains** | **Landed** — then catalog continued to grow (Soft Try, EI, Voice, missions, …) |
@@ -1739,7 +1739,7 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - **G5** נשאר נפרד (תחרות משבצת reminder).
 - **NI-P0** נשאר מועמד נפרד לטבעיות — לא מחליף G4.
 
-**החלטה שדורשת אישור מוצר עכשיו:** (א) **Commit Track A registry single-emission**, (ב) Soft Try SoT / further Track A, (ג) H1b / Tips-P0b / other.
+**החלטה שדורשת אישור מוצר עכשיו:** (א) **Push** `f5c5642` / Slice B, (ב) Soft Try SoT / H1b / Tips-P0b / other, (ג) DB Lucy `Employees.instructions` sync.
 
 ### רצף מוצע הבא (לא מאושר — ממתינים לאישור מפורש)
 
@@ -1785,7 +1785,7 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - Common Probe זהה בין הקשרים — אין לדרוש הבדל מלאכותי; Soft Try מותאם כשיש ESD שונה **הוכח ב־G4-P0a**.
 - **Act-first Live עבר** (`shopping-intent-persist` 10/10) — גם כ־Non-regression אחרי G4/G5/NI-P0.
 - External Intelligence: **EI-Audit + EI-P0 סגורים**; EI-Pilot / underuse מדידה / Calendar עדיין פתוחים.
-- NI-Audit + Unified Intelligence + EI-Audit + **NI-B4** + **Tips-*** + **H1a (`9858c80`)** + **Prompt Architecture Audit** סגורים; **§1.3** מתועד; **Track A / H1b / Tips-P0b / EI-Pilot / G5 הרחבה** לא מאושרים ליישום.
+- NI-Audit + Unified Intelligence + EI-Audit + **NI-B4** + **Tips-*** + **H1a (`9858c80`)** + **Prompt Architecture Audit** סגורים; **§1.3** מתועד; **Track A Slice A (`f5c5642`) + Slice B (local)**; **H1b / Tips-P0b / EI-Pilot / G5 הרחבה** לא מאושרים ליישום.
 - **Testing & Quality Hardening (שלב TQ)** מתוכנן אחרי מימושים — עדיין לא Audit תשתיות ולא סשן מקיף; Test Studio לא בבנייה כעת.
 
 ---

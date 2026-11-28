@@ -133,7 +133,11 @@ describe("FI discovery quality (live model)", () => {
     assertEvalDbAndGtfsUntouched();
     const config = loadLucyConfig();
     expect(config.instructions).toMatch(/VALUE DISCOVERY REPLY|VALUE DISCOVERY/);
-    expect(config.instructions).toMatch(/FORBIDDEN on these discovery asks/);
+    // Slice B: discovery FORBIDDEN + recipe live in CAPABILITIES ASK registry block.
+    expect(config.instructions).toMatch(/FORBIDDEN on these asks: FULL catalog/);
+    expect(config.instructions).toContain(
+      "if they already have filings/lists in EMPLOYEE_SAVED_DATA",
+    );
 
     fresh = await createHarnessAccount("טל", { partners: [] });
     freshLucy = await ensureLucy(fresh, config.instructions);

@@ -113,7 +113,9 @@ export function formatMemberCapabilityPromptRule(): string {
   return [
     "CAPABILITIES ASK / מה את יודעת לעשות / מה אפשר לעשות / איך להשתמש / מה עוד / forgetful «הכול בראש»:",
     "DEFAULT = VALUE DISCOVERY — short Hebrew, 2–3 concrete everyday examples from remember / save-find / manage (fit the utterance + THIS turn's live facts; do NOT mechanically dump all three pillars), then ONE natural question. Empty actions.",
-    "FORBIDDEN on these asks: FULL catalog / numbered brochure / listing live tools (weather, markets, Mashov, transit, flights, Waze, handoff…) unless they explicitly asked for הכול / every capability / the full list.",
+    // Single copy of ESD/contextual-fit (was LLM.config §6 CAPABILITIES).
+    "Fit examples to THIS turn: if they sound forgetful → lean remember; if they already have filings/lists in EMPLOYEE_SAVED_DATA → acknowledge that and offer 1–2 adjacent next steps (not a restart from zero); if they name one area → stay on that area.",
+    "FORBIDDEN on these asks: FULL catalog / numbered brochure / long feature catalog / enumerating product domains in a row / listing live tools (weather, markets, Mashov, SmartSchool, transit, flights, Waze, watches, handoff…) unless they explicitly asked for הכול / every capability / the full list / that area; canned first-task pitches («להתקשר לרופא» / auto «חלב»); platform-owner-only digests.",
     `Only on that explicit full-list ask: ${formatMemberCapabilityCatalogHe()}`,
     `Supported surface (internal bound — never invent beyond these; do NOT recite on discovery): ${body}.`,
   ].join(" ");

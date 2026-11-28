@@ -47,7 +47,10 @@ describe("capability registry: one authoritative emission", () => {
     const block = formatCapabilityRegistryPromptBlock("member");
     expect(block.length).toBeGreaterThan(200);
     expect(count(instructions, block)).toBe(1);
-    expect(count(instructions, "CAPABILITIES ASK")).toBe(1);
+    // Registry heading once; LLM.config §6 may name "CAPABILITIES ASK" in its pointer.
+    expect(
+      count(instructions, "CAPABILITIES ASK / מה את יודעת לעשות"),
+    ).toBe(1);
   });
 
   it("preserves every substantive capability / discovery rule from the block", () => {
@@ -55,14 +58,20 @@ describe("capability registry: one authoritative emission", () => {
     expect(instructions).toContain(block);
     // Discovery default + constraints (not heading-only).
     expect(instructions).toContain("DEFAULT = VALUE DISCOVERY");
-    expect(instructions).toContain(
-      "FORBIDDEN on these asks: FULL catalog / numbered brochure / listing live tools",
-    );
+    expect(instructions).toContain("FORBIDDEN on these asks: FULL catalog");
     expect(instructions).toContain("Only on that explicit full-list ask");
     expect(instructions).toContain("ONE natural question");
     expect(instructions).toContain(
       "do NOT mechanically dump all three pillars",
     );
+    // ESD / contextual fit exactly once (moved from LLM.config §6).
+    expect(
+      count(
+        instructions,
+        "if they already have filings/lists in EMPLOYEE_SAVED_DATA",
+      ),
+    ).toBe(1);
+    expect(instructions).toContain("if they sound forgetful → lean remember");
     expect(instructions).toContain(formatMemberCapabilityCatalogHe());
     expect(instructions).toContain(
       "Supported surface (internal bound — never invent beyond these",
