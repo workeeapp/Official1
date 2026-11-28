@@ -25,7 +25,7 @@
 |------|------|
 | `dcadccc` | H1b implementation |
 | `88a51ad` | Post-commit verification tests + docs |
-| *(gap-closure)* | Live tip-emit harness + eval-DB Lucy sync script + docs |
+| `44598be` | Live tip-emit harness + eval-DB Lucy sync + docs |
 
 ---
 
