@@ -4,7 +4,7 @@
 **Not** a parallel product roadmap — vision, stage order, and architecture decisions live only in the master roadmap.  
 **Update rule:** §6.2 — sync on every completed work unit (audit or implementation). Mandatory; no separate user reminder required.
 
-**Last synced:** 2026-11-28 — **H1a COMPLETED locally** (CK inject + token budget); await Commit; H1b/Tips-P0b **not** approved
+**Last synced:** 2026-11-28 — Track A registry single-emission **implemented locally** (not committed); A≡B member block verified; offline 7/7
 
 ---
 
@@ -25,13 +25,13 @@
 | Field | Value |
 |-------|--------|
 | **Branch** | `feat/reminder-recurrence` (local ahead of origin; **no push** unless approved) |
-| **Latest completed milestone** | **H1a** (local) — compact `SPEAKER_CAPABILITY_KNOWLEDGE` |
-| **Latest relevant product commits** | Tips-P0a `a95a54c`; NI-B4-P0 `1a8c7ca`; EI-P0 `12334be` |
+| **Latest completed milestone** | **Track A registry single-emission** (local, uncommitted) |
+| **Latest relevant product commits** | H1a `9858c80`; Tips-P0a `a95a54c`; Oct anchor `04cfb2e` |
 | **In-progress** | *(none)* |
 | **Paused** | *(none)* |
-| **Active gate** | Await **Commit H1a**; H1b / Tips-P0b **not** approved; §6.3 in force |
-| **Blockers** | Unrelated dirty tree preserved; Commit/Push/Deploy not approved |
-| **Single next action** | **Await Commit approval** for H1a (+ docs); then product may approve H1b / Tips-P0b / other |
+| **Active gate** | Track A registry single-emission done locally — **await Commit approval**; next proposed Soft Try SoT / further Track A; H1b/Tips-P0b not approved |
+| **Blockers** | Unrelated dirty tree preserved; Push/Deploy not approved; open-jobs-rules-single-copy has pre-existing WIP assert drift (unrelated) |
+| **Single next action** | Product approval to **commit** registry single-emission (or next Track A cut) |
 
 ---
 
@@ -40,47 +40,42 @@
 | Milestone | Commit(s) | Status |
 |-----------|-----------|--------|
 | Tips-P0a | `a95a54c` | completed |
-| Tips-P0b-Audit / H1 Feasibility | docs + chat | completed (read-only) |
-| **H1a CK inject** | **uncommitted** | **completed locally** |
+| H1a CK inject | `9858c80` | completed |
+| §1.3 Bounded Intelligence | docs | completed (principle) |
+| **Prompt Architecture & Token Efficiency Audit** | docs only | **completed (read-only)** |
+| **Track A registry single-emission** | local (uncommitted) | **completed locally** — A≡B verified; `chat.service.ts` −1 call; new offline single-copy test |
 
 ---
 
-## H1a evidence (retained)
+## Prompt Architecture Audit — executive verdict (retained)
 
-| Kind | Result |
-|------|--------|
-| Offline H1a + HELP_MEMORY / PIE / Soft Try tip suppress / capability-catalog | Pass |
-| G6 filing-ambient-privacy.eval-db | **4/4** |
-| Live H1a smoke | **2/2** (`scripts/.tmp-h1a-capability-knowledge-live.json`) |
-| tips-phase1-ab (post-H1a) | **7/7** |
-| shopping-intent-persist (post-H1a) | **10/10** |
-| CK token (heuristic) Live | ~134 / ~120 (≤200; preferred band) — **not** provider delta |
-| Provider full-turn input | ~97k measured (`input_tokens` includes cache); uncached = input − cached |
-| Provider CK on/off A/B | **Not run** (needs kill-switch / identical dual call) |
-| Monetary $/1k turns | **Not established** — no proven in-repo price for `gpt-6-luna` |
-
-**Not run:** WhatsApp tip E2E; provider-token A/B with CK disabled.
+- **~97K** = provider full-turn `input_tokens` on `gpt-6-luna` (instructions + schema + liveFacts + history + message) — **not** Lucy-only and **not** H1a (~120 heuristic CK tokens).
+- Assembled instructions **~276k chars** (~69k tok/4); schema **~62k**; file systemMessage **~131k** (was ~72k at `04cfb2e`).
+- Warm cache can hit ~98%; cold turn pays full input — **cache ≠ complexity solution**.
+- Oct Kernel/Packs/Thin-Schema/Per-turn-Facts direction: **Facts + FACTS_RULES + buildLucyInstructions + thin custom path = done**; Kernel/Packs/hierarchy/Track A dedupe = **not done**.
+- **Smallest next unit (proposed):** Track A / Slice A runtime join dedupe — simplify existing mechanisms; **no new prompt engine**.
 
 ---
 
 ## Proposed (not approved)
 
-1. **Commit H1a** (+ roadmap/ONGOING/rule docs).
-2. **H1b** — Soft Try cover tip-only cases (optional Hybrid next).
-3. **Tips-P0b** — only if still needed under Hybrid.
-4. EI-Pilot / G5 expansion / **שלב TQ** later.
+1. **Commit** Track A registry single-emission (local WIP).
+2. Soft Try SoT / further Track A dedupe — after commit.
+3. Thin-schema trim / on-demand capability packs — later.
+4. H1b / Tips-P0b / EI-Pilot / G5 expansion / **שלב TQ** later.
 
 ---
 
 ## Do not start without approval
 
-- H1b/H1c, Tips-P0b, catalog rewrite, Soft Try enum expansion
-- Commit / Push / Deploy
+- Commit of registry single-emission / Push / Deploy
+- Further Track A cuts, H1b/H1c, Tips-P0b, new prompt engine
 - Recommendation engine / new tables
 
 ---
 
 ## Pointers
 
-- Canonical plan: [`docs/LUCY_MASTER_ROADMAP.md`](./LUCY_MASTER_ROADMAP.md) (§7 H1a)
+- Canonical plan: [`docs/LUCY_MASTER_ROADMAP.md`](./LUCY_MASTER_ROADMAP.md) (§1.3 + §7 Prompt Architecture Audit)
 - Always-apply gate: [`.cursor/rules/lucy-master-roadmap.mdc`](../.cursor/rules/lucy-master-roadmap.mdc)
+- Prior Oct plan (external): Slice A Dedup / prompt_behavior_refactor under `.cursor/plans/`

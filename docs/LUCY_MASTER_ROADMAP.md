@@ -3,10 +3,10 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-28 (H1a Capability Knowledge inject completed locally; Tips-P0a `a95a54c`; Tips-P0b-Audit closed; Hybrid H1b+ not approved)  
+**עדכון אחרון:** 2026-11-28 (**Prompt Architecture & Token Efficiency Audit** CLOSED read-only; §1.3 Bounded Intelligence; H1a `9858c80`)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
-**סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence** / **Unified Personalized Interaction Intelligence**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
+**סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence** / **Unified Personalized Interaction Intelligence** / **Bounded Intelligence Architecture**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
 
 ---
 
@@ -82,7 +82,29 @@ Lucy מתאימה ברציפות **איך** היא מבינה, מתקשרת, מ�
 
 **לא נפתחים מחדש בלי ראיה סותרת:** G1/G2 · G4 · G5 · NI-P0 · EI-P0 · NI-B4-P0 · G6 · Act-first · Tips-P0a (`a95a54c`) · Tips-P0b-Audit · DDA / הרשאות.
 
-**רצף מוצע תחת העקרון (לא אישור יישום):** **Hybrid Intelligence Architecture Decision** (חקירת ארכיטקטורה) → Tips-P0b / יישום ממוקד לפי תוצאת ההחלטה → P1/P2 לפי פערים מוכחים → TQ אחרי מימושים → Pilot. ראה §7.
+**רצף מוצע תחת העקרון (לא אישור יישום):** Prompt Architecture Audit (**סגור**) → **Track A / Slice A dedupe** → thin-schema / packs / H1b / Tips-P0b לפי פערים → P1/P2 → TQ → Pilot. ראה §7.
+
+### 1.3 Bounded Intelligence Architecture (עקרון ארכיטקטורה מחייב חוצה־יכולות)
+
+**מיקום:** עקרון ארכיטקטורה **מחייב** תחת §1 — לצד §1.1 / §1.2. לא פרויקט נפרד, לא מנוע חדש, לא «רק אופטימיזציית עלות».
+
+**עיקרון הליבה:** Lucy חייבת לגדול באינטליגנציה וביכולות **בלי** צמיחה בלתי־מוגבלת של ה־prompt המרכזי / הקשר הקבוע לכל תור.
+
+| רכיב | דרישה |
+|------|--------|
+| **Core Instructions** | קטנות ויציבות — חוזה מוצר, זהות, Model→ACTION→Engine, אבטחה/הרשאות, כללי ליבה שלא משתנים בכל יכולת חדשה |
+| **Context by relevance** | ESD / HELP_MEMORY / CK / יוזמה / עובדות חיות נטענים **לפי רלוונטיות לתור** — לא «הכל תמיד» |
+| **Modular Capability Knowledge** | ידע יכולות מודולרי (כמו H1a CK) — לא קטלוג טיפים שלם ולא העתקת כללי דומיין לתוך הליבה |
+| **Specialized instructions on demand** | הוראות דומיין/EI/חיבורים נטענות **רק כשנדרשות** לתור או ליכולת הפעילה |
+| **One authoritative source per rule** | מקור סמכות אחד לכל כלל — בלי שכפול בין LLM.config / extras / CK / Tips / prompts שמייצרים התנגשויות |
+| **Measurable budgets** | תקציבי prompt/context מדידים + מדדי token (input / cached / uncached / output) ועלות בפועל |
+| **Quality & non-regression** | אופטימיזציה **אסורה** אם היא מחלישה אינטליגנציה, פרטיות (G6), הרשאות, אמינות, או התנהגות Act (§2.1 / §6.3) |
+
+**Caching ≠ פתרון מורכבות:** שיפור cache / economics **משפר עלות חוזרת** אך **אינו** פותר מורכבות prompt, צריכת context-window, או תחזוקתיות. אין להסתמך על «הרוב ב־cache» כהצדקה לליבה מתנפחת.
+
+**חל על:** כל עבודת prompts, context composition, Hybrid/H1*, Tips, Soft Try, EI, Voice, ומימושים עתידיים.
+
+**שער הביצוע הבא אחרי Audit (מוצע / לא מאושר):** ראה §7 «Prompt Architecture Audit» — המלצת יחידה ראשונה = **Track A / Slice A dedupe** (לא מנוע prompt חדש).
 
 ---
 
@@ -101,6 +123,7 @@ Lucy מתאימה ברציפות **איך** היא מבינה, מתקשרת, מ�
 11. **Provenance & confirmation:** להבחין בין עובדה מאומתת ממקור חיצוני לבין מידע לא ודאי; לכבד הרשאות/הסכמה/גבולות שירות; לא לטעון שפעולה חיצונית בוצעה בלי אישור Backend.
 12. **Unified Personal Intelligence:** כל עבודת Lucy נמדדת מול §1.1 — חיבור Understand→Remember→Know state→Act→Proactive→Learn במנגנונים הקיימים, לא כשכבות מקבילות.
 13. **Unified Personalized Interaction Intelligence (§1.2):** Relevance / Timing / Personalization / Level / Interaction / Learning — עקרון רוחבי תחת §1.1; Tips אינו הבעלים; אין מנוע/פרופיל/זיכרון מקביל בלי ראיית פער.
+14. **Bounded Intelligence Architecture (§1.3):** גידול אינטליגנציה בלי צמיחת prompt בלתי־מוגבלת; ליבה יציבה; הקשר/ידע/הוראות מודולריים לפי רלוונטיות; מקור סמכות אחד לכלל; תקציבים ומדדי token/עלות מדידים; cache לא מחליף פשטות; אופטימיזציה לא על חשבון Act/privacy/authz/איכות.
 
 ### 2.1 Non-regression of existing capabilities (קריטריון רוחבי מחייב)
 
@@ -620,7 +643,7 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **§1.2** מתועד. **Tips-P0a** `a95a54c`. **Tips-P0b-Audit סגור**. **H1a COMPLETED מקומית** (ממתין Commit) — ראה §7. **H1b/H1c / Tips-P0b יישום לא מאושרים**. Tips-Discovery/Audit סגורים. **NI-B4-P0 COMPLETED**; EI/NI/G4/G5 סגורים. **§6.3** בתוקף. **שלב TQ** — לא עכשיו.
+**שער פעיל:** **Track A registry single-emission הושלם מקומית** (A≡B verified; לא committed). **Prompt Architecture Audit סגור**. **H1a** `9858c80`. **H1b/H1c / Tips-P0b לא מאושרים**. **§6.3** בתוקף. **שלב TQ** — לא עכשיו.
 
 **הושלם:**
 
@@ -646,7 +669,133 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 - **Tips-P0a (סגור, committed `a95a54c`, 2026-11-28)** — ראה §7 «Tips-P0a».
 - **Tips-P0b Deep Architecture & Gap Mapping (סגור read-only, 2026-11-28)** — ראה §7 «Tips-P0b-Audit». **לא מאשר יישום P0b**.
 - **H1 Feasibility Audit (סגור read-only, 2026-11-28)** — Model-led Hybrid feasible; Soft Try already hybrid channel.
-- **H1a Compact Capability Knowledge inject (הושלם מקומית, 2026-11-28)** — ראה §7 «H1a». **ממתין Commit**.
+- **H1a Compact Capability Knowledge inject (סגור, committed `9858c80`, 2026-11-28)** — ראה §7 «H1a».
+- **§1.3 Bounded Intelligence Architecture (מתועד docs-only, 2026-11-28)** — עקרון מחייב; ראה §1.3.
+- **Prompt Architecture & Token Efficiency Audit (סגור read-only, 2026-11-28)** — ראה §7 «Prompt Architecture Audit». **לא מאשר יישום.**
+
+### Prompt Architecture & Token Efficiency Audit — (**CLOSED read-only, 2026-11-28**)
+
+**משימה מאושרת:** Audit בלבד. אין שינוי קוד/Prompt/Schema/DB; אין Commit/Push/Deploy/restart/migration; Tips-P0b לא התחיל; WIP לא נגע.
+
+**ורדיקט מנהלים:** ~97K הוא **full-turn provider `input_tokens`** על `gpt-6-luna` (instructions + JSON schema + liveFacts + history + message) — **לא** «prompt של Lucy בלבד» ולא H1a. הארכיטקטורה **יכולה** לצמוח בלי prompt בלתי־מוגבל **אם** ממשיכים את כיוון Oct (Kernel / packs / thin schema / per-turn facts) דרך **פישוט מנגנונים קיימים** — במיוחד dedupe של runtime join. **אין** צורך במנוע prompt חדש. Cache משפר economics (עד ~98% cached ב־warm turn) אך **אינו** פותר מורכבות/תחזוקה (~276k chars instructions + ~62k schema).
+
+#### 0. Cumulative prior work (Oct 20–24) — not greenfield
+
+| Intended (audit/plans Oct) | Status today |
+|----------------------------|--------------|
+| **Kernel** (short stable core) | **Not implemented as a separate short kernel** — `LLM.config.json` `systemMessage` remains a large encyclopedia array (~131k chars now; ~72k at `04cfb2e`) |
+| **Composable Capability Packs** (attach by flags) | **Not implemented** as loadable packs — domain rules still baked into file + `workerTargetingInstructions` / Lucy extras. QA “packs” = eval suites, not runtime packs |
+| **Thin Schema Companion** | **Partial** — schema is `LLM.action.json` → `text.format` only (no `tools[]` on main chat); schema still thick (~62k chars; ~35k at `04cfb2e`) with long Hebrew scenario prose |
+| **Per-turn Facts** | **Implemented** — `liveFacts` via `composeTurnContext`; excluded from stored OpenAI conversation (`createLiveFactsResponse` / `store:false`) so history prefix stays cacheable (`llm-client.ts`) |
+| **Hierarchy Kernel > Capability > Examples > Personality** | **Not enforced** — no explicit priority layer; last/loudest rule wins |
+| **Slice A / Track A join dedupe** | **Planned, not executed** (`slice_a_dedup_plan_8f3ae544` Phase 3 pending; prompt_behavior_refactor pending catalog sign-off) |
+| **Stage 2 FACTS_RULES in instructions** | **Implemented** — rules ride in instructions; fact blocks data-only (`rulesInInstructions`) |
+| **`buildLucyInstructions` single path** | **Implemented** — shared by production + evals (`chat.service.ts`) |
+| **`04cfb2e` DECISION & FOCUS / live domains** | **Landed** — then catalog continued to grow (Soft Try, EI, Voice, missions, …) |
+
+**Commit anchor:** `04cfb2e55ff0686d9be9eec3526aebee353c5779` (2026-10-24) — decision prompts + Places/Routes + offline QA; **not** the Kernel/Packs refactor itself (that was the audit/plan direction in the same window).
+
+#### 1. Actual production request path
+
+```text
+sendChatMessage (chat.service.ts)
+  → llmConfigForDigital + getOrCreateConversation
+  → composeTurnContext → liveFacts
+  → buildLucyInstructions → instructions
+  → client.createResponse (llm-client.ts)
+       liveFacts present (always in chat) → createLiveFactsResponse
+         → conversations.items.list (history)
+         → toStatelessResponsesBody
+         → OpenAI responses.create  { model, instructions, input:[…history, facts+message], store:false, text.format, reasoning? }
+         → append only plain message + reply to conversation (facts NOT stored)
+  → recordLlmUsage → LlmUsages
+```
+
+**Wire components:** `model` / `instructions` / `input` (history + this-turn liveFacts+message) / `text.format` (JSON schema from `LLM.action.json`) / `reasoning.effort` (gpt-6) / optional images. **No `tools[]`** on main chat.
+
+**Debug caveat:** `buildOpenAiRequest` / `workeeOpenAiRequest` approximates conversation-bound body — **≠** live-facts wire shape.
+
+#### 2. Token breakdown
+
+| Component | Evidence kind | Size / tokens |
+|-----------|---------------|---------------|
+| File `systemMessage` (Lucy encyclopedia) | Measured chars (loadLlmConfig) | **130,983** chars ≈ **~33k** tok/4 heuristic |
+| Runtime Lucy extras (`buildLucyInstructions` beyond file) | Measured chars (offline assemble 2026-11-28) | **145,266** chars ≈ **~36k** tok/4 |
+| **Assembled instructions** | Measured | **276,249** chars ≈ **~69k** tok/4 |
+| JSON schema (`text.format`) | Measured | **62,441** chars ≈ **~16k** tok/4 |
+| Heuristic instr+schema (no facts/history) | Derived | ≈ **~85k** tok/4 |
+| liveFacts typical / empty | Heuristic dump `.tmp-tokens` (2026-11-18; stale vs Soft Try/CK) | ~15.5k / ~8.1k chars |
+| H1a CK (`SPEAKER_CAPABILITY_KNOWLEDGE`) | Heuristic `estimateFactBlockTokens` | **~120–134** (≤200 budget); **not** in instructions |
+| HELP_MEMORY / ESD / tips / clock | liveFacts (variable) | Small vs instructions; turn-suffix |
+| Conversation history | Provider + replay | Grows; plain messages only (facts excluded) |
+| **Full-turn input** | **Provider** H1a Live | **97,060** / **97,521** (`gpt-6-luna`) |
+| Cached / uncached | **Provider** | Turn1: **94,887** cached / **2,173** uncached; Turn2: **0** cached / **97,521** uncached |
+| Output | **Provider** | **387** / **449** |
+
+**Why ~97K:** Dominated by **always-on assembled instructions + schema** (~85k heuristic) plus liveFacts + history + message; tokenizer ≠ chars/4 so provider lands ~97k. **H1a adds ~120 heuristic tokens** — negligible. **Do not** treat 97k as Lucy-authored prose alone (schema + history + facts included).
+
+**Stable vs variable vs repeated:**
+- **Stable (cache prefix):** instructions + schema + prior history messages (when conversation id / prefix unchanged)
+- **Variable each turn (uncached suffix):** liveFacts (SESSION_CLOCK, ESD, HELP_MEMORY, CK, tips, …) + current user message
+- **Repeated across layers (cost + conflict risk):** LIVE DATA ONLY (4×), BY LINE NUMBER (9×), DECISION & FOCUS (7×), RETRIEVAL CONTRACT (9×), APPLY FEEDBACK (8×), CAPABILITIES ASK (2× — registry block in both `buildLucyInstructions` and `workerTargetingInstructions`)
+
+#### 3. Prompt architecture findings
+
+- **Always-loaded:** full file encyclopedia + nearly all Lucy runtime extras + full JSON schema + member capability catalog rules + OPEN_JOBS + MISSIONS + Soft Try/OPPORTUNITY prose + live-domain targeting.
+- **Conditional:** consult envelope; thin custom-worker path (no Lucy engine); attachments/images; prospect/invite blocks; guest branches exist but `guestSpeaker` forced `false` in assembly (dead on this path — real guest UX is separate `לוסי-אורח` / `GUEST_LUCY_INSTRUCTIONS`, not those ternaries).
+- **Coupling:** new capabilities (Soft Try, EI `web_lookup`, missions, Voice, …) extend **central** `LLM.config.json` and/or Lucy extras — not modular packs. H1a correctly put **familiarity** in liveFacts (CK), but **policy** for Soft Try still lives in central extras. **Two capability id spaces:** `capabilities.registry.ts` (prompt catalog) vs Soft Try/H1a/tips familiarity catalog (`lists` vs `custom_list`, etc.) — coupling hazard.
+- **Duplication / drift risk:** triple teaching (file + runtime extras + fact-reading rules); capability registry appended twice; Soft Try / CHANNEL SPLIT / VALUE DISCOVERY restated across LLM §4–§6 + ~7k runtime `OPPORTUNITY` + registry rule; Oct “one source per rule” **not achieved**.
+- **Dominant always-on mass (source/heuristic, continuation pass):** LLM §4 Core semantics ~85k; `workerTargetingInstructions` ~67k emitted (incl. EI/live-domain recipes ~32k always-on); `OPEN_JOBS_RULES` ~15k; `OPPORTUNITY` Soft Try ~7k; ATTACHMENTS mirrored file+runtime.
+- **Growth since `04cfb2e`:** systemMessage **~72k → ~131k** chars; schema **~35k → ~62k** chars (`response_format` stringify; full `LLM.action.json` file larger) — catalog grew with product, without Kernel shrink.
+- **Stale dump caveat:** `.tmp-tokens/instructions.txt` (2026-11-18) lacks Soft Try/OPPORTUNITY/`web_lookup`/H1a — ballpark only; current assemble measure + H1a provider usage are authoritative for this audit.
+
+#### 4. Caching & economics
+
+- **Model (config):** `gpt-6-luna`, `temperature: 0`, `reasoningEffort: "medium"` (`LLM.config.json`; employee DB may override).
+- **Usage extract:** `usage.input_tokens` includes `cached_tokens`; `extractUsage` ← `input_tokens_details.cached_tokens` (`llm-client.ts`).
+- **Cost formula:** `(uncached×inputPer1m + cached×cachedInputPer1m + output×outputPer1m) / 1e6` (`llm-usage.service.ts`). `cacheWritePer1m` seeded but **unused**.
+- **Seeded prices** (`prisma/migrations/20260930130000_llm_model_prices`): luna **$0.10 / $0.01 / $0.50** per 1M (input / cached / output).
+- **Derived cost (not recorded in H1a dump `costUsd`):** Turn1 ≈ **$0.00136**; Turn2 (cold) ≈ **$0.00998**. Actual DB `LlmUsages.costUsd` for that run **not proven** in this audit.
+- **Cache stability factors:** stable instructions+schema; deterministic history replay; liveFacts excluded from storage; conversation rotate → cold cache; schema/instruction churn → prefix break. Warm hit can be excellent; cold turn pays full input rate.
+
+#### 5. Scalability vs Bounded Intelligence (§1.3)
+
+| §1.3 requirement | Achievable by simplifying existing mechanisms? |
+|------------------|-----------------------------------------------|
+| Small stable Core | **Yes** — shrink/split `systemMessage` + stop growing extras; **no new engine** |
+| Relevance-loaded personal context | **Mostly yes** — liveFacts path exists; ESD/HELP_MEMORY/CK already turn-scoped |
+| Modular Capability Knowledge | **Partial** — H1a CK good; capability **policy** still monolithic |
+| Specialized instructions on demand | **Not yet** — domains always in central prompt; packs not wired |
+| One authoritative source per rule | **No today** — Track A dedupe is the cumulative next step |
+| Measurable budgets | **Yes** — provider usage + char/heuristic assemble metrics already available |
+| Cache ≠ complexity fix | **Confirmed** — warm economics good; maintainability still poor |
+
+#### 6. Ranked recommendations (not approved)
+
+| Rank | Finding / action | Impact | Risk | Effort |
+|------|------------------|--------|------|--------|
+| 1 | **Track A / Slice A:** Lucy runtime join dedupe — start with **single capability-registry emission** (~2.6k×2 waste), then remove near-copy LIVE DATA / BY LINE / DECISION / Soft Try SoT mirrors | High (tokens + conflict surface) | Low→Medium | Low→Medium |
+| 2 | Soft Try **one authoritative copy** (LLM §4 vs runtime `OPPORTUNITY`) — after/within Track A; Live Soft Try + Act non-reg | High maintainability | Medium | Medium |
+| 3 | Stop adding new product rules to both file **and** extras; one authoring surface for each rule | High (maintainability) | Low if discipline only | Low |
+| 4 | Thin schema companion — move scenario trees out of `LLM.action.json` descriptions into policy file once | Medium–High | Medium (schema eval fingerprints) | Medium–High |
+| 5 | On-demand EI / OPEN_JOBS packs — **after** Track A + budgets (high regression surface) | High long-term | High | High |
+| 6 | H1b / Tips-P0b — only if still needed after Bounded Intelligence slices; **not** the first prompt unit | — | — | — |
+
+**Smallest safe first implementation unit (proposed only):** **Track A / Slice A — Lucy runtime join dedupe** (Oct plan Phase 3), with **registry single-emission as the lowest-risk first cut**, then Soft Try SoT / other near-dupes; preserving DELETE WHEN CLEAR / Act / G6 / Soft Try channel split; measure before/after assembled chars + provider input/cached; regression per §6.3 (offline constraints + Act persist + tips-phase1 as warranted). **Not** a new prompt engine. **Not** Tips-P0b.
+
+**Proposed measurable budgets (for a future impl unit):** assembled instructions chars/heuristic tokens; schema chars; liveFacts typical chars; provider `input` / `cached` / `uncached` / `output` / `costUsd`; CK ≤200 heuristic retained; Act shopping-intent-persist + tips non-reg gates.
+
+**Preserve:** privacy G6, authz/owner scoping, DDA/Model→ACTION→Engine, Act reliability, H1a CK inject, liveFacts cache design, thin custom-worker envelope.
+
+#### Unresolved questions
+
+1. Exact **provider** token split by component (instructions vs schema vs facts vs history) — no wire-body tokenizer dump in this audit.
+2. Whether production **DB** `Employees.instructions` for Lucy equals current file (Inherit drift).
+3. Root cause of H1a Live **turn2 cached=0** (new conversation / rotate / prefix break / suite isolation).
+4. Actual **`costUsd`** rows written for H1a vs derived seed prices.
+5. Whether `llm-config.test.ts` substring freezes still block Track A (Oct finding).
+
+**סטטוס:** Audit **סגור**. יישום Track A / Bounded Intelligence slices / H1b / Tips-P0b — **לא מאושרים** עד אישור מוצר מפורש.
 
 ### Tips-Audit — Tips & Continuous Onboarding (read-only, 2026-11-28)
 
@@ -846,7 +995,7 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 
 ### H1a — Compact Capability Knowledge / Familiarity Inject (2026-11-28)
 
-**מאושר ומושלם מקומית** — אין Commit/Push/Deploy ללא אישור נפרד. **לא** H1b/H1c / Tips-P0b.
+**COMPLETED — committed** `9858c80` (`feat(hybrid): inject compact SPEAKER_CAPABILITY_KNOWLEDGE (H1a)`). Do **not** reopen without new evidence. Push/Deploy still require separate approval. **לא** H1b/H1c / Tips-P0b.
 
 **מה נעשה:** בלוק `SPEAKER_CAPABILITY_KNOWLEDGE` ב־`composeTurnContext` (אחרי HELP_MEMORY): Soft Try–relevant catalog ids בלבד; מצבים `shown` | `unfamiliar` + blurb קצר; **לא** מזריק tried/using/suppress (נשארים ב־HELP_MEMORY); **לא** 65 טיפים; speaker-scoped כ־HELP_MEMORY.
 
@@ -1590,17 +1739,17 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - **G5** נשאר נפרד (תחרות משבצת reminder).
 - **NI-P0** נשאר מועמד נפרד לטבעיות — לא מחליף G4.
 
-**החלטה שדורשת אישור מוצר עכשיו:** (א) **Commit H1a**, (ב) H1b / Tips-P0b / Hybrid next slice, (ג) EI-Pilot / G5 הרחבה / אחר.
+**החלטה שדורשת אישור מוצר עכשיו:** (א) **Commit Track A registry single-emission**, (ב) Soft Try SoT / further Track A, (ג) H1b / Tips-P0b / other.
 
 ### רצף מוצע הבא (לא מאושר — ממתינים לאישור מפורש)
 
-1. **… / Tips-P0a (`a95a54c`) / Tips-P0b-Audit / H1 Feasibility / H1a (מקומי)** — הושלמו כמצוין ב־§7.  
-2. **שער מיידי:** אישור **Commit H1a** (+ docs) — לא H1b.  
-3. **מועמד יישום הבא (לא מאושר):** **H1b** (Soft Try cover tip-only cases) **או** Tips-P0b **או** EI-Pilot / G5 — לפי אישור מוצר.  
-4. **P1/P2 (מוצע):** הרחבה הקשרית לפי פערים מוכחים תחת §1.1/§1.2.  
+1. **… / Tips-P0a (`a95a54c`) / H1a (`9858c80`) / §1.3 / Prompt Architecture Audit (read-only)** — הושלמו כמצוין ב־§7.  
+2. **שער מיידי (מוצע):** **Track A / Slice A dedupe** — שימור כיוון Oct Kernel/Packs; פישוט מנגנונים קיימים; מדידת before/after; §6.3. **לא מאושר.**  
+3. **מועמדים אחרי Track A (לא מאושרים):** thin-schema trim / capability packs on-demand / H1b / Tips-P0b — לפי פערים.  
+4. **P1/P2 (מוצע):** הרחבה הקשרית לפי פערים מוכחים תחת §1.1/§1.2/§1.3.  
 5. **שלב TQ** (מתוכנן; לא עכשיו): אחרי מימושים → Pilot Readiness.
 
-התוכנית מצטברת תחת **Unified Personal Intelligence (§1.1)** + **Unified Personalized Interaction Intelligence (§1.2)** — Natural Intelligence / Memory / Soft Try / Tips / Slot / EI הם פנים של אותה מטרה, לא תוכניות מתחרות. Testing & Quality הוא שער איכות לפני פיילוט — לא מנוע מקביל ולא תחליף ל־§6.3 השוטף.
+התוכנית מצטברת תחת **Unified Personal Intelligence (§1.1)** + **Unified Personalized Interaction Intelligence (§1.2)** + **Bounded Intelligence Architecture (§1.3)** — Natural Intelligence / Memory / Soft Try / Tips / Slot / EI / Prompt efficiency הם פנים של אותה מטרה, לא תוכניות מתחרות. Testing & Quality הוא שער איכות לפני פיילוט — לא מנוע מקביל ולא תחליף ל־§6.3 השוטף.
 
 **אין להתייחס ל-P1.7 או ל-G6 כתחליף לשלבים הבאים.**
 
@@ -1621,6 +1770,7 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - Natural Intelligence = ליבת מוצר; יישום רק אחרי NI-Audit מאושר וממצאים — בלי מנוע המלצות מקביל.
 - **Unified Personal Intelligence (§1.1):** מטרת־על; שש האחריויות מחוברות במנגנונים הקיימים.
 - **Unified Personalized Interaction Intelligence (§1.2):** Relevance/Timing/Personalization/Level/Interaction/Learning — רוחבי תחת §1.1; Tips יישום אחד; אין מנוע מקביל.
+- **Bounded Intelligence Architecture (§1.3):** גידול אינטליגנציה בלי prompt בלתי־מוגבל; ליבה יציבה; מודולריות לפי רלוונטיות; מקור סמכות אחד; תקציבים ומדדים; cache ≠ פשטות; אופטימיזציה לא על חשבון Act/privacy/authz.
 - **Non-regression (§2.1):** יוזמה לא מחליפה ביצוע; קניות/משימות/תזכורות/תיוק נשמרים ונמדדים.
 - **Commit & Version Control Discipline (§6.1):** commits תכופים ביחידות לוגיות אחרי השלמה+בדיקות; Push/Deploy תמיד באישור מפורש נפרד; אין rewrite היסטוריה בלי אישור.
 - **Continuous Roadmap & ONGOING Sync (§6.2):** חובה לעדכן roadmap + `docs/ONGOING.md` + rule gate בכל יחידת עבודה; Audit אינו מאשר יישום אוטומטית.
@@ -1635,16 +1785,16 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - Common Probe זהה בין הקשרים — אין לדרוש הבדל מלאכותי; Soft Try מותאם כשיש ESD שונה **הוכח ב־G4-P0a**.
 - **Act-first Live עבר** (`shopping-intent-persist` 10/10) — גם כ־Non-regression אחרי G4/G5/NI-P0.
 - External Intelligence: **EI-Audit + EI-P0 סגורים**; EI-Pilot / underuse מדידה / Calendar עדיין פתוחים.
-- NI-Audit + Unified Intelligence + EI-Audit + **NI-B4 Audit + NI-B4-P0** + **Tips-Audit** + **Tips-Discovery** + **Tips-P0a (`a95a54c`)** + **Tips-P0b-Audit** סגורים; **G5 / NI-P0 / EI-P0 סגורים**; **Tips-P0b יישום** / **Hybrid Intelligence Architecture Decision** / EI-Pilot / G5 הרחבה לא מאושרים.
+- NI-Audit + Unified Intelligence + EI-Audit + **NI-B4** + **Tips-*** + **H1a (`9858c80`)** + **Prompt Architecture Audit** סגורים; **§1.3** מתועד; **Track A / H1b / Tips-P0b / EI-Pilot / G5 הרחבה** לא מאושרים ליישום.
 - **Testing & Quality Hardening (שלב TQ)** מתוכנן אחרי מימושים — עדיין לא Audit תשתיות ולא סשן מקיף; Test Studio לא בבנייה כעת.
 
 ---
 
 ## 8. כלל על
 
-Lucy צריכה לעבור ממצב שבו היא בעיקר מבצעת בקשות מפורשות, למצב שבו היא מבינה בהדרגה את המשתמש ואת עולמו — כולל מידע מחובר מהעולם החיצוני — מדברת באופן טבעי ואישי, מזהה דפוסים וצרכים אמיתיים, יודעת מתי לפעול ומתי לשתוק, וזוכרת מספיק כדי להיות עוזרת טובה יותר בפעם הבאה — תוך **התאמת אינטראקציה אישית מתמשכת** (§1.2) בכל היכולות, לא רק בטיפים.
+Lucy צריכה לעבור ממצב שבו היא בעיקר מבצעת בקשות מפורשות, למצב שבו היא מבינה בהדרגה את המשתמש ואת עולמו — כולל מידע מחובר מהעולם החיצוני — מדברת באופן טבעי ואישי, מזהה דפוסים וצרכים אמיתיים, יודעת מתי לפעול ומתי לשתוק, וזוכרת מספיק כדי להיות עוזרת טובה יותר בפעם הבאה — תוך **התאמת אינטראקציה אישית מתמשכת** (§1.2) ו־**אינטליגנציה חסומה־תקציבית** (§1.3) בכל היכולות, לא רק בטיפים.
 
-הצלחה אינה נמדדת בכמות ההודעות, השאלות או הטיפים ש-Lucy מציגה, אלא בערך המתמשך שהיא יוצרת למשתמש.
+הצלחה אינה נמדדת בכמות ההודעות, השאלות, הטיפים או גודל ה־prompt ש-Lucy נושאת, אלא בערך המתמשך שהיא יוצרת למשתמש.
 
 ---
 
