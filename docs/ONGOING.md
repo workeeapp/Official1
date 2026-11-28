@@ -4,7 +4,7 @@
 **Not** a parallel product roadmap — vision, stage order, and architecture decisions live only in the master roadmap.  
 **Update rule:** §6.2 — sync on every completed work unit (audit or implementation). Mandatory; no separate user reminder required.
 
-**Last synced:** 2026-11-28 (EI-P0 Use-what-we-have closed)
+**Last synced:** 2026-11-28 (NI-B4-P0 **COMPLETED** with documented caveats; **no Commit** pending approval)
 
 ---
 
@@ -25,13 +25,13 @@
 | Field | Value |
 |-------|--------|
 | **Branch** | `feat/reminder-recurrence` (local ahead of origin; **no push** unless approved) |
-| **Latest completed milestone** | **EI-P0 Use-what-we-have** (schema `web_lookup` + Live selection gate) |
-| **Latest relevant product commits** | EI-P0 `12334be`; NI-P0 `13086ef`; G5-P0a `17999f5`; G4-P0a `9dda0c2` |
+| **Latest completed milestone** | **NI-B4-P0 COMPLETED** (integration proof of tested capabilities — **not** full UPI §1.1 done) |
+| **Latest relevant product commits** | EI-P0 `12334be`; NI-P0 `13086ef`; G5 `17999f5`; G4 `9dda0c2` — NI-B4-P0 = uncommitted WIP until user approves Commit |
 | **In-progress** | *(none)* |
 | **Paused** | *(none)* |
-| **Active gate** | EI-P0 closed; EI-Audit closed; NI-P0/G5/G4 closed; §6.3 in force; TQ planned later — do not start |
-| **Blockers** | Unrelated dirty tree must stay out of this commit; push/deploy not approved |
-| **Single next action** | **Await product approval:** Tips/Onboarding, EI-Pilot-minimum, G5 expansion, or NI-B4 |
+| **Active gate** | NI-B4-P0 COMPLETED; open gaps #1/#6 retained (no new build); §6.3 in force; TQ later — do not start |
+| **Blockers** | Unrelated dirty tree; Commit/Push/Deploy not approved for this unit |
+| **Single next action** | **Await product approval:** Commit NI-B4-P0 (scoped) **or** next stream Tips / EI-Pilot / G5 expansion |
 
 ---
 
@@ -39,43 +39,40 @@
 
 | Milestone | Commit(s) | Status |
 |-----------|-----------|--------|
-| G6 Speaker Privacy Boundary | `666d6b5` | completed |
-| G1 P0 / G2 P0 | `ff1496b` / `1e9010a` | completed |
+| G6 / G1 / G2 | `666d6b5` / `ff1496b` / `1e9010a` | completed |
 | NI-Audit / Unified Intelligence | `6e613a3` / `768de0e` | completed |
-| Act-first Live + §6.3 permanent | `c92a7da` + docs | completed |
-| G4-P0a Soft Try personalization | `9dda0c2` | completed |
-| Testing & Quality Hardening (planned docs) | `a4d2bfa` | planned — not started |
-| G5-P0a Unified Proactive Slot | `17999f5` | completed |
-| NI-P0 Natural Voice Live | `13086ef` | completed |
-| EI-Audit | docs (with EI-P0 commit) | completed (read-only) |
-| **EI-P0 Use-what-we-have** | `12334be` | **completed** |
-
-Also closed earlier: P1.6, P1.7 (no Step 6).
+| Act-first + §6.3 | `c92a7da` + docs | completed |
+| G4-P0a / G5-P0a / NI-P0 / EI-P0 | `9dda0c2` / `17999f5` / `13086ef` / `12334be` | completed |
+| EI-Audit / NI-B4 Audit | docs | completed |
+| **NI-B4-P0** | eval + docs (uncommitted until approved) | **COMPLETED** |
 
 ---
 
-## EI-P0 evidence (§6.3)
+## NI-B4-P0 verdict (2026-11-28) — COMPLETED
 
-| Test | Ran? | Result |
-|------|------|--------|
-| Live `ei-p0-use-what-we-have` | yes | **3/3** hardOk |
-| Offline schema + criteria | yes | **5/5** |
-| Offline G5 PIE / Soft Try | yes | **53/53** |
-| Offline G4 `opportunity` | yes | **30/30** |
-| Offline NI-P0 criteria + prompt-voice | yes | **16/16** |
-| Privacy `filing-ambient-privacy` | yes | **4/4** |
-| `shopping-intent-persist` | yes | **10/10** |
-| Live G4/G5 full / WhatsApp E2E / other live domains | **not run** | out of scope |
+| Item | Detail |
+|------|--------|
+| Matrix | **Proposed Acceptance Matrix** reconstructed — **not** historical canonical 1–10 (`backend/src/eval/ni-b4-acceptance.ts`) |
+| Live new | #4 busy-day listen; #6 multi-list clarify; UPI multi-turn chain — **3/3** final (`scripts/.tmp-ni-b4-p0-unified-scenarios-live.json`) |
+| Reuse | #2/#3/#5/#8 G4; #9 NI-P0; #10 G6+G4 silence — **not** re-run Live |
+| Offline / §6.3 | scorers + opportunity + PIE **74/74**; Privacy eval-db **4/4**; Shopping/EI/NI-P0 Live **reuse prior** |
+| Scope claim | **Significant integration proof of tested capabilities** — **not** proof that Unified Personal Intelligence (§1.1) is fully complete |
+| Closure | **COMPLETED** — no new engine; no follow-on build opened |
 
-Report: `backend/scripts/.tmp-ei-p0-use-what-we-have-live.json`
+### Open gaps retained (no implementation now)
 
-**Not proven:** market/places/routes/flights/mashov Live-model selection; EI-Pilot breadth; production underuse metrics; cold Open-Meteo HTTP on every ESD rerun (cache HIT accepted when labeled facts present).
+| Gap | Status | Note |
+|-----|--------|------|
+| **#1 new↔veteran** | **PARTIAL / NOT FULLY PROVEN** | Keep for later; do not start harden without approval |
+| **#6 multi-list clarify** | **PASS final + Flaky residual** | Early-unit blind-add failure documented; do not treat as fully stable |
+
+Full write-up: `docs/LUCY_MASTER_ROADMAP.md` §7 «NI-B4-P0».
 
 ---
 
 ## Planned later — Testing & Quality Hardening (proposed; not approved to start)
 
-See roadmap **שלב TQ**. Entry: implementations done → test-infra Audit → approve comprehensive session. Do **not** start now.
+See roadmap **שלב TQ**. Do **not** start now.
 
 ---
 
@@ -92,24 +89,23 @@ See roadmap **שלב TQ**. Entry: implementations done → test-infra Audit → 
 
 ## Proposed (not approved)
 
-1. Tips/Onboarding → further EI-Pilot.
-2. **EI-Pilot-minimum** (§4.6) if product prioritizes EI breadth.
-3. G5 expansion (EI/Discovery into slot) if evidence warrants.
-4. NI-B4 — broader Voice scenario suite (optional).
-5. **שלב TQ** (later) → Pilot Readiness.
+1. Tips/Onboarding → EI-Pilot.
+2. G5 expansion if evidence warrants.
+3. Later (only with evidence + approval): harden retained gaps **#1** / **#6** — not opened now.
+4. **שלב TQ** (later) → Pilot Readiness.
 
 ---
 
 ## Do not start without approval
 
-- Tips overhaul, EI-Pilot, G2 P1, G5 expansion, NI-B4, Calendar/sports
+- Tips overhaul, EI-Pilot, G2 P1, G5 expansion
 - Testing & Quality Hardening / Test Studio build
-- Reopening G1 / G2 / G4 / G5-P0a / G6 / NI-P0 / EI-P0 without new evidence
-- Push / Deploy
+- Reopening closed gates without new evidence
+- Commit / Push / Deploy (this unit awaits Commit approval)
 
 ---
 
 ## Pointers
 
-- Canonical plan: [`docs/LUCY_MASTER_ROADMAP.md`](./LUCY_MASTER_ROADMAP.md) (§7 EI-P0, §4 EI)
+- Canonical plan: [`docs/LUCY_MASTER_ROADMAP.md`](./LUCY_MASTER_ROADMAP.md) (§7 NI-B4-P0)
 - Always-apply gate: [`.cursor/rules/lucy-master-roadmap.mdc`](../.cursor/rules/lucy-master-roadmap.mdc)

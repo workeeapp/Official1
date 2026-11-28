@@ -53,8 +53,10 @@ See **§7 סטטוס נוכחי** in the master roadmap and **`docs/ONGOING.md`*
 - **NI-P0 Natural Voice Live is closed** (2026-11-28) — VOICE soften + scored Live gate 15/15; do **not** reopen without new evidence.
 - **EI-Audit is closed** (read-only, 2026-11-28). Verdict: reuse live domains / web_lookup / UWM / Compose / Cache — **not** a new retrieval engine.
 - **EI-P0 Use-what-we-have is closed** (2026-11-28) — `web_lookup` schema parity + Live selection gate 3/3; do **not** reopen without new evidence.
+- **NI-B4 Audit is closed** (read-only, 2026-11-28). Verdict: no canonical numbered 1–10 in docs; reconstructed Proposed Matrix only.
+- **NI-B4-P0 is COMPLETED** (2026-11-28) — Proposed Acceptance Matrix locked; Live #4/#6 + UPI multi-turn chain 3/3. **Caveats (retained gaps, no build now):** #1 new↔veteran = PARTIAL / NOT FULLY PROVEN; #6 = PASS final + Flaky residual (early blind-add). Scope: significant integration proof of tested capabilities — **not** proof that Unified Personal Intelligence (§1.1) is fully complete. Do **not** reopen without new evidence.
 - **שלב TQ — Testing & Quality Hardening is planned** (post-implementation, before Pilot Readiness) — do **not** start until explicitly approved; keep §6.3 focused tests on every implementation unit.
-- **No active approved implementation task.** Do **not** start Tips overhaul, EI-Pilot, G2 P1, G5 expansion, NI-B4, or TQ Hardening until the user explicitly approves the next task.
-- Decision pending approval: (א) Tips/Onboarding, (ב) EI-Pilot-minimum, (ג) G5 expansion / NI-B4 / other — see roadmap §7.
+- **No active approved implementation task.** Do **not** start Tips overhaul, EI-Pilot, G2 P1, G5 expansion, #1/#6 harden, or TQ Hardening until the user explicitly approves the next task.
+- Decision pending approval: (א) Commit NI-B4-P0 WIP, (ב) Tips/Onboarding, (ג) EI-Pilot / G5 expansion / other — see roadmap §7.
 
 This rule does **not** replace `architecture.mdc`, `model-understands.mdc`, `product-roles.mdc`, or `security.mdc` — it points to the product/engineering plan those rules sit under.

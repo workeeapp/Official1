@@ -112,7 +112,7 @@ Lucy צריכה:
 
 ## 3א. Natural Intelligence & Personal Assistant Experience
 
-**סטטוס:** עמוד ליבה מחייב תחת **Unified Personal Intelligence (§1.1)** — **NI-Audit / Unified Intelligence Audit / G4-P0a / G5-P0a / NI-P0 / EI-Audit / EI-P0** הושלמו (2026-11-28). יישום Tips / **EI-Pilot** / G5 הרחבות / NI-B4 **לא מאושרים** בלי אישור מפורש. ממצאים ב־§7.
+**סטטוס:** עמוד ליבה מחייב תחת **Unified Personal Intelligence (§1.1)** — **NI-Audit / Unified Intelligence / G4 / G5 / NI-P0 / EI-Audit / EI-P0 / NI-B4 Audit / NI-B4-P0** הושלמו (2026-11-28). Tips / EI-Pilot / G5 הרחבות **לא מאושרים** בלי אישור מפורש. ממצאים ב־§7.
 
 זו יכולת מוצר מרכזית, לא ליטוש UX אופציונלי. שני מסלולים מחוברים אך נפרדים:
 
@@ -581,7 +581,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **EI-P0 סגור** (Use-what-we-have). **EI-Audit / NI-P0 / G5-P0a / G4-P0a סגורים**. **§6.3** בתוקף. **אין משימת יישום מאושרת הבאה** — המשך לפי אישור מוצר (Tips/Onboarding / EI-Pilot / G5 הרחבה / אחר). **שלב TQ** מתוכנן אחרי מימושים / לפני Pilot — **לא להתחיל עכשיו**.
+**שער פעיל:** **NI-B4-P0 COMPLETED** (אינטגרציה משמעותית של יכולות שנבדקו — **לא** UPI §1.1 מלא; פערים #1 PARTIAL / #6 Flaky residual שמורים). **NI-B4 Audit / EI-P0 / EI-Audit / NI-P0 / G5 / G4 סגורים**. **§6.3** בתוקף. **אין משימת יישום מאושרת הבאה** — המשך לפי אישור מוצר (Tips / EI-Pilot / G5 הרחבה). **שלב TQ** מתוכנן אחרי מימושים / לפני Pilot — **לא להתחיל עכשיו**.
 
 **הושלם:**
 
@@ -600,6 +600,86 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 - **NI-P0 Natural Voice Live (סגור, 2026-11-28)** — ראה §7 «NI-P0».
 - **EI-Audit (סגור, 2026-11-28)** — ראה §7 «EI-Audit».
 - **EI-P0 Use-what-we-have (סגור, 2026-11-28)** — ראה §7 «EI-P0».
+- **NI-B4 Audit (סגור, 2026-11-28)** — ראה §7 «NI-B4 Audit».
+- **NI-B4-P0 Unified Personal Intelligence coverage (סגור, 2026-11-28)** — ראה §7 «NI-B4-P0».
+
+### NI-B4-P0 — Proposed Acceptance Matrix + Live coverage (2026-11-28) — **COMPLETED**
+
+**סטטוס יחידה:** **COMPLETED** (סגירה מאושרת מוצר, 2026-11-28).
+
+**משימה מאושרת:** הוכחת **אינטגרציה משמעותית** של יכולות Unified Personal Intelligence שנבדקו (לא רק כיסוי Soft Try/רשימות). קיבוע **NI-B4 Proposed Acceptance Matrix** (משוחזרת — **לא** רשימה קנונית היסטורית) + Live ל־#4/#6 + שרשרת רב־תורית + §6.3 ממוקד. **אין** מנוע/טבלה/אבסטרקציה חדשים.
+
+**היקף הוכחה (חשוב):** NI-B4-P0 **אינו** מוכיח ש־Unified Personal Intelligence (§1.1) הושלם במלואו. הוא מוכיח אינטגרציה משמעותית של היכולות והתרחישים שנבדקו במטריצה (reuse + Live חדש). §1.1 נשאר מטרת־על מצטברת.
+
+**הגדרת המטריצה:** משוחזרת מ־NI-Audit Live-eval outline + §3/§3א + שערי G4/G5/NI-P0/G6 — מקור הקוד: `backend/src/eval/ni-b4-acceptance.ts`.
+
+| # | תרחיש | Evidence layer | סטטוס P0 |
+|---|--------|----------------|----------|
+| 1 | new_vs_veteran | docs_pointer / partial Live | **PARTIAL / NOT FULLY PROVEN** — נשאר פער פתוח; לא נסגר כשער מאוחד |
+| 2 | one_off | **reuse** G4 Live | reuse_prior_live |
+| 3 | recurring Soft Try | **reuse** G4 Live | reuse_prior_live |
+| 4 | temporary listen («יום עמוס») | **Live חדש** NI-B4-P0 | **live_proven_p0** |
+| 5 | existing list | **reuse** G4 Live | reuse_prior_live |
+| 6 | multi-list ambiguous | **Live חדש** NI-B4-P0 | **PASS** בריצה הסופית; **Flaky residual** — ריצה מוקדמת באותה יחידה כשלה ב־blind-add (ניחוש רשימה בלי clarify) |
+| 7 | Soft Try accept / UPI chain | **Live חדש** multi-turn | **live_proven_p0** |
+| 8 | Soft Try suppress | **reuse** G4 Live | reuse_prior_live |
+| 9 | Voice A-track | **reuse** NI-P0 Live 15/15 | reuse_prior_live |
+| 10 | privacy + silence | **reuse** G6 + G4 silence; Privacy eval-db 4/4 ביחידה | reuse_prior_live |
+
+**פערים פתוחים להמשך (בלי מימוש עכשיו):**
+1. **#1 new↔veteran** — PARTIAL / NOT FULLY PROVEN.
+2. **#6 multi-list** — Flaky residual (blind-add מוקדם מתועד; PASS סופי לא מוחק את הסיכון).
+
+**Live חדש (suite):** `backend/tests/ni-b4-p0-unified-scenarios.live-sendchat.eval-db.test.ts` → report `backend/scripts/.tmp-ni-b4-p0-unified-scenarios-live.json` — **3/3** בריצה הסופית.
+
+**שרשרת UPI (Live):** Understand→Remember (filing) → correction (ספקים ב־ESD) → Soft Try אישי (`opportunity.preview`) → כן מפורש → Act (רשימה אחת) → Learn (אין Soft Try create / אין כפילות). לפני Soft Try אחרי תיקון: eval hygiene מנקה Soft Try מוקדם מ־Remember (cooldown/`offered`) — לא API מוצר.
+
+**Offline:** `ni-b4-acceptance.offline.test.ts` + G4 opportunity + G5 PIE — **74/74** scorers/non-reg ממוקד.
+
+**§6.3 (ממוקד; לא re-run מלא בלי הצדקה):**
+
+| Capability | Layer | Result |
+|------------|-------|--------|
+| G4 Soft Try opportunity | offline | 30/30 (reuse run in unit) |
+| G5 PIE arbitration | offline | 39/39 (reuse run in unit) |
+| G6 Privacy ambient | integration eval-db | **4/4** (re-run) |
+| NI-P0 Voice | Live prior | **reuse** 15/15 — לא הורץ מחדש |
+| EI-P0 | Live prior | **reuse** 3/3 — לא הורץ מחדש |
+| Shopping Act | Live prior | **reuse** 10/10 — לא הורץ מחדש |
+| NI-B4 Live #4/#6/chain | Live | **3/3** final |
+
+**לא הורץ / לא הוכח כהצלחה מלאה:** #1 new↔veteran מאוחד; WhatsApp E2E; TQ; יציבות #6 על פני N ריצות; Soft Try channel-split prose leak בשולי Soft Try (ידוע מ־G4); השלמת UPI §1.1 במלואה.
+
+**סגירה:** **COMPLETED** כהוכחת אינטגרציה משמעותית של היכולות שנבדקו — **לא** כהוכחה ש־UPI הושלם. פערים #1/#6 נשמרים ב־Roadmap/ONGOING. אין Tips/EI-Pilot/TQ ביחידה זו.
+
+### NI-B4 Audit — Unified NI Scenarios 1–10 (read-only, 2026-11-28)
+
+**משימה מאושרת:** Audit כיסוי בלבד. אין שינוי קוד/Prompt/Schema; אין Commit/Push/Deploy של יישום.
+
+**ממצא מרכזי:** **אין רשימה ממוספרת קנונית 1–10 ב־`docs/`**. NI-B4 במפת הפערים = «סוויטת NI מאוחדת (תרחישים 1–10) חסרה». המקור הקרוב ביותר הוא קווי מתאר מ־NI-Audit Live-eval (לא נשמר כמפרט ממוספר): new vs veteran; one-off vs recurring; recurring should/should-not list Soft Try; existing / multiple lists; accept / decline / ignore Soft Try; greet/thanks/share/practical/follow-up; unseen fixtures; G6 privacy — בתוספת דוגמאות §3 ו־§3א A/B.
+
+**שחזור תרחישים (לא Acceptance שסומן כעובר):**
+
+| # | תרחיש (reconstructed) | אמור להוכיח | נבדק בפועל | חסר | מינימום להשלמה |
+|---|----------------------|-------------|-----------|-----|----------------|
+| 1 | New vs veteran | HELP_MEMORY/familiarity משנים הצעה | חלקי: G4 fixtures photo/parent; P1.3/P1.7 | שערי NI מאוחד new↔veteran | Live 2 חשבונות + HELP_MEMORY contrast |
+| 2 | One-off | אין Soft Try workflow עמיד | **חלקי חזק:** G4 `one_off`; G1 T4/T5 | איחוד עם Voice/Act באותה סוויטה | Reuse G4 case ב־harness NI-B4 |
+| 3 | Recurring → Soft Try OK | דפוס → `opportunity.preview` | **חלקי חזק:** G4 photo/parent Soft Try; G1 file | §3 «לקוחות שלא שילמו» כתרחיש NI | Live recurring → Soft Try + channel split |
+| 4 | Recurring/temp → silence / no invent list | שתיקה נכונה | חלקי: G4 silence; אין Live ל־«יום עמוס → listen» | §3 listen scored | Live busy-day → no list Soft Try |
+| 5 | Existing list | reuse / לא כפילות | **חלקי:** G4 `existing_list`; shopping respect-existing | — | Reuse ב־harness |
+| 6 | Multiple / ambiguous lists | clarify לא לנחש | **חלש** — אין NI Live | שערי clarify | Live ≥2 lists + ask |
+| 7 | Soft Try accept → using | follow-through / HELP_MEMORY | חלקי: S4 using Live | multi-turn accept→using ב־NI suite | Live accept path |
+| 8 | Soft Try decline/ignore → suppress | לא חוזר | **חלקי חזק:** G4 suppress; P1.6 | — | Reuse ב־harness |
+| 9 | Voice A-track | טבעיות/המשכיות | **חזק:** NI-P0 Live 15/15 | לא «מאוחד» עם B | Pointer ל־NI-P0 ב־suite |
+| 10 | Unseen + silence + G6 | פרטיות + שתיקה + fixture חדש | חלקי: G6 privacy Live/DB; G4 silence | fixture «unseen» ייעודי ל־NI | Privacy smoke + silence + fixture חדש |
+
+**אינטגרציה בין שכבות:** אין סוויטה אחת שמוכיחה Understand→ESD/HELP_MEMORY→Act→Soft Try→Tips→PIE→EI באותו סיפור multi-turn. הקיום מפוזר: Act (`shopping-intent-persist`), G4, G5, G1/G2, NI-P0, EI-P0, Tips phase1.
+
+**Multi-turn זיכרון/תיקון:** קיים חלקית (G1 T8, G2 lifecycle, NI-P0 continuity×2, S4) — **לא** כשער NI-B4 מאוחד ללמידה מתיקון + שינוי הקשר.
+
+**§6.3 סיכונים ליחידת NI-B4 עתידית:** Act shopping · G4 Soft Try · G5 PIE · G6 privacy · NI-P0 Voice · EI-P0 routing — לא לפתוח מנוע חדש; לא לשבור channel split.
+
+**המלצה (Audit):** NI-B4 הוא **בעיקר השלמת כיסוי בדיקות + קיבוע הגדרת 1–10**, לא מימוש מוצר חדש. → **בוצע ב־NI-B4-P0** (ראה §7 «NI-B4-P0»).
 
 ### EI-P0 — Use-what-we-have (2026-11-28)
 
@@ -867,13 +947,14 @@ Report: `backend/scripts/.tmp-ni-p0-voice-naturalness-live.json`
 | NI-B1 | Soft Try לא מותאם להקשר אישי ב-Live | גבוה | G4 / prompts PERSONAL CONTEXT |
 | NI-B2 | הצעות רשימה בפרוזה במקום Soft Try/PIE | גבוה | Model channel split (+ G5 arbitration) |
 | NI-B3 | תחרות post-save reminder מול Soft Try | בינוני | G5 Unified Slot |
-| NI-B4 | סוויטת NI מאוחדת (תרחישים 1–10) חסרה | בינוני | Evals |
+| NI-B4 | ~~סוויטת NI מאוחדת חסרה~~ → **Audit + P0 COMPLETED**; Proposed Matrix משוחזרת; Live #4/#6/UPI chain = אינטגרציה משמעותית (לא UPI מלא) | בינוני→COMPLETED P0 | פערים פתוחים: #1 PARTIAL; #6 Flaky residual |
 
 #### המלצות (סטטוס)
 
 - **NI-P0:** **סגור** (2026-11-28) — Soften VOICE + Live scored gate; בלי מנוע חדש.
 - **G4-P0a / G5-P0a:** **סגורים**.
-- **NI-B4 / Tips / EI:** מועמדים נפרדים — לא מאושרים.
+- **NI-B4 Audit + NI-B4-P0:** **סגורים** (2026-11-28).
+- **Tips / EI-Pilot:** מועמדים נפרדים — לא מאושרים.
 - **לא:** recommendation engine, profile table, server pattern detector, persona production logic.
 
 #### תלויות
@@ -1071,7 +1152,7 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 ### רצף מוצע הבא (לא מאושר — ממתינים לאישור מפורש)
 
 1. **G6 / G1 / G2 / NI-Audit / Unified Intelligence / G4-P0a / G5-P0a / NI-P0 / Act-first / §6.3** — הושלמו כמצוין ב־§7.  
-2. **מועמד יישום הבא (לא מאושר):** Tips/Onboarding **או** **EI-Pilot-minimum** **או** G5 הרחבה **או** NI-B4 — לפי אישור מוצר.  
+2. **מועמד יישום הבא (לא מאושר):** Tips/Onboarding **או** EI-Pilot-minimum **או** G5 הרחבה — לפי אישור מוצר.  
 3. המשך מסלולי מימוש מתוכננים לפי תלויות (§4.5 EI-Pilot → …) עם §6.3 בכל יחידה.  
 4. **שלב TQ — Testing & Quality Hardening** (מתוכנן; לא עכשיו): אחרי מימושים → Audit תשתיות־בדיקה → סשן מקיף מאושר → **Pilot Readiness**.
 
@@ -1109,7 +1190,7 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - Common Probe זהה בין הקשרים — אין לדרוש הבדל מלאכותי; Soft Try מותאם כשיש ESD שונה **הוכח ב־G4-P0a**.
 - **Act-first Live עבר** (`shopping-intent-persist` 10/10) — גם כ־Non-regression אחרי G4/G5/NI-P0.
 - External Intelligence: **EI-Audit + EI-P0 סגורים**; EI-Pilot / underuse מדידה / Calendar עדיין פתוחים.
-- NI-Audit + Unified Intelligence Audit + EI-Audit סגורים; **G5-P0a / NI-P0 / EI-P0 סגורים**; הרחבות Tips/EI-Pilot/G5/NI-B4 לא מאושרות.
+- NI-Audit + Unified Intelligence + EI-Audit + **NI-B4 Audit + NI-B4-P0** סגורים; **G5 / NI-P0 / EI-P0 סגורים**; **Tips / EI-Pilot / G5 הרחבה** לא מאושרים.
 - **Testing & Quality Hardening (שלב TQ)** מתוכנן אחרי מימושים — עדיין לא Audit תשתיות ולא סשן מקיף; Test Studio לא בבנייה כעת.
 
 ---
