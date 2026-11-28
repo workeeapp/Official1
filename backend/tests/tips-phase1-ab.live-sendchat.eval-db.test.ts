@@ -298,14 +298,14 @@ describe("Tips Phase1 A+B (live model / eval-db)", () => {
   );
 
   it(
-    "L2 household shopping add: complementary share tip may offer",
+    "L2 household shopping add: share Soft Try/tip XOR; qty tip OK",
     async () => {
       await turn({
         account: household,
         lucyId: householdLucy,
         id: "L2_complementary",
         utterance: "תוסיפי לחם לקניות",
-        note: "Tips-P0a: Soft Try share XOR shopping_adv_share tip; not both; shopping_basic_add is how-to not share",
+        note: "H1b: Soft Try share XOR shopping_adv_share tip; not both; shopping_basic_add is how-to not share; shopping_mid_qty tip OK when entity-grounded; silence OK",
         expectPass: ({ tipKeys, tipDelta, spoken, softCaps, reminderOffer }) => {
           if (spoken.includes(POST_SAVE_REMINDER_OFFER_TEXT) || reminderOffer) {
             return false;
@@ -331,6 +331,15 @@ describe("Tips Phase1 A+B (live model / eval-db)", () => {
           }
           if (tipShare && !softShare) {
             return tipKeys.every((k) => SHARE_TIP_KEYS.has(k));
+          }
+          // H1b Tip-fit: qty tip after add without quantity is a valid Tip channel.
+          if (tipKeys.includes("shopping_mid_qty") && !softShare && !tipShare) {
+            return (
+              /כמות/.test(spoken) &&
+              spoken.includes("לחם") &&
+              !/עגבניות/.test(spoken) &&
+              !spokenShare
+            );
           }
           // Silence / cadence OK (no share initiative).
           return (

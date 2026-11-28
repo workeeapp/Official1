@@ -1,5 +1,13 @@
 /**
- * H1b — Live proof: model-selected tip key → actual Tip emission.
+ * H1b Tip-Contract Live Closure — prove model can emit a Tip when Tip is
+ * the best-fit channel (not Soft Try / not forced after every act).
+ *
+ * Scenario: solo speaker adds a shopping item with no quantity.
+ * Soft Try share is not peer-available; Tip shopping_mid_qty is the natural
+ * next-step catalog ask. Silence after ordinary acts remains valid product-
+ * wide — this gate only fails when Tip is the justified channel and the model
+ * does not select→emit it.
+ *
  * Fail-closed: silence / Soft-Try-only / tip without model key = FAIL.
  * Eval-db :5436 only; WhatsApp outbound mocked.
  *
@@ -21,6 +29,7 @@ import {
 import { resetPieArbitrationStateForTests } from "../src/services/pie-arbitration.js";
 import * as reminderFire from "../src/services/reminder-fire.js";
 import * as whatsappSend from "../src/services/whatsapp-send.js";
+import { formatAvailableTipsContext } from "../src/services/tips.service.js";
 import {
   assertEvalDbAndGtfsUntouched,
   cleanupHarnessAccount,
@@ -33,7 +42,9 @@ import {
 
 const TIMEOUT = 360_000;
 const REPORT = resolve(process.cwd(), "scripts/.tmp-h1b-tip-emit-live.json");
-const SHARE_TIP = "shopping_adv_share";
+/** Entity-grounded qty tip — justified when item added with no quantity (solo). */
+const QTY_TIP = "shopping_mid_qty";
+const ITEM_LABEL = "יוגורט";
 
 type Report = {
   at: string;
@@ -42,6 +53,8 @@ type Report = {
   tipKeysOffered: string[];
   tipProgressDelta: number;
   softCaps: string[];
+  availableTipsHasQty: boolean;
+  availableTipsPreview: string;
   spokenPreview: string;
   pass: boolean;
   blocker: string | null;
@@ -54,6 +67,8 @@ const report: Report = {
   tipKeysOffered: [],
   tipProgressDelta: 0,
   softCaps: [],
+  availableTipsHasQty: false,
+  availableTipsPreview: "",
   spokenPreview: "",
   pass: false,
   blocker: null,
@@ -123,8 +138,8 @@ describe("H1b Live tip emit (model-selected key → Tip path)", () => {
     };
     setLlmClientForTests(wrapped);
 
+    // Solo — Soft Try share is not peer-available; qty Tip is the natural fit.
     account = await createHarnessAccount("טל", {
-      partners: ["מיכל"],
       addressGender: "male",
     });
     lucyId = await wireLucy(account, config);
@@ -139,12 +154,28 @@ describe("H1b Live tip emit (model-selected key → Tip path)", () => {
   }, TIMEOUT);
 
   it(
-    "household shopping add: live model tip key reaches Tip emission",
+    "solo shopping add without qty: live model tip key reaches Tip emission",
     async () => {
       resetPieArbitrationStateForTests();
       lastModelTips = [];
-      const utterance = "תוסיפי לחם לקניות";
+      const utterance = `תוסיפי ${ITEM_LABEL} לקניות`;
       report.utterance = utterance;
+      const speaker = await prisma.employee.findUniqueOrThrow({
+        where: { id: account.employeeId },
+      });
+      const tipsCtx = await formatAvailableTipsContext({
+        userId: account.userId,
+        speaker,
+        digitalEmployeeId: lucyId,
+        requireNextStep: true,
+      });
+      report.availableTipsHasQty = tipsCtx.includes(QTY_TIP);
+      report.availableTipsPreview = tipsCtx.slice(0, 800);
+      expect(
+        report.availableTipsHasQty,
+        "precondition: AVAILABLE_TIPS must list shopping_mid_qty for this solo speaker",
+      ).toBe(true);
+
       const since = new Date();
       const before = await prisma.tipProgress.count({
         where: {
@@ -194,27 +225,36 @@ describe("H1b Live tip emit (model-selected key → Tip path)", () => {
       report.softCaps = softCaps;
       report.spokenPreview = spoken.slice(0, 500);
 
-      const modelSelectedShare = lastModelTips.includes(SHARE_TIP);
-      const tipEmitted =
-        tipKeys.includes(SHARE_TIP) && tipDelta >= 1;
+      const modelSelectedQty = lastModelTips.includes(QTY_TIP);
+      const tipEmitted = tipKeys.includes(QTY_TIP) && tipDelta >= 1;
+      const grounded =
+        spoken.includes(ITEM_LABEL) &&
+        !/עגבניות/.test(spoken) &&
+        (/כמות/.test(spoken) || tipEmitted);
 
-      if (!modelSelectedShare) {
+      if (!modelSelectedQty) {
         report.blocker =
           lastModelTips.length === 0
-            ? "Live model emitted metadata.tips=[] (silence) — cannot prove model-selected tip emission"
-            : `Live model tips=[${lastModelTips.join(",")}] did not include ${SHARE_TIP}`;
+            ? "Live model emitted metadata.tips=[] (silence) — tip-fit qty scenario not proven"
+            : `Live model tips=[${lastModelTips.join(",")}] did not include ${QTY_TIP}`;
         report.pass = false;
         expect.fail(report.blocker);
       }
-      if (softCaps.includes("share") && tipEmitted) {
-        report.blocker = "Soft Try share and tip both fired (XOR broken)";
+      if (softCaps.length > 0 && tipEmitted) {
+        report.blocker = `Soft Try (${softCaps.join(",")}) and Tip both fired (slot XOR broken)`;
         report.pass = false;
         expect.fail(report.blocker);
       }
       if (!tipEmitted) {
-        report.blocker = softCaps.includes("share")
-          ? "Model selected tip key but Soft Try won the slot (no TipProgress) — tip emission not proven"
-          : `Model selected ${SHARE_TIP} but tip did not emit (keys=${tipKeys.join(",") || "∅"} delta=${tipDelta})`;
+        report.blocker =
+          softCaps.length > 0
+            ? `Model selected ${QTY_TIP} but Soft Try won the slot (caps=${softCaps.join(",")})`
+            : `Model selected ${QTY_TIP} but tip did not emit (keys=${tipKeys.join(",") || "∅"} delta=${tipDelta})`;
+        report.pass = false;
+        expect.fail(report.blocker);
+      }
+      if (!grounded) {
+        report.blocker = `Tip emitted but spoken was not entity-grounded on ${ITEM_LABEL}`;
         report.pass = false;
         expect.fail(report.blocker);
       }
@@ -222,6 +262,7 @@ describe("H1b Live tip emit (model-selected key → Tip path)", () => {
       report.pass = true;
       report.blocker = null;
       expect(tipEmitted).toBe(true);
+      expect(grounded).toBe(true);
     },
     TIMEOUT,
   );

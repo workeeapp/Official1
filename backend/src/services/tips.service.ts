@@ -1431,7 +1431,7 @@ export async function formatAvailableTipsContext(input: {
     return "";
   }
   return [
-    "AVAILABLE_TIPS (optional). You are the sole tip selector: when a listed tip truly helps THIS turn (and Soft Try is not the better channel), emit that key in metadata.tips. Omit metadata.tips / use [] when none fit — silence is valid; the engine never invents a tip. Never invent keys or rewrite tip copy in responses. Engine appends catalog tip text (static or FACTS-grounded) only for a key you emitted that still passes eligibility. Listing a tip does not require emitting it:",
+    "AVAILABLE_TIPS (optional). You are the sole tip selector: when a listed tip truly helps THIS turn (and Soft Try is not the better channel), emit that key in metadata.tips. Omit metadata.tips / use [] when none fit — silence is valid then; the engine never invents a tip. Listing alone is not a quota, but when a listed next-step tip clearly fits better than Soft Try (e.g. shopping_mid_qty after a shopping add with no quantity), emit it. Never invent keys or rewrite tip copy in responses. Engine appends catalog tip text (static or FACTS-grounded) only for a key you emitted that still passes eligibility:",
     ...remaining.map((tip) => {
       const body = tip.text.trim().replace(/\s+/g, " ");
       const mode = tipOutputMode(tip);

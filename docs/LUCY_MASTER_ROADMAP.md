@@ -647,7 +647,7 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **Overdue/Stale A+B verification COMPLETE** (local — **await commit**). **Task–Reminder Synchronization Policy** locked; Keep-Clock Exception = future / not started. **WA-Invite-P0** committed `9d66e15` (not pushed). Product lock: **any** business WhatsApp outside open 24h window → Meta-approved **Template** (known **and** unknown/acquisition). **WA-Templates-P0 = mandatory before pilot** but **deferred** until (1) Lucy is on **cloud infrastructure** and (2) WhatsApp is upgraded from the current free-account setup to a **template-capable business account** — **not** the immediate next implementation task and **not** a blocker for current development. Orch `04c62b1` not pushed. Planner / Tips-P0b = **NO-GO**.
+**שער פעיל:** **H1b Tip-Contract Live Closure** verified locally (**await commit**). A+B `b63991e` + Keep-Clock `0775a8a` committed locally (not pushed). **Task–Reminder Synchronization Policy** locked (incl. Keep-Clock). **WA-Invite-P0** `9d66e15` / Orch `04c62b1` not pushed. Product lock: **any** business WhatsApp outside open 24h window → Meta-approved **Template** (known **and** unknown/acquisition). **WA-Templates-P0 = mandatory before pilot** but **deferred** until (1) Lucy is on **cloud infrastructure** and (2) WhatsApp is upgraded from the current free-account setup to a **template-capable business account** — **not** the immediate next implementation task and **not** a blocker for current development. Planner / Tips-P0b = **NO-GO**.
 
 **הושלם:**
 
@@ -1032,23 +1032,45 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 - `h1b-tip-emit.live-sendchat.eval-db.test.ts` — fail-closed Live tip-emit proof
 - `scripts/_h1b-lucy-sync-eval-db.ts` — eval-DB-only Lucy file-prompt sync
 
-**Evidence by layer:**
+#### H1b Tip-Contract Live Closure — (**COMPLETED locally — await commit**, 2026-11-29)
+
+**משימה מאושרת:** יישור חוזה Tip עם H1b + Live tip-fit (לא engine חדש; לא PostSave→SoftTry).
+
+**Product lock (Tal):** אחרי פעולה רגילה → silence / Soft Try / Tip כולם תקפים לפי הקשר; **אין** חובת הצעה אחרי כל act. Live מוכיח Tip כש־Tip הוא הערוץ המתאים — **לא** דורש `shopping_adv_share` אחרי shopping add רגיל.
+
+**שינויים מינימליים:**
+1. `LLM.config.json` §5 — sole tip selector; אין engine auto-pick / complementary fallback; silence/Soft Try/Tip תקפים; דוגמת fit ל־`shopping_mid_qty`.
+2. `LLM.action.json` — הסרת «Action/general tips are automatic (engine-only)»; תיאור tips H1b.
+3. `SOFT_TRY_OPPORTUNITY_RULE` Tip ladder — הבהרה: silence אינו חובה כשטיפ next-step מתאים (קונפליקט חוזה קונקרטי).
+4. `formatAvailableTipsContext` — אותה הבהרה ב־AVAILABLE_TIPS header.
+5. Live `h1b-tip-emit` — solo + יוגורט בלי כמות → `shopping_mid_qty` select→emit+ground; tips-phase1 L2 מקבל qty tip כערוץ תקף.
+
+**Evidence (יחידה זו):**
 
 | Layer | Result | Notes |
 |-------|--------|--------|
-| **Offline** | **84/84** | h1b 11/11 · tips 46/46 · suppress 10/10 · complementary 10/10 · sot 3/3 · pie 14/14 · p0a-seeds 4/4 |
+| Offline tip/H1b/complementary/suppress/p0a-seeds | **35/35** | focused suite |
+| Stub chat-path | **5/5** | silence / emit / invalid / suppress / Soft Try XOR |
+| Live tip-emit (tip-fit) | **1/1 PASS** | solo `shopping_mid_qty`; report `.tmp-h1b-tip-emit-live.json` |
+| Live tips-phase1-ab | **7/7** | L2 accepts share XOR **or** qty tip **or** silence |
+| Live Act shopping-intent-persist | **10/10** | Act-first non-reg |
+
+**Evidence by layer (historical engine unit + Tip-Contract):**
+
+| Layer | Result | Notes |
+|-------|--------|--------|
+| **Offline** | **84/84** (engine) + **35/35** (Tip-Contract focused) | prior engine suite retained |
 | **DB / stub chat-path** | **5/5** | silence; valid emit; invalid; suppressed; Soft Try XOR |
-| **Live tips-phase1-ab** | **7/7** | tipKeys=[]; silence-allowed |
+| **Live tips-phase1-ab** | **7/7** | re-verified after Tip-Contract |
 | **Live Act shopping-intent-persist** | **10/10** | Act-first intact |
-| **Live tip-emit (targeted)** | **FAIL** | model `tips=[]` after shopping add; **blocker = Live model silence** — not claimed pass; report `.tmp-h1b-tip-emit-live.json` |
-| **DB Lucy sync (eval :5436)** | **WRITE OK** | SHA after = file; 37 Lucy rows; **tipLadderH1bInPersistedInstructions=false** (runtime Soft Try rule) |
-| **WhatsApp tip E2E** | **Not run** | not broadened; ≠ H1b member tips |
+| **Live tip-emit (targeted)** | **PASS** (Tip-Contract) | tip-fit qty scenario — prior share-forced FAIL closed |
+| **WhatsApp tip E2E** | **Not run** | not broadened |
 
-**Acceptance map:** engine path proven (offline + stub). Live voluntary tip selection→emit **not proven** (honest fail). Eval file-prompt sync proven; H1b tip ladder remains runtime overlay.
+**Acceptance map:** engine path proven; **Live voluntary tip selection→emit proven** on tip-fit qty scenario. Silence/Soft Try after ordinary acts remain valid product outcomes.
 
-**מחוץ ל־H1b:** Orch-Outcome-P0 **implemented locally (awaiting commit)** · PostSave→SoftTry / catalog prune / TQ / Track A נוסף = **מוצע / לא מאושר**.
+**מחוץ ל־H1b / Tip-Contract:** Orch-Outcome-P0 committed `04c62b1` (not pushed) · PostSave→SoftTry / catalog prune / TQ / Track A נוסף / NI-B4 #1 = **מוצע / לא מאושר**.
 
-**סטטוס:** Implementation `dcadccc` + verification commits local. **Push requires separate approval.** Product-code unchanged.
+**סטטוס:** Engine `dcadccc`+verification local; Tip-Contract **local unverified-commit**. **Push / Tip-Contract commit require separate approval.**
 
 ### UPI Resume Gate — Next-unit selection (CLOSED read-only, 2026-11-28)
 
@@ -1368,10 +1390,10 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 |--------|--------|
 | Default Task → Reminder auto-sync (incl. offset preservation on shift path) | **Implemented** — proven Offline Reminder↔Task **55/55** + eval-db A+B (`shiftLinkedClocksForTaskMove` / RESCHEDULE) |
 | Explicit user notice that the reminder moved | **Product requirement locked** — **not** claimed as a dedicated Live/prompt acceptance gate under A+B |
-| Keep-clock exception (reschedule task, preserve reminder) | **Implemented locally (Keep-Clock P0)** — structured `keep_reminder_time` on `lists.update`; one-off only; verification pending close of this unit |
+| Keep-clock exception (reschedule task, preserve reminder) | **Committed** `0775a8a` — structured `keep_reminder_time` on `lists.update`; one-off only |
 | Reminder → Task forbidden | **Implemented** — Reminder→Task invariant + digital-kind guards proven offline/eval-db under A+B |
 
-#### Task–Reminder Keep-Clock Exception — (**IMPLEMENTED locally — awaiting verification close / commit**, 2026-11-29)
+#### Task–Reminder Keep-Clock Exception — (**COMMITTED** `0775a8a`, 2026-11-29 — not pushed)
 
 **Status:** Minimal P0 after A+B `b63991e`. Model emits structured `lists.update` field `keep_reminder_time: true` only on explicit keep-reminder asks; engine skips `shiftLinkedClocksForTaskMove` for that task (exact absolute `fireAt` preserved; digital worker להזכיר left put). Absent/false → default offset shift. Standing recurrence **out of scope** (`keep_reminder_time` does not skip `shiftLinkedClocksForStandingMove`). Overdue RESCHEDULE **honors** the same field via `keepReminderTimeById` in `overdue-stale-lifecycle.ts` (no silent bypass). Reminder→Task still prohibited. No new planner/table/engine.
 
@@ -2169,19 +2191,19 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - **G5** נשאר נפרד (תחרות משבצת reminder).
 - **NI-P0** נשאר מועמד נפרד לטבעיות — לא מחליף G4.
 
-**החלטה שדורשת אישור מוצר עכשיו:** (א) **commit Overdue/Stale A+B** (verification complete — S5 Live PASS); (ב) **Push** Invite `9d66e15` / Orch `04c62b1` / H1b / A+B after commit; (ג) other approved product units — **not** WA-Templates-P0 until cloud + WhatsApp business/template account. **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; TQ בלי אישור. **Locked:** Task–Reminder Synchronization Policy (offset + notice); keep-clock exception = future — **not** supported yet. **WA-Templates-P0:** mandatory before pilot; **deferred** on infra/account — not immediate next / not a current-dev blocker.
+**החלטה שדורשת אישור מוצר עכשיו:** (א) **commit H1b Tip-Contract Live Closure** (verified locally); (ב) **Push** Invite `9d66e15` / Orch `04c62b1` / H1b / A+B `b63991e` / Keep-Clock `0775a8a` when approved; (ג) other approved product units — **not** WA-Templates-P0 until cloud + WhatsApp business/template account. **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; TQ בלי אישור. **Locked:** Task–Reminder Synchronization Policy (offset + notice + Keep-Clock `0775a8a`). **WA-Templates-P0:** mandatory before pilot; **deferred** on infra/account — not immediate next / not a current-dev blocker.
 
 ### רצף מוצע הבא (לא מאושר — ממתינים לאישור מפורש)
 
-1. **A+B closure** — committed locally `b63991e` (Keep-Clock P0 in progress on top).
-2. **Task→Reminder Keep-Clock Exception** — P0 implemented locally (structured `keep_reminder_time`); close verification + commit.
-3. **Remaining Intelligence and Onboarding verification**.
+1. **A+B closure** — committed locally `b63991e`.
+2. **Task→Reminder Keep-Clock Exception** — committed locally `0775a8a`.
+3. **H1b Tip-Contract Live Closure** (Remaining Intelligence and Onboarding verification) — **verified locally; await commit**.
 4. **Cloud migration and WhatsApp account upgrade** (infra prerequisites for Templates).
 5. **WA-Templates-P0** — still **mandatory before pilot**; **deferred** until step 4 (cloud + template-capable WhatsApp business account) is ready.
 6. **WhatsApp E2E**.
 7. **TQ → Pilot Readiness**.
 
-**Not default next ahead of this sequence:** Push (Invite/Orch/H1b) · PostSave→SoftTry. **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; Kernel/Packs בלי ראיה; starting Templates before cloud + account upgrade; claiming keep-clock exception is live; claiming standing-move / ordinary list-update atomicity covered by A+B.
+**Not default next ahead of this sequence:** Push (Invite/Orch/H1b) · PostSave→SoftTry. **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; Kernel/Packs בלי ראיה; starting Templates before cloud + account upgrade; claiming standing-move / ordinary list-update atomicity covered by A+B.
 
 התוכנית מצטברת תחת **Unified Personal Intelligence (§1.1)** + **Unified Personalized Interaction Intelligence (§1.2)** + **Bounded Intelligence Architecture (§1.3)** — Natural Intelligence / Memory / Soft Try / Tips / Slot / EI / Prompt efficiency הם פנים של אותה מטרה, לא תוכניות מתחרות. Testing & Quality הוא שער איכות לפני פיילוט — לא מנוע מקביל ולא תחליף ל־§6.3 השוטף.
 
@@ -2189,7 +2211,7 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 
 ### החלטות קודמות שחייבות להישמר
 
-- **Task–Reminder Synchronization Policy:** default Task→Reminder auto-move on task reschedule **preserving original time offset** + explicit user notice that the reminder moved; Reminder→Task forbidden; keep-clock exception (preserve reminder while moving task) = future unit — **not** claimed supported until implemented and verified. Standing-move / ordinary list-update atomicity **not** claimed by A+B.
+- **Task–Reminder Synchronization Policy:** default Task→Reminder auto-move on task reschedule **preserving original time offset** + explicit user notice that the reminder moved; Reminder→Task forbidden; keep-clock exception committed `0775a8a` (one-off `keep_reminder_time`). Standing-move / ordinary list-update atomicity **not** claimed by A+B.
 - **WA-Templates-P0:** still **mandatory before pilot**, but **deferred** until Lucy is on **cloud infrastructure** and WhatsApp is on a **template-capable business account** (not current free-account). Not the immediate next implementation task; not a blocker for current development.
 - Model → ACTION → Engine; אין לוגיקת שפה בשרת לזיהוי כוונה.
 - Soft Try = `opportunity.preview` (מפתחות `soft:`); טיפים = ערוץ נפרד (`tip:`).

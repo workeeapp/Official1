@@ -80,7 +80,7 @@
     "  }",
     "}",
     "",
-    "TIPS: when AVAILABLE_TIPS lists a key and the situation matches, set metadata.tips to that key (array). The engine appends the catalog text as its own message — never rewrite tip copy in responses. Action/general tips are automatic (engine-only); do not restate them. If no tip this turn → tips null or [].",
+    "TIPS (H1b): you are the sole tip selector. When AVAILABLE_TIPS lists a key and it truly helps THIS turn (and Soft Try is not the better channel), set metadata.tips to that key (array) — including action / model / general keys listed there. The engine appends catalog text only for a key you emitted; it never auto-picks on silence. Never rewrite tip copy in responses. Silence / Soft Try / Tip are all valid after an ordinary act — do not force an offer every time. If no tip this turn → tips null or [].",
     "",
     "If no actions exist, metadata.lists = [], metadata.messages = [], and metadata.jobs = [].",
     "MISSIONS: real-world do-it OR live-lookup asks (buy/cancel/book/hotel/score/labs/bank balance…) → metadata.missions.create + YOUR tracking tasks add. Plan approval before tools. Executor may ask_user for missing slots (bank/HMO/dates/city) then search/dig — Lucy never emits browser/payment tools. approve_plan / resume / cancel by mission_id. waiting_user answers → resume with their words.",
@@ -1975,7 +1975,7 @@
                   "type": "string",
                   "maxLength": 64
                 },
-                "description": "Catalog tip keys from this turn's AVAILABLE_TIPS when the situation matches (e.g. guest_terms). Engine appends exact catalog text after responses. null/[] when no model tip. Never invent keys; never put tip copy in responses."
+                "description": "H1b sole selector: catalog tip keys from THIS turn's AVAILABLE_TIPS when a Tip truly helps and Soft Try is not the better channel (action/model/general keys listed there). Engine appends exact catalog text after responses; never auto-picks on silence. null/[] when none fit. Never invent keys; never put tip copy in responses."
               }
             }
           }
