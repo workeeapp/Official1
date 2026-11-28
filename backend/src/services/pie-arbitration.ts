@@ -225,8 +225,7 @@ export function bubblesHaveConsentCta(bubbles: LlmSpokenBubble[]): boolean {
 }
 
 /**
- * Strict next-step: tip must invite an immediate user action (question + verb),
- * not a bare capability ad («אפשר גם…» / «דרך אגב…»).
+ * Strict next-step: tip invites an immediate user action (question + verb).
  */
 export function tipTextHasNextStep(text: string): boolean {
   const t = String(text ?? "").trim();
@@ -244,20 +243,45 @@ export function tipTextHasNextStep(text: string): boolean {
   ) {
     return directsOfferOrAsk;
   }
-  // Capability broadcast patterns without a clear ask → reject.
-  if (
-    /^(לידיעתך|דרך אגב|אפשר גם|כדאי לנסות|אני ממליצה)/u.test(t) &&
-    !/\?/.test(t)
-  ) {
-    return false;
-  }
   return /\?/.test(t) && /(רוצה|נשמור|אוסיף|לשתף|להוסיף|אשמור|נרצה)/u.test(t);
 }
 
-export function tipKeyExcludedAsCapabilityAd(key: string): boolean {
+/** Concrete usage example the speaker can copy (quoted Hebrew phrase). */
+export function tipTextHasConcreteUsagePhrase(text: string): boolean {
+  const t = String(text ?? "").trim();
+  if (!t) {
+    return false;
+  }
+  return /[«"].+?[»"]/u.test(t);
+}
+
+/**
+ * Tips-P0a: under requireNextStep, allow (1) next-step questions and
+ * (2) how-to tips that name a concrete quoted usage — not bare ads.
+ * Still excludes general_* / prospect_onboard_* unless allowProspectOnboard.
+ */
+export function tipMayEmitUnderNextStepMode(
+  tip: { key: string; text: string },
+  opts?: { allowProspectOnboard?: boolean },
+): boolean {
+  if (tipKeyExcludedAsCapabilityAd(tip.key, opts)) {
+    return false;
+  }
+  if (tipTextHasNextStep(tip.text)) {
+    return true;
+  }
+  // How-to / capability usage (not Soft Try invite): quoted concrete phrase.
+  return tipTextHasConcreteUsagePhrase(tip.text);
+}
+
+export function tipKeyExcludedAsCapabilityAd(
+  key: string,
+  opts?: { allowProspectOnboard?: boolean },
+): boolean {
   const k = key.trim();
   if (k.startsWith("prospect_onboard_")) {
-    return true;
+    // Safe path for later enablement — chat keeps prospectOnboarding.enabled=false.
+    return opts?.allowProspectOnboard !== true;
   }
   if (k.startsWith("general_")) {
     return true;

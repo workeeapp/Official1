@@ -45,7 +45,7 @@ See **§7 סטטוס נוכחי** in the master roadmap and **`docs/ONGOING.md`*
 - **G1 Audit + G1 P0 are closed** (`ff1496b`). Soft-signal capture; Live eval passed. Do **not** reopen without new evidence.
 - **G2 Audit + G2 P0 are closed** (`1e9010a`). MEMORY LIFECYCLE prompts; Live eval passed. Do **not** start G2 P1 without new evidence + approval.
 - **NI-Audit is closed** (read-only, 2026-11-28). Verdict: reuse Model/PIE/ESD/HELP_MEMORY/Tips; no parallel recommendation engine.
-- **Unified Personal Intelligence** is the central product objective (§1.1). **Unified Intelligence Audit is closed** (read-only, 2026-11-28).
+- **Unified Personal Intelligence** is the central product objective (§1.1). **Unified Personalized Interaction Intelligence (§1.2)** is the cross-cutting personalization principle under §1.1 (Relevance / Timing / Personalization / Level / Interaction / Learning) — not a parallel project or new engine; Tips is one application. **Unified Intelligence Audit is closed** (read-only, 2026-11-28).
 - **Act-first regression Live evidence is closed** (2026-11-28): `shopping-intent-persist` **10/10** (suite `c92a7da`); **re-verified 10/10 after G4-P0a**.
 - **§6.3 Non-regression Impact & Regression Testing Discipline is permanent** (docs + this rule; 2026-11-28).
 - **G4-P0a Soft Try personalization is closed** (2026-11-28) — contextual Soft Try via `opportunity.preview`; Live 6/6; do **not** reopen without new evidence.
@@ -55,8 +55,12 @@ See **§7 סטטוס נוכחי** in the master roadmap and **`docs/ONGOING.md`*
 - **EI-P0 Use-what-we-have is closed** (2026-11-28) — `web_lookup` schema parity + Live selection gate 3/3; do **not** reopen without new evidence.
 - **NI-B4 Audit is closed** (read-only, 2026-11-28). Verdict: no canonical numbered 1–10 in docs; reconstructed Proposed Matrix only.
 - **NI-B4-P0 is COMPLETED** (2026-11-28) — Proposed Acceptance Matrix locked; Live #4/#6 + UPI multi-turn chain 3/3. **Caveats (retained gaps, no build now):** #1 new↔veteran = PARTIAL / NOT FULLY PROVEN; #6 = PASS final + Flaky residual (early blind-add). Scope: significant integration proof of tested capabilities — **not** proof that Unified Personal Intelligence (§1.1) is fully complete. Do **not** reopen without new evidence.
+- **Tips & Continuous Onboarding Audit is closed** (read-only, 2026-11-28). Soft Try ≠ Tips; no recommendation engine.
+- **Tips-Discovery is closed** (read-only, 2026-11-28). Deep catalog/pipeline map retained under §7.
+- **Tips-P0a is COMPLETED locally** (2026-11-28) — emitability + Tip↔Soft Try share ownership + entity `shopping_mid_qty`; Live tips-phase1-ab **7/7**; Act persist **10/10**. **Await Commit approval.** Do **not** reopen without new evidence. Do **not** expand/redo P0a without new evidence.
+- **Tips-P0b is proposed only** (Personalized Tips & Continuous Onboarding under §1.2) — **not approved** to implement; catalog P1 prune items are separate follow-ups.
 - **שלב TQ — Testing & Quality Hardening is planned** (post-implementation, before Pilot Readiness) — do **not** start until explicitly approved; keep §6.3 focused tests on every implementation unit.
-- **No active approved implementation task.** Do **not** start Tips overhaul, EI-Pilot, G2 P1, G5 expansion, #1/#6 harden, or TQ Hardening until the user explicitly approves the next task.
-- Decision pending approval: (א) Commit NI-B4-P0 WIP, (ב) Tips/Onboarding, (ג) EI-Pilot / G5 expansion / other — see roadmap §7.
+- **No active approved implementation task.** Do **not** start Tips-P0b, Tips overhaul, EI-Pilot, G2 P1, G5 expansion, #1/#6 harden, or TQ Hardening until the user explicitly approves.
+- Decision pending approval: (א) **Commit Tips-P0a** (+ §1.2 docs), (ב) Tips-P0b under §1.2, (ג) EI-Pilot / G5 expansion / other — see roadmap §7.
 
 This rule does **not** replace `architecture.mdc`, `model-understands.mdc`, `product-roles.mdc`, or `security.mdc` — it points to the product/engineering plan those rules sit under.

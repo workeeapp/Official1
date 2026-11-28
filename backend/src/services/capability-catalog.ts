@@ -87,6 +87,8 @@ export const CAPABILITY_CATALOG: readonly CapabilityDef[] = [
     id: "shopping_list",
     enginePath: "employee-records.applyEmployeeRecords → ListItemMutation listType=shopping",
     tipKeys: [
+      // Tips-P0a: how-to add (not Soft Try share).
+      "shopping_basic_add",
       "shopping_basic_show",
       "shopping_mid_bought",
       "shopping_mid_qty",
@@ -189,7 +191,7 @@ export const CAPABILITY_CATALOG: readonly CapabilityDef[] = [
     id: "list_share",
     enginePath: "list_ops / shareOutcome / EmployeeList|Item.visibleTo",
     tipKeys: [
-      "shopping_basic_add",
+      // Tips-P0a: share tip channel only (Soft Try soft:share cross-suppress).
       "shopping_adv_share",
       "custom_mid_share",
       "filing_adv_share_nav",

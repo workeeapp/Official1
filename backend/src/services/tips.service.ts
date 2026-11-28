@@ -48,10 +48,7 @@ import {
   shouldSuppressTipOffer,
   type CapabilityFamiliarity,
 } from "./capability-evidence.js";
-import {
-  tipKeyExcludedAsCapabilityAd,
-  tipTextHasNextStep,
-} from "./pie-arbitration.js";
+import { tipMayEmitUnderNextStepMode } from "./pie-arbitration.js";
 import { tipBlockedBySoftTrySuppress } from "./opportunity.service.js";
 import { tipOpportunityKey } from "./pie-interaction-state.js";
 
@@ -97,7 +94,8 @@ export type TipTurnGates = {
  * After a successful mutate, prefer these over other matching next-step tips.
  */
 export const COMPLEMENTARY_TIP_KEYS = [
-  "shopping_basic_add",
+  // Tips-P0a: share tip channel = shopping_adv_share (Soft Try share still preferred).
+  "shopping_adv_share",
   "tasks_mid_when",
   "reminders_adv_repeat",
   "directory_mid_send",
@@ -193,7 +191,7 @@ function tipPassesContextualGates(
     return true;
   }
   switch (tip.key) {
-    case "shopping_basic_add":
+    case "shopping_adv_share":
       return gates.hasHouseholdPeer === true;
     case "directory_mid_send":
       return Boolean(gates.directoryContactName?.trim());
@@ -1088,6 +1086,7 @@ async function pickTipCandidateForTurn(
   await ensureDefaultTips(input.userId);
   const now = input.now ?? new Date();
   const requireNextStep = input.requireNextStep === true;
+  const allowProspectOnboard = input.prospectOnboarding?.enabled === true;
   const speakerIsGuest = isGuestEmployee(input.speaker);
   const [tips, familiarityById] = await Promise.all([
     prisma.tip.findMany({
@@ -1105,10 +1104,7 @@ async function pickTipCandidateForTurn(
     if (!requireNextStep) {
       return true;
     }
-    if (tipKeyExcludedAsCapabilityAd(tip.key)) {
-      return false;
-    }
-    return tipTextHasNextStep(tip.text);
+    return tipMayEmitUnderNextStepMode(tip, { allowProspectOnboard });
   };
   const eligible = tips.filter(
     (tip) =>
@@ -1271,9 +1267,11 @@ async function pickTipCandidateForTurn(
     chosen = pickSortedTip(webTips, false);
   }
 
+  // Tips-P0a: when product enables prospectOnboarding, auto-pick works even
+  // under requireNextStep (keys allowed via allowProspectOnboard). Chat keeps
+  // enabled:false — do not flip that without a separate approval.
   if (
     !chosen &&
-    input.requireNextStep !== true &&
     input.prospectOnboarding?.enabled &&
     (input.prospectOnboarding.inboundTurnCount === 1 ||
       input.prospectOnboarding.inboundTurnCount === 3)
@@ -1413,10 +1411,8 @@ export async function formatAvailableTipsContext(input: {
     if (!requireNextStep) {
       return true;
     }
-    if (tipKeyExcludedAsCapabilityAd(tip.key)) {
-      return false;
-    }
-    return tipTextHasNextStep(tip.text);
+    // AVAILABLE_TIPS: model may pick; still exclude general_* / prospect ads.
+    return tipMayEmitUnderNextStepMode(tip, { allowProspectOnboard: false });
   });
   if (eligible.length === 0) {
     return "";

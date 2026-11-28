@@ -63,8 +63,10 @@ describe("capability catalog integrity", () => {
     }
   });
 
-  it("maps shopping_basic_add (share copy) to list_share only", () => {
-    expect(capabilityIdsForTipKey("shopping_basic_add")).toEqual(["list_share"]);
+  it("Tips-P0a: shopping_basic_add → shopping_list; share tip → list_share", () => {
+    expect(capabilityIdsForTipKey("shopping_basic_add")).toEqual([
+      "shopping_list",
+    ]);
     expect(capabilityIdsForTipKey("shopping_basic_show")).toEqual([
       "shopping_list",
     ]);
@@ -417,11 +419,11 @@ describe("soft-try / action tip suppression gates", () => {
         },
       ],
     ]);
-    // Share-copy tip lives under list_share — shopping_list using must not gate it.
+    // Tips-P0a: how-to add is shopping_list — using shopping_list suppresses it.
     expect(
       tipOfferGateForKey("shopping_basic_add", "action", shoppingUsing)
         .suppressActionTip,
-    ).toBe(false);
+    ).toBe(true);
     expect(
       tipOfferGateForKey("shopping_basic_show", "action", shoppingUsing)
         .suppressActionTip,
@@ -444,10 +446,15 @@ describe("soft-try / action tip suppression gates", () => {
         },
       ],
     ]);
+    // Share tip (not basic_add) is gated by list_share using.
+    expect(
+      tipOfferGateForKey("shopping_adv_share", "action", shareUsing)
+        .suppressActionTip,
+    ).toBe(true);
     expect(
       tipOfferGateForKey("shopping_basic_add", "action", shareUsing)
         .suppressActionTip,
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it("does not suppress unmapped general tips via empty binding", () => {

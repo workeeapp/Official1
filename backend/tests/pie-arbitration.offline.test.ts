@@ -11,6 +11,8 @@ import {
   pieCadenceAllowsInitiative,
   resetPieArbitrationStateForTests,
   tipKeyExcludedAsCapabilityAd,
+  tipMayEmitUnderNextStepMode,
+  tipTextHasConcreteUsagePhrase,
   tipTextHasNextStep,
 } from "../src/services/pie-arbitration.js";
 import {
@@ -31,14 +33,33 @@ describe("PIE-1 arbitration", () => {
     expect(isExplicitQuietUtterance("תוסיפי חלב לקניות")).toBe(false);
   });
 
-  it("rejects capability ads and prospect keys for next-step", () => {
+  it("rejects capability ads and prospect keys for next-step; allows how-to with quotes", () => {
     expect(tipKeyExcludedAsCapabilityAd("prospect_onboard_tasks")).toBe(true);
+    expect(
+      tipKeyExcludedAsCapabilityAd("prospect_onboard_tasks", {
+        allowProspectOnboard: true,
+      }),
+    ).toBe(false);
     expect(tipKeyExcludedAsCapabilityAd("general_weather")).toBe(true);
     expect(
       tipTextHasNextStep("דרך אגב, אפשר גם לבקש מזג אוויר."),
     ).toBe(false);
     expect(
-      tipTextHasNextStep("אפשר גם לכתוב «קניתי חלב» — ואוריד את זה מהקניות."),
+      tipTextHasConcreteUsagePhrase(
+        "אפשר גם לכתוב «קניתי חלב» — ואוריד את זה מהקניות.",
+      ),
+    ).toBe(true);
+    expect(
+      tipMayEmitUnderNextStepMode({
+        key: "shopping_mid_bought",
+        text: "אפשר גם לכתוב «קניתי חלב» — ואוריד את זה מהקניות.",
+      }),
+    ).toBe(true);
+    expect(
+      tipMayEmitUnderNextStepMode({
+        key: "general_weather",
+        text: "לפני שיוצאים ☔ אפשר לבדוק אצלי אם צפוי גשם.",
+      }),
     ).toBe(false);
     expect(
       tipTextHasNextStep("רוצה שאוסיף לזה גם תזכורת?"),

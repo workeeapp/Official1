@@ -3,10 +3,10 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-28 (G5-P0a Unified Proactive Slot — Soft Try↔reminder preference peer)  
+**עדכון אחרון:** 2026-11-28 (§1.2 Unified Personalized Interaction Intelligence — docs alignment; Tips-P0a local complete / Commit TBD)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
-**סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
+**סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence** / **Unified Personalized Interaction Intelligence**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
 
 ---
 
@@ -48,6 +48,42 @@ Conversational Intelligence, Natural Intelligence, Memory Evolution, Soft Try, T
 
 **מבחן ההצלחה:** המשתמש מרגיש ש-Lucy מבינה יותר ויותר את חייו, מזהה מה יכול לעזור לו, וחוסכת ממנו מאמץ אמיתי — בלי שאיבדה את היכולת לבצע בקשות יומיומיות נכון.
 
+### 1.2 Unified Personalized Interaction Intelligence (עקרון רוחבי תחת §1.1)
+
+**מיקום:** עקרון מוצר **חוצה־יכולות** תחת **Unified Personal Intelligence** — לא פרויקט נפרד, לא מנוע חדש, לא בעלות של Tips בלבד. Tips הוא **יישום אחד** של העקרון (לצד Soft Try, Memory, Act, EI, Voice…).
+
+Lucy מתאימה ברציפות **איך** היא מבינה, מתקשרת, מסייעת ופועלת לכל משתמש. שש אחריויות משותפות — **לא** חובה כסדר קשיח בכל תור:
+
+| # | אחריות | שאלה |
+|---|--------|------|
+| 1 | **Relevance — Whether** | האם פעולה / הצעה / הסבר / שאלה / יוזמה באמת מועילה? **שתיקה מותרת.** |
+| 2 | **Timing — When** | האם זה הרגע הנכון (הקשר, דחיפות, עומס, cadence קיים)? |
+| 3 | **Personalization — What fits** | מה מתאים למשתמש זה (ידע מצטבר, העדפות, שגרות, קשיים, מטרות, נסיבות משתנות)? |
+| 4 | **Level — At what depth** | באיזו רמת מורכבות / הדרכה / יוזמה — לפי **היכרות ביכולת/נושא הספציפי**, לא תווית גלובלית קבועה. |
+| 5 | **Interaction — How** | לבצע / להסביר / להדגים / להציע / לברר / לשאול שאלה ממוקדת? |
+| 6 | **Learning — What to learn** | מתיקונים, בחירות, קבלה, שימוש בפועל, דחייה, התעלמות ושינוי נסיבות — לשיפור תורות הבאים. |
+
+**פרסונליזציה דינמית וספציפית־ליכולת:** אין beginner/intermediate/advanced גלובלי קבוע. משתמש יכול להיות מנוסה בתזכורות וחדש בשיתוף רשימות. להבחין בין: ידע/העדפות עמידים · הקשר זמני · familiarity ליכולת · היסטוריית אינטראקציה · הוראות והרשאה מפורשות · מצב מערכת וראיות ביצוע. אין להפוך אינטראקציה בודדת להעדפה עמידה בלי ראיה מספקת.
+
+**חל על:** Conversational Intelligence · Memory/ESD/Filing · Tips & Continuous Onboarding · Soft Try / Proactive · Tasks/workflows · Reminders · Shopping/Lists · External Intelligence · וכל יכולת קיימת/עתידית רלוונטית.
+
+**ארכיטקטורה (שימור — לא מנוע חדש):** Model = הבנה / רלוונטיות / רמה / איך; Memory/context (ESD, HELP_MEMORY, TipProgress, IO, InitiativePreference) = ידע והיכרות; PIE = תזמון / cadence / משבצת יוזמה; Capability services = התנהגות דומיין; Backend = עובדות / הרשאות / אכיפה / ביצוע. **Reuse before build.** פרסונליזציה **לעולם לא** עוקפת הרשאת משתמש או אכיפת Backend. DDA / Stateless Intelligence·Stateful Reality / G6 privacy נשארים.
+
+#### מיפוי ליכולות שכבר הושלמו (alignment — לא redesign)
+
+| אחריות §1.2 | סיווג | מה כבר קיים (ראיה / מנגנון) | פער אמיתי (אם יש) |
+|-------------|--------|------------------------------|-------------------|
+| **Relevance** | **Implemented (חלקי מוכח)** | שתיקה כברירת מחדל Soft Try; PIE חוסם יוזמה כפולה; Tips אחרי P0a emitable רק כשמתאים; NI «מתי להקשיב» | Tips עדיין לא בוחר לפי ESD/צרכים מתמשכים → **Tips-P0b מוצע** |
+| **Timing** | **Implemented** | G5-P0a משבצת אחת; cadence; Quiet; reminder≻tip; Soft Try preference peer | הרחבות Discovery/EI ל־slot — מוצע בלבד |
+| **Personalization** | **Partial** | G4 Soft Try מ־ESD; G1/G2 filings+lifecycle; NI-B4 שרשרת רב־תורית; HELP_MEMORY familiarity | Tips לא ESD-aware; NI-B4 #1 new↔veteran PARTIAL |
+| **Level** | **Partial** | Familiarity tried/using מדכא soft-try/action tips; tier ladder קיים אך חלש | אין רמת טיפ דינמית לפי familiarity ביכולת; אין תווית גלובלית (נכון לשמר) |
+| **Interaction** | **Partial / Implemented לפי ערוץ** | Model בוחר Soft Try vs tip vs ask vs Act; NI-P0 Voice; channel split Soft Try∉response | ערוצי Tips/Soft Try יושרו ב־P0a; הרחבת «demonstrate/explain» מעבר לקטלוג — פער מוצע |
+| **Learning** | **Partial** | TipProgress; IO tip:/soft: suppress; familiarity; G1 soft signals; כן/לא ל־reminder/FI | למידת טיפים מ־accept/ignore עדיין צרה; ESD-driven progression → P0b |
+
+**לא נפתחים מחדש בלי ראיה סותרת:** G1/G2 · G4 · G5 · NI-P0 · EI-P0 · NI-B4-P0 · G6 · Act-first · Tips-P0a (מקומי) · DDA / הרשאות.
+
+**רצף מוצע תחת העקרון (לא אישור יישום):** Tips-P0b (יישום ממוקד בטיפים) → P1/P2 הרחבה הקשרית לפי פערים מוכחים → TQ אחרי מימושים → Pilot. ראה §7.
+
 ---
 
 ## 2. עקרונות ארכיטקטורה מחייבים
@@ -64,6 +100,7 @@ Conversational Intelligence, Natural Intelligence, Memory Evolution, Soft Try, T
 10. **Evidence before architecture:** אין להוסיף טבלאות, מנועי זיכרון, מנגנוני המלצה או תשתיות Retrieval חדשות ללא Audit והוכחה שהמנגנונים הקיימים אינם מספיקים.
 11. **Provenance & confirmation:** להבחין בין עובדה מאומתת ממקור חיצוני לבין מידע לא ודאי; לכבד הרשאות/הסכמה/גבולות שירות; לא לטעון שפעולה חיצונית בוצעה בלי אישור Backend.
 12. **Unified Personal Intelligence:** כל עבודת Lucy נמדדת מול §1.1 — חיבור Understand→Remember→Know state→Act→Proactive→Learn במנגנונים הקיימים, לא כשכבות מקבילות.
+13. **Unified Personalized Interaction Intelligence (§1.2):** Relevance / Timing / Personalization / Level / Interaction / Learning — עקרון רוחבי תחת §1.1; Tips אינו הבעלים; אין מנוע/פרופיל/זיכרון מקביל בלי ראיית פער.
 
 ### 2.1 Non-regression of existing capabilities (קריטריון רוחבי מחייב)
 
@@ -112,7 +149,7 @@ Lucy צריכה:
 
 ## 3א. Natural Intelligence & Personal Assistant Experience
 
-**סטטוס:** עמוד ליבה מחייב תחת **Unified Personal Intelligence (§1.1)** — **NI-Audit / Unified Intelligence / G4 / G5 / NI-P0 / EI-Audit / EI-P0 / NI-B4 Audit / NI-B4-P0** הושלמו (2026-11-28). Tips / EI-Pilot / G5 הרחבות **לא מאושרים** בלי אישור מפורש. ממצאים ב־§7.
+**סטטוס:** עמוד ליבה מחייב תחת **Unified Personal Intelligence (§1.1)** + **§1.2 Unified Personalized Interaction Intelligence**. **NI-Audit / Unified Intelligence / G4 / G5 / NI-P0 / EI-Audit / EI-P0 / NI-B4 / Tips-Audit / Tips-Discovery / Tips-P0a (מקומי)** הושלמו (2026-11-28). **Tips-P0b** / EI-Pilot / G5 הרחבות **לא מאושרים** בלי אישור מפורש. ממצאים ב־§7.
 
 זו יכולת מוצר מרכזית, לא ליטוש UX אופציונלי. שני מסלולים מחוברים אך נפרדים:
 
@@ -374,7 +411,9 @@ Lucy חייבת להבין ולהשתמש במידע מעבר למה שהמשת�
 - ללמוד מקבלה, ניסיון, שימוש, התעלמות ודחייה.
 - להימנע מהצפה, שיווקיות או הצגת קטלוג יכולות.
 
-Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נפרדת.
+Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, לא מערכת המלצות נפרדת ולא בעלי עקרון הפרסונליזציה.
+
+**סטטוס (2026-11-28):** Tips-Audit + Tips-Discovery סגורים · **Tips-P0a הושלם מקומית** (emitability + channel + entity qty; Commit TBD) · **Tips-P0b מוצע** (Personalized Tips & Continuous Onboarding תחת §1.2) — **לא מאושר**.
 
 ### שלב 5 — Unified Proactive Slot
 
@@ -581,7 +620,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **NI-B4-P0 COMPLETED** (אינטגרציה משמעותית של יכולות שנבדקו — **לא** UPI §1.1 מלא; פערים #1 PARTIAL / #6 Flaky residual שמורים). **NI-B4 Audit / EI-P0 / EI-Audit / NI-P0 / G5 / G4 סגורים**. **§6.3** בתוקף. **אין משימת יישום מאושרת הבאה** — המשך לפי אישור מוצר (Tips / EI-Pilot / G5 הרחבה). **שלב TQ** מתוכנן אחרי מימושים / לפני Pilot — **לא להתחיל עכשיו**.
+**שער פעיל:** **§1.2 Unified Personalized Interaction Intelligence** מתועד כעקרון רוחבי תחת §1.1. **Tips-P0a COMPLETED מקומית** (ממתין Commit) — ראה §7. **Tips-P0b מוצע / לא מאושר**. Tips-Discovery/Audit סגורים. **NI-B4-P0 COMPLETED**; EI/NI/G4/G5 סגורים. **§6.3** בתוקף. **שלב TQ** — לא עכשיו.
 
 **הושלם:**
 
@@ -602,6 +641,353 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 - **EI-P0 Use-what-we-have (סגור, 2026-11-28)** — ראה §7 «EI-P0».
 - **NI-B4 Audit (סגור, 2026-11-28)** — ראה §7 «NI-B4 Audit».
 - **NI-B4-P0 Unified Personal Intelligence coverage (סגור, 2026-11-28)** — ראה §7 «NI-B4-P0».
+- **Tips & Continuous Onboarding Audit (סגור read-only, 2026-11-28)** — ראה §7 «Tips-Audit». **לא מאשר יישום**.
+
+### Tips-Audit — Tips & Continuous Onboarding (read-only, 2026-11-28)
+
+**משימה מאושרת:** Audit בלבד. אין שינוי קוד/Prompt/Schema/DB; אין Commit/Push/Deploy של יישום.
+
+**ורדיקט מוצר:** מנגנון Tips **קיים ומחובר לנתיב `sendChatMessage`**, אך **אינו מספק במלואו** את חזון Continuous Onboarding תחת Unified Personal Intelligence. הוא **מספיק-עם-שיפורים ממוקדים** כערוץ complementary post-act + fallback discovery — **לא** כמנוע גילוי צרכים לאורך חיי המשתמש. Soft Try (G4) נושא יותר פרסונליזציה הקשרית; Tips והם **משלימים**, לא זהים. **אין** להמליץ על מנוע המלצות / טבלת פרופיל חדשה לפני מיצוי הקטלוג+gates+PIE הקיימים.
+
+#### 1. Architecture Map
+
+```text
+Catalog (tip-catalog SYSTEM_TIP_SEEDS)
+  → Tip rows per user (ensureDefaultTips)
+Model turn: AVAILABLE_TIPS + ESD + HELP_MEMORY
+  → optional metadata.tips[] / Soft Try opportunity.preview
+Apply mutations → buildTipTurnGates + appliedOps
+pickTipCandidateForTurn (eligibility / familiarity / suppress / next-step)
+  → tipCandidateAvailable = peek && !valid Soft Try
+decidePieArbitration (quiet / cadence / consent / FI / Soft Try / reminder / tip)
+  → allowTipResolve?
+resolveAndRecordTipsForTurn → compose/static text
+recordOpportunityOffered(tip:key) → TipProgress if created
+  → append tip bubble to user reply
+```
+
+| Layer | Owns Tips |
+|-------|-----------|
+| **Model** | Soft Try complementary; optional `metadata.tips` keys; does **not** write tip body into Soft Try channel |
+| **PIE** | One initiative/turn; Soft Try ≻ reminder (preference peer G5); Tips **last** among discovery; Quiet blocks tip |
+| **Backend** | Catalog, gates, TipProgress, familiarity suppress, tip↔soft suppress bridge, delivery record-before-emit |
+| **Tips catalog** | Seeded ladder + general EI ads + prospect onboard + guest_terms |
+
+מקורות: `tip-catalog.ts`, `tips.service.ts`, `tip-compose.ts`, `pie-arbitration.ts`, `chat.service.ts` (~6830–7170), `opportunity.service.ts` (`tipBlockedBySoftTrySuppress`), `capability-evidence.ts`, Prisma `Tip` / `TipProgress` / `InteractionOpportunity`.
+
+#### 2. Capability Matrix (קיים → מחובר → מופעל → הוכח)
+
+| Capability / theme | In catalog | Wired to chat | Effectively emitable under PIE `requireNextStep:true` | Proven Live delivery |
+|--------------------|------------|---------------|------------------------------------------------------|----------------------|
+| Shopping complementary share (`shopping_basic_add`) | yes | yes | **yes** (peer gate) | phase1 L2 **failed** channel/expectation; L1 gated OK |
+| Tasks undated (`tasks_mid_when`) | yes | yes | **yes** | phase1 L3 **pass** |
+| Reminder repeat (`reminders_adv_repeat`) | yes | yes | yes (gate) | not strongly scored Live in phase1 |
+| Directory send (`directory_mid_send`) | yes | yes | yes (phone gate) | partial |
+| Educational ladder (רוב basic/mid/adv «לידיעתך/דרך אגב») | **large** | seeded | **mostly NO** — fail `tipTextHasNextStep` | not Live as CO |
+| `general_*` weather/market/places/… | yes | listed in AVAILABLE_TIPS | **NO** — `tipKeyExcludedAsCapabilityAd` | not proven |
+| `prospect_onboard_*` | yes | code path exists | **NO** under chat (`requireNextStep` blocks auto + key) | Wave1 harness ≠ Member CO |
+| Soft Try lists/share (not Tips) | n/a | yes | PIE prefers over Tips | G4 Live 6/6 |
+| EI web_lookup follow-up tip | dynamic | special pick | next-step on composed ask | EI-P0 separate; tip not EI-P0 gate |
+
+#### 3. Content Quality Assessment
+
+- **היקף:** ~70+ seeds — shopping/tasks/meetings/custom/filing/reminders/directory ladders + general live domains + prospect + guest.
+- **איכות:** עברית טבעית יחסית; הרבה «לידיעתך / דרך אגב / אפשר גם» — **שידור יכולת**, לא הזמנה לפעולה מיידית. PIE דורש next-step (`?` + רוצה/…) → רוב הסולם **לא שמיש בנתיב הייצור**.
+- **פרסונליזציה:** בעיקר `{item_label}` / gates (peer, undated, phone) — **לא** ESD/צרכים מתמשכים. Soft Try נושא personalization; Tips לא.
+- **כפילויות / ערך נמוך:** share מופיע כ-Tip וגם כ-Soft Try (`shopping_basic_add` ↔ soft:share) — phase1 L2 נכשל על ציפיית ערוץ; general_* חופפים ל-EI capabilities בלי חיבור צורך.
+- **פער כיסוי מול יכולות Lucy:** Soft Try custom lists / recurring need / silence — מכוסה ב-G4 לא ב-Tips; memory correction / UPI chain — NI-B4 לא Tips; Calendar/sports — אין tip איכותי מוכח.
+- **תחזוקה:** מבנה seed מסודר לפי order bands; `unlockAfterKey` כמעט תמיד `null` — «סולם» חלש בפועל (tier unlock לפי topic בסיסי).
+
+#### 4. Activation & Delivery Findings
+
+**מי מחליט:** Backend pick + PIE slot; Model Soft Try גובר כש־valid. Tip מוצג רק אם `allowTipResolve` ואז `recordOpportunityOffered` מצליח (`created:true`).
+
+**חוסמים מדורגים (starvation risk גבוה ל־CO):**
+1. `requireNextStep: true` תמיד ב־`tipPickInput` (`chat.service`) — פוסל `general_*` / `prospect_onboard_*` ורוב טקסטים חינוכיים.
+2. Soft Try valid → `tipCandidateAvailable=false`.
+3. Post-save reminder (balanced/quiet) לפני tip.
+4. Quiet preference / session quiet; cadence 1/3; consent/FI/invite/progress engagement.
+5. Familiarity `using` מדכא tip; Soft Try suppress חוסם tip מקושר; TipProgress `maxShows` לרוב 1.
+6. Contextual gates (אין peer → אין share tip).
+
+**הפרדת שכבות:** קיים בקוד ≠ מופעל ≠ נמסר. רוב הקטלוג בשלב «קיים/מחובר»; **מיעוט complementary** בשלב «נבחר/נמסר» עם ראיות Live חלקיות.
+
+#### 5. Personalization & Learning Assessment
+
+| Signal | Mechanism | Affects next Tips? |
+|--------|-----------|--------------------|
+| Tip shown | TipProgress showCount/lastShownAt | yes (quota/cooldown) |
+| Tip/Soft decline-suppress | InteractionOpportunity `tip:` / `soft:` | yes |
+| Capability using/tried | capability-evidence → HELP_MEMORY | tip suppress when using; Soft Try when tried\|using |
+| ESD filings / recurring needs | ESD inject | **Soft Try** primarily; Tips **לא** בוחרים לפי ESD |
+| Ignore vs temporary decline | offered→ignored cooldown | yes for IO keys; לא «צרכים משתנים» עשיר |
+| Correction / circumstance change | G2/NI-B4 filings | לא מניע מחדש tip catalog |
+
+**חדש vs ותיק:** familiarity + TipProgress מצמצמים חזרות לותיק; **אין** Live gate שמוכיח מסלול onboarding שונה איכותית (NI-B4 #1 עדיין PARTIAL). Prospect auto-onboard **חסום** בנתיב Member chat ע״י next-step.
+
+#### 6. Product Sufficiency Verdict
+
+| Question | Answer |
+|----------|--------|
+| האם Tips תומך Continuous Onboarding לאורך חיי המשתמש כחזון §שלב 4? | **לא במלואו** — בפועל complementary post-act + fallback צר |
+| האם Soft Try מחליף Tips? | **לא** — Soft Try = הזדמנות יכולת מותאמת; Tips = סולם/השלמה מקוטלגת |
+| מספיק / עם שיפורים / לא מספיק? | **מספיק עם שיפורים ממוקדים (P0)** — לא scrap; לא recommendation engine |
+
+#### 7. Gap Classification
+
+| ID | Gap | Proven? |
+|----|-----|---------|
+| T-P0-1 | רוב הקטלוג לא emitable תחת `requireNextStep` + capability-ad exclude | **proven** (source) |
+| T-P0-2 | Soft Try / tip share channel collision (phase1 L2 fail) | **proven** Live report |
+| T-P0-3 | Tips לא מונעים מ-ESD needs; CO lifelong חלש | **proven** architecture |
+| T-P0-4 | Prospect onboard path dead when requireNextStep | **proven** (source) |
+| T-P1-1 | unlockAfterKey unused → ladder weak | proven source; impact suspected |
+| T-P1-2 | general_* EI tips never win PIE slot | proven source; Live under-tested |
+| T-P1-3 | Starvation vs reminder+Soft Try in busy Act turns | partial (phase1 L4 reminder wins — by design) |
+| T-P2-1 | Catalog tone/quality rewrite for natural CO | suspected / content audit |
+| T-Sus-1 | Production WhatsApp tip delivery frequency | **needs measurement** |
+
+#### 8. Prioritized Roadmap (מועמד — **לא מאושר**)
+
+| Priority | Unit | Intent |
+|----------|------|--------|
+| **P0a** | Tips emitability vs Soft Try channel | Decide product: which complementary offers are Tip vs Soft Try; fix L2-class collisions; ensure next-step tips that should show can show |
+| **P0b** | Continuous Onboarding Live gate | ≥3 Live scenarios: new-ish user first valuable tip; veteran no re-tip of using capability; silence when no value — **without** new engine |
+| **P1** | Catalog prune/rewrite | Remove/rewrite non-next-step ads; wire `unlockAfterKey` or drop fake ladder; ESD-aware **model** selection of tip keys only |
+| **P1** | Fair slot when Soft Try null | Keep Soft Try priority; measure tip share of discovery turns |
+| **P2** | Prospect/guest CO path | Revisit requireNextStep exception for prospect_onboard **only if** product still wants it |
+| **Out** | Recommendation engine / profile table / parallel CO memory | Forbidden without new evidence current stack exhausted |
+
+#### 9. Acceptance Criteria (ליחידות עתידיות)
+
+- Offline: tip next-step / suppress / Soft Try peer gates.
+- Live `sendChatMessage`: tip **appears in spoken bubbles** + TipProgress/IO row; separate Soft Try preview channel.
+- Non-reg §6.3: shopping Act 10/10 class; G4 Soft Try; G5 PIE offline; no tip without consent on Act.
+- Honesty: offline ≠ Live; tip candidate peek ≠ user-visible delivery.
+
+#### 10. Clear Recommendation
+
+1. **סגור Audit** — ממצאים לעיל.
+2. **היסטורי (בוצע מאז):** Tips-P0a הושלם מקומית (2026-11-28) — ראה §7 «Tips-P0a».
+3. **מועמד נוכחי:** **Tips-P0b** תחת §1.2 — **לא מאושר**; או EI-Pilot / G5 לפי אישור מוצר.
+4. **לא לפתח:** מנוע המלצות, scrap של Tips, הרחבת TQ «בשביל Tips».
+
+**Audit עצמו לא מאשר יישום** — נשמר כרקע.
+
+### Tips-P0a — Emitability + Channel + Entity Qty (2026-11-28)
+
+**מאושר ומושלם מקומית** — אין Commit/Push/Deploy ללא אישור נפרד.
+
+**WIP audit:** שינויי Tips-P0a קודמים על הדיסק נשמרו והושלמו (לא נמחקו). Baseline מוצר = HEAD + D1–D9; WIP שימש כבסיס מימוש.
+
+| Scope | Done |
+|-------|------|
+| **A Emitability** | `tipMayEmitUnderNextStepMode` (next-step **או** quoted how-to); complementary seeds = Hebrew `?`+verb; `requireNextStep` מיושר |
+| **B Tip↔Soft Try** | complementary share = `shopping_adv_share`; `shopping_basic_add` → `shopping_list` how-to; Soft Try `share` XOR tip share |
+| **C Entity qty** | `shopping_mid_qty` → `רוצה לציין גם כמות ל«{item_label}»?` (לא ממציא כמות/יחידה; לא «עגבניות») |
+| **D Content** | נקודתי על complementary + qty + capability map בלבד — לא ריפקטור 65 |
+| **Out** | ESD/P0b; prospect/guest enable; recommendation engine; G4/G5 |
+
+**Evidence**
+- **Offline:** tips-p0a-seeds + tips + pie-arbitration + soft-try-tip-suppress-p16 + capability-catalog + soft-try-pie + opportunity + soft-try-preference — P0a cases green (2 WhatsApp preview env fails unrelated).
+- **Live tips-phase1-ab:** **7/7** (`scripts/.tmp-tips-phase1-ab-live.json`) — L2 tip=`shopping_adv_share` XOR Soft Try; L1 qty grounded «חלב»; L7 silence (maxShows after L1 — offline proves יוגורט≠חלב).
+- **Live Act non-reg:** shopping-intent-persist **10/10**.
+- **Not run:** full WhatsApp tip E2E; Tips-P0b CO gate.
+
+#### Tips-P0a follow-ups (classified — not auto-merged into P0b)
+
+| Item | Class | Notes |
+|------|--------|------|
+| ESD/context-aware tip selection + capability-specific tip level | **Tips-P0b core (proposed)** | §1.2 Personalization/Level in Tips domain |
+| New vs established user differentiation (evidence-based) | **Tips-P0b core (proposed)** | Aligns NI-B4 #1 PARTIAL; not a global beginner label |
+| Learn from accept / use / reject / ignore + suppression progression | **Tips-P0b core (proposed)** | §1.2 Learning; reuse TipProgress + IO |
+| L7 qty Live after maxShows (harness hygiene) | **P0a evidence follow-up / test** | Not product feature; optional before/with Commit |
+| Unit-aware qty only from mutation evidence (never invent) | **Deferred / evidence-gated** | Needs `יחידת מידה` (or equiv.) on tip facts; not invent |
+| Catalog bare-ads prune / order `808` collision | **Catalog P1 (proposed)** | Distinct from P0b personalization |
+| `directory_mid_send` UNMAPPED in capability-catalog | **Catalog/map P1 (proposed)** | Familiarity bind; distinct from P0b |
+
+### Tips-P0b — Personalized Tips & Continuous Onboarding (**proposed — not approved**)
+
+**כוונה:** יישום ממוקד של **§1.2** בתחום Tips/CO — לא מנוע המלצות, לא טבלת פרופיל, לא מסלול CO נפרד מהמנגנונים הקיימים.
+
+**Scope מוצע (טיוטה לאישור מוצר):**
+1. בחירת טיפ מונעת ESD/הקשר + familiarity ליכולת (לא קטלוג גלובלי).
+2. הבחנת חדש/ותיק **לפי ראיה** (TipProgress / HELP_MEMORY / ESD) — בלי תווית beginner קבועה.
+3. רמת טיפ / progression לפי היכרות ביכולת הספציפית.
+4. למידה מקבלה, שימוש, דחייה, התעלמות + suppress הוגן.
+5. שמירת Soft Try / PIE / Act non-regression (§2.1 / §6.3).
+
+**מחוץ ל־P0b אלא אם אושר במפורש:** catalog prune גורף; prospect/guest enable; G4/G5 redesign; recommendation engine.
+
+**סטטוס:** מוצע בלבד. **אין** להתחיל יישום בלי אישור מפורש נפרד מ־Commit של P0a.
+
+### Tips-Discovery — Deep Catalog & Pipeline Map (read-only, 2026-11-28)
+
+**משימה מאושרת:** Discovery מעמיק לפני Tips-P0a. **אין** שינוי קוד/Prompt/Schema/תוכן בקטלוג ביחידה זו; **אין** Commit/Push/Deploy. Baseline = **committed HEAD** (`tip-catalog` / `tips.service` / `pie-arbitration`). Uncommitted Tips-P0a WIP קיים בעץ (הושהה) — **לא** חלק מממצאי baseline; לא למחוק; לא להמשיך עד אישור אחרי Discovery.
+
+**יחס ל־Tips-Audit:** מרחיב ומדייק — לא פותח מחדש את ורדיקט Soft Try≠Tips / no recommendation engine.
+
+#### D1. Architecture Map (שכבות Tips)
+
+```text
+SYSTEM_TIP_SEEDS (tip-catalog)
+  → ensureDefaultTips → Tip rows (systemSeed; text/tier synced each turn)
+PRE-LLM: formatAvailableTipsContext(requireNextStep:true) → AVAILABLE_TIPS
+         + SPEAKER_HELP_MEMORY (familiarity / tip: / soft: suppress)
+MODEL: optional metadata.tips[]; Soft Try only in opportunity.preview
+POST-APPLY: collectAppliedTipOps + buildTipTurnGates + tipExtraFacts
+  → hasEligibleTipCandidateForTurn (peek, no TipProgress)
+  → evaluateValidModelComplementaryOffer
+  → decidePieArbitration (one initiative: Soft Try ≻ reminder ≻ tip; Quiet/cadence/FI/consent)
+  → allowTipResolve? → resolveAndRecordTipsForTurn
+       static: renderStaticTipText({tokens})
+       dynamic: composeCatalogTip(LLM) from author prompt + FACTS
+  → recordOpportunityOffered(tip:key) must created:true → TipProgress → spoken bubble
+```
+
+| Layer | Types / mechanisms |
+|-------|-------------------|
+| **Catalog ladder** | Per topic: basic / intermediate / advanced (+ edit/delete mids). Order bands 1xx–7xx. `unlockAfterKey` **all null** in seeds — unlock is **tier-topic**: mid needs any basic of topic shown; adv needs mid. |
+| **Complementary** | `COMPLEMENTARY_TIP_KEYS` prefer after mutate: HEAD = `shopping_basic_add`, `tasks_mid_when`, `reminders_adv_repeat`, `directory_mid_send`. |
+| **Contextual gates** | Peer (`shopping_basic_add`), undated task (`tasks_mid_when`), one-shot reminder (`reminders_adv_repeat`), contact name (`directory_mid_send`). |
+| **General / EI ads** | `general_*` + `web_lookup_followup` — model pick / special path; excluded as capability ads under next-step. |
+| **Prospect** | `prospect_onboard_{tasks,shopping,reminders}` — auto turns 1/3 **only if** `prospectOnboarding.enabled`; chat hard-sets `enabled:false`. |
+| **Guest** | `guest_terms` (guestLucy); `guestSpeaker=false` in member chat. |
+| **Static vs Dynamic** | Default static token fill; `outputMode:"dynamic"` → tip-compose LLM. |
+| **New vs veteran** | TipProgress maxShows/cooldown + familiarity `using` suppress; **no** separate onboarding engine. |
+
+#### D2. Catalog inventory (HEAD — 65 seeds)
+
+| Bucket | Count | Notes |
+|--------|------:|-------|
+| Total `SYSTEM_TIP_SEEDS` | 65 | |
+| `triggerKind: action` | 50 | ladders |
+| `triggerKind: general` | 14 | live-domain ads + web_lookup |
+| `triggerKind: model` | 1 | |
+| `outputMode: dynamic` | **3** | `shopping_basic_add`, `reminders_adv_repeat`, `web_lookup_followup` |
+| `outputMode: static` (default) | 62 | |
+| `unlockAfterKey` non-null | **0** | fake ladder; tier unlock only |
+| Order collision | `808` | `general_smartschool` + `general_watch` |
+| Text class (seed surface) | 0 next-step Hebrew; ~45 how-to-quote; ~8 bare-ad; 2 dynamic-prompt; ~10 other (`general_*`) | vs PIE `tipTextHasNextStep` |
+
+**Topics:** shopping 7 · tasks 7 · meetings 8 · custom 7 · filing 7 · reminders 7 · directory 7 · guest 1 · null/general 14.
+
+**Placeholders in seeds:** only the 3 dynamic tips use `{item_label}` / `{list_type}` / `{reminder_title}` / `{search_topic}`. **No** static ladder tip uses `{item_label}` in HEAD.
+
+Full machine inventory: `backend/scripts/.tmp-tips-discovery-inventory.json` (generated read-only parse of HEAD; not product code).
+
+#### D3. Capability → Tips Matrix (engine catalog)
+
+14 `CAPABILITY_CATALOG` ids bind tip keys for familiarity suppress:
+
+| Capability | Tip keys (HEAD) | Soft Try domain |
+|------------|-----------------|-----------------|
+| `shopping_list` | show/bought/qty/edit/delete + prospect_shopping | *(not in soft lists — soft `lists` = custom_list)* |
+| `list_share` | **`shopping_basic_add`**, `shopping_adv_share`, custom_mid_share, filing_adv_share_nav | **share** |
+| `tasks_list` / `standing_tasks` / `meetings_calendar` | task + meeting ladders | — |
+| `custom_list` | custom ladder | **lists** |
+| `filing_store` / `filing_media` | filing ladder + general_filing_media_ask | **filing** |
+| `reminder_one_shot` / `reminder_recurring` / `reminder_watch` | reminder ladder; `reminders_adv_repeat`; `general_watch` | **reminders** |
+| `directory_contacts` / `directory_share` | directory ladder + adv_share | share (book) |
+
+**UNMAPPED tips** (no capability id): `guest_terms`, `web_lookup_followup`, most `general_*` (except filing_media_ask / watch mapped).
+
+**Lucy Act surface (not all have tips):** lists (shopping/tasks/custom + share/assign), filing (+ media attachments), reminders (one-shot/recurring/watch/compose), directory (+ share_book), messages, confirm, handoff, web_lookup / live domains, UWM — Tips cover ladders for lists/filing/reminders/directory/meetings; **messages/handoff/confirm** have no tip ladder.
+
+#### D4. Dynamic Contextual Tips — assessment
+
+| Mechanism | Reality (HEAD) |
+|-----------|----------------|
+| Turn facts | `tipTurnFactItems` + `tipExtraFacts` (`item_label`, `reminder_title`, `assignee_name`, `search_topic`, …) |
+| Static fill | `renderStaticTipText` — only if template contains `{token}` |
+| Dynamic compose | 3 tips; LLM must ground in FACTS |
+| **Qty example (`shopping_mid_qty`)** | **Static** fixed copy «עגבניות 2 ק״ג» — **does not** substitute the item just added (milk → still tomatoes). **Not** true action-grounded expansion today. |
+| Share complementary | Dynamic `shopping_basic_add` author prompt mentions share; Live (2026-11-24) delivered Hebrew «רוצה לשתף את «לחם»…» via compose — **same channel Soft Try also owns** → L2 fail |
+| Stage B offline fixtures | Tests inject Hebrew next-step + `{item_label}` **not** matching HEAD seeds — **fixture/catalog drift** |
+
+#### D5. Activation gates (starvation stack)
+
+1. `requireNextStep:true` always in chat tip pick + AVAILABLE_TIPS.  
+2. `tipKeyExcludedAsCapabilityAd` → all `general_*` + `prospect_onboard_*`.  
+3. `tipTextHasNextStep(seed text)` — HEAD seeds: **almost none** are Hebrew `?`+verb; dynamic Write-prompts need English offer/ask/רוצה — `shopping_basic_add` / `reminders_adv_repeat` prompts **lack** that → **complementary set misaligned with gate** (Stage B fixtures hide this offline).  
+4. Soft Try valid → tip peek false.  
+5. Reminder act_followup (balanced/quiet) ≻ tip.  
+6. Quiet / cadence 1/3 / consent / FI / invite / progress.  
+7. Familiarity `using`; soft↔tip suppress; TipProgress `maxShows` (usually 1); peer/undated/phone gates.  
+8. Tier unlock: if no basic ever shows → mid/adv locked.  
+9. Delivery: `recordOpportunityOffered` must `created:true` before TipProgress / bubble.
+
+**Hard-off:** `prospectOnboarding.enabled:false`; `guestSpeaker=false`.
+
+#### D6. Personalization & learning
+
+| Signal | Effect on Tips |
+|--------|----------------|
+| TipProgress | quota / cooldown / ladder unlock |
+| IO `tip:` / `soft:` suppress | blocks tip and cross Soft Try |
+| Familiarity tried/using | soft-try tips vs action tips (using) |
+| ESD / recurring needs | **Soft Try (G4)** — Tips do **not** pick by ESD |
+| כן/לא | reminder/FI — **not** tip-accept learning |
+
+#### D7. Content quality & gaps
+
+- Natural Hebrew how-to catalog is large but **production-gated out** by next-step.  
+- Duplicate share ownership: tip `shopping_basic_add` (list_share) ↔ Soft Try `share` (L2).  
+- Qty/when/repeat expansion tips exist as **education**, not entity-grounded next-step invites (except Live compose accidents / fixtures).  
+- `docs/qa/tips-ladder-catalog.md` stale vs seeds.  
+- WIP Tips-P0a (uncommitted) already drafts how-to emit + `shopping_adv_share` complementary — **paused**; Discovery does not endorse that design until product approves a plan.
+
+#### D8. Staged refactor plan (proposal only — **not approved**)
+
+| Action | Candidates | Intent |
+|--------|------------|--------|
+| **KEEP** | Soft Try channel; PIE one-initiative; TipProgress/IO; contextual gates; familiarize suppress; ladder topics structure | Do not rebuild |
+| **UPDATE** | Complementary seed texts ↔ `tipTextHasNextStep` (or selective emit rule); share tip key vs Soft Try (`shopping_basic_add` vs `shopping_adv_share`); `shopping_mid_qty` / when / repeat → entity `{item_label}` next-step where product wants Tip channel | Tips-P0a core |
+| **MERGE** | Duplicate share copy across tip+Soft Try expectations in Live harness | One owner per turn |
+| **DELETE / quiet** | Non-emitable bare ads that only starve ladder; order `808` collision | P1 catalog prune |
+| **ADD** | Only if proven gap after UPDATE: entity-grounded qty tip; optional prospect exception — **not** new engine/table | P0b/P1 after evidence |
+| **DEFER (P0b)** | ESD-driven tip selection; new↔veteran Live CO gate | T-P0-3 |
+
+#### D9. Acceptance criteria (for future Tips-P0a — pending approval)
+
+- Offline: emitability matrix (which keys pass next-step/how-to rule); complementary prefer; peer/undated/phone gates; Soft Try XOR tip share; suppress/cadence.  
+- Live: retest tips-phase1 **L2** (channel); focused new vs veteran if touched.  
+- §6.3 non-reg: Soft Try/G4, PIE/G5 offline, shopping/tasks Act persist class.  
+- Honesty: HEAD seed text ≠ Stage B fixture ≠ composed Live bubble — tests must bind the real seed path.  
+- **No** recommendation engine / new memory table.
+
+#### D10. Clear recommendation (historical at Discovery close)
+
+1. **סגור Tips-Discovery** — ממצאים לעיל.  
+2. **בוצע מאז:** Tips-P0a מקומית (ראה §7 Tips-P0a) — לא לשכתב Discovery כאילו P0a עדיין ממתין ליישום.  
+3. **מועמד:** Tips-P0b (§1.2) / catalog P1 / prospect — נפרדים; לא מאושרים.  
+4. Preserve unrelated WIP.
+
+#### D11. Subagent cross-check (same day — read-only; HEAD vs WIP)
+
+Deep-dive agents inventoried **working-tree** files that already contain paused Tips-P0a WIP. Product baseline for Discovery remains **committed HEAD** (D1–D9). Do not treat WIP inventory as shipped behavior.
+
+| Dimension | HEAD (baseline) | WIP on disk (paused Tips-P0a) |
+|-----------|-----------------|-------------------------------|
+| Next-step gate | `tipTextHasNextStep` + exclude general/prospect | `tipMayEmitUnderNextStepMode` = next-step **or** quoted how-to; prospect opt-in flag only |
+| Complementary share key | `shopping_basic_add` | `shopping_adv_share` (+ peer gate); basic_add → static how-to |
+| Complementary seed style | mostly educational / dynamic Write-prompts; **0** Hebrew `?`+verb seeds | 4 complementary + `web_lookup_followup` as next-step Hebrew/`{token}` |
+| Dynamic seeds | 3 (`shopping_basic_add`, `reminders_adv_repeat`, `web_lookup_followup`) | mostly demoted to static next-step; web_lookup still dynamic |
+| Prospect under `requireNextStep` | auto path blocked | path wired if `enabled:true`; chat still `enabled:false` |
+| `shopping_mid_qty` | static fixed «עגבניות 2 ק״ג» | **unchanged** — still not entity-grounded |
+| Extra gap noted | — | `directory_mid_send` complementary but **UNMAPPED** in capability-catalog (no familiarity bind) |
+
+Full WIP seed table (65 rows, verbatim) lives in the catalog inventory agent transcript — useful for P0a design review after re-approval; **not** a second source of truth over HEAD until committed.
+
+#### Evidence addendum (Tips-Audit subagent deep-dive, same day — still read-only)
+
+- **Catalog size:** 65 `SYSTEM_TIP_SEEDS` (not TipEvent table). Show → `TipProgress`; accept/decline/ignore → `InteractionOpportunity` (`capability_opportunity:tip:{key}`).
+- **Emittable complementary set (practical):** primarily `COMPLEMENTARY_TIP_KEYS` = `shopping_basic_add`, `tasks_mid_when`, `reminders_adv_repeat`, `directory_mid_send` under PIE next-step; plus optional model-picked / `web_lookup_followup`.
+- **Hard-disabled in `chat.service`:** `prospectOnboarding.enabled: false`; `guestSpeaker = false` (view-only guest tip peek off). Wave1 guest-onboarding tips e2e historically **20/24** with Tip#1/#2 / cold tip failures aligned with this.
+- **Delivery surface:** Tips append as **engine spoken bubbles** after model reply (H5 `recordOpportunityOffered` then `recordTipShown`) — not Soft Try metadata.
+- **Learning gap:** כן/לא resolves reminder/FI offers, **not** tip-specific accept; tip decline = scoped suppress / TTL / familiarity.
+- **Docs drift:** `docs/qa/tips-ladder-catalog.md` stale vs seeds (e.g. `shopping_basic_add` meaning); seed order collision `general_smartschool` / `general_watch` both `order: 808`.
+- **Live rates (not re-run this audit):** tips-phase1-ab **5/6** (L2 Soft Try↔tip); p16 soft↔tip suppress **4/4**; WhatsApp tip E2E **not proven**.
 
 ### NI-B4-P0 — Proposed Acceptance Matrix + Live coverage (2026-11-28) — **COMPLETED**
 
@@ -1147,16 +1533,17 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - **G5** נשאר נפרד (תחרות משבצת reminder).
 - **NI-P0** נשאר מועמד נפרד לטבעיות — לא מחליף G4.
 
-**החלטה שדורשת אישור מוצר עכשיו:** האם היחידה הבאה היא (א) G4 מותאם + Act-first persist, (ב) Act-first regression בלבד, (ג) NI-P0 Voice, או (ד) רצף אחר.
+**החלטה שדורשת אישור מוצר עכשיו:** (א) **Commit Tips-P0a**, (ב) Tips-P0b תחת §1.2, (ג) EI-Pilot / G5 הרחבה / אחר.
 
 ### רצף מוצע הבא (לא מאושר — ממתינים לאישור מפורש)
 
-1. **G6 / G1 / G2 / NI-Audit / Unified Intelligence / G4-P0a / G5-P0a / NI-P0 / Act-first / §6.3** — הושלמו כמצוין ב־§7.  
-2. **מועמד יישום הבא (לא מאושר):** Tips/Onboarding **או** EI-Pilot-minimum **או** G5 הרחבה — לפי אישור מוצר.  
-3. המשך מסלולי מימוש מתוכננים לפי תלויות (§4.5 EI-Pilot → …) עם §6.3 בכל יחידה.  
-4. **שלב TQ — Testing & Quality Hardening** (מתוכנן; לא עכשיו): אחרי מימושים → Audit תשתיות־בדיקה → סשן מקיף מאושר → **Pilot Readiness**.
+1. **G6 / G1 / G2 / NI-Audit / Unified Intelligence / G4-P0a / G5-P0a / NI-P0 / Act-first / §6.3 / Tips-Audit / Tips-Discovery / Tips-P0a (מקומי)** — הושלמו כמצוין ב־§7.  
+2. **שער מיידי:** אישור **Commit Tips-P0a** (+ docs) — לא יישום חדש.  
+3. **מועמד יישום הבא (לא מאושר):** **Tips-P0b** (Personalized Tips & CO תחת **§1.2**) **או** EI-Pilot-minimum **או** G5 הרחבה — לפי אישור מוצר.  
+4. **P1/P2 (מוצע):** הרחבה הקשרית / אופטימיזציה לאורך זמן ביכולות — רק לפי פערים מוכחים תחת §1.1/§1.2.  
+5. **שלב TQ** (מתוכנן; לא עכשיו): אחרי מימושים → Audit תשתיות־בדיקה → סשן מקיף → **Pilot Readiness**.
 
-התוכנית מצטברת תחת **Unified Personal Intelligence (§1.1)** — Natural Intelligence / Memory / Soft Try / Tips / Slot / EI הם פנים של אותה מטרה, לא תוכניות מתחרות. Testing & Quality הוא שער איכות לפני פיילוט — לא מנוע מקביל ולא תחליף ל־§6.3 השוטף.
+התוכנית מצטברת תחת **Unified Personal Intelligence (§1.1)** + **Unified Personalized Interaction Intelligence (§1.2)** — Natural Intelligence / Memory / Soft Try / Tips / Slot / EI הם פנים של אותה מטרה, לא תוכניות מתחרות. Testing & Quality הוא שער איכות לפני פיילוט — לא מנוע מקביל ולא תחליף ל־§6.3 השוטף.
 
 **אין להתייחס ל-P1.7 או ל-G6 כתחליף לשלבים הבאים.**
 
@@ -1176,6 +1563,7 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - **G6:** ambient filings speaker-scoped; owner seeAll לא מזרים filings פרטיים של אחרים ל-ESD; Soft Try FORBIDDEN attributing נשאר defense-in-depth.
 - Natural Intelligence = ליבת מוצר; יישום רק אחרי NI-Audit מאושר וממצאים — בלי מנוע המלצות מקביל.
 - **Unified Personal Intelligence (§1.1):** מטרת־על; שש האחריויות מחוברות במנגנונים הקיימים.
+- **Unified Personalized Interaction Intelligence (§1.2):** Relevance/Timing/Personalization/Level/Interaction/Learning — רוחבי תחת §1.1; Tips יישום אחד; אין מנוע מקביל.
 - **Non-regression (§2.1):** יוזמה לא מחליפה ביצוע; קניות/משימות/תזכורות/תיוק נשמרים ונמדדים.
 - **Commit & Version Control Discipline (§6.1):** commits תכופים ביחידות לוגיות אחרי השלמה+בדיקות; Push/Deploy תמיד באישור מפורש נפרד; אין rewrite היסטוריה בלי אישור.
 - **Continuous Roadmap & ONGOING Sync (§6.2):** חובה לעדכן roadmap + `docs/ONGOING.md` + rule gate בכל יחידת עבודה; Audit אינו מאשר יישום אוטומטית.
@@ -1190,14 +1578,14 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - Common Probe זהה בין הקשרים — אין לדרוש הבדל מלאכותי; Soft Try מותאם כשיש ESD שונה **הוכח ב־G4-P0a**.
 - **Act-first Live עבר** (`shopping-intent-persist` 10/10) — גם כ־Non-regression אחרי G4/G5/NI-P0.
 - External Intelligence: **EI-Audit + EI-P0 סגורים**; EI-Pilot / underuse מדידה / Calendar עדיין פתוחים.
-- NI-Audit + Unified Intelligence + EI-Audit + **NI-B4 Audit + NI-B4-P0** סגורים; **G5 / NI-P0 / EI-P0 סגורים**; **Tips / EI-Pilot / G5 הרחבה** לא מאושרים.
+- NI-Audit + Unified Intelligence + EI-Audit + **NI-B4 Audit + NI-B4-P0** + **Tips-Audit** + **Tips-Discovery** + **Tips-P0a** סגורים (P0a מקומי; Commit TBD); **G5 / NI-P0 / EI-P0 סגורים**; **Tips-P0b** / EI-Pilot / G5 הרחבה לא מאושרים.
 - **Testing & Quality Hardening (שלב TQ)** מתוכנן אחרי מימושים — עדיין לא Audit תשתיות ולא סשן מקיף; Test Studio לא בבנייה כעת.
 
 ---
 
 ## 8. כלל על
 
-Lucy צריכה לעבור ממצב שבו היא בעיקר מבצעת בקשות מפורשות, למצב שבו היא מבינה בהדרגה את המשתמש ואת עולמו — כולל מידע מחובר מהעולם החיצוני — מדברת באופן טבעי ואישי, מזהה דפוסים וצרכים אמיתיים, יודעת מתי לפעול ומתי לשתוק, וזוכרת מספיק כדי להיות עוזרת טובה יותר בפעם הבאה.
+Lucy צריכה לעבור ממצב שבו היא בעיקר מבצעת בקשות מפורשות, למצב שבו היא מבינה בהדרגה את המשתמש ואת עולמו — כולל מידע מחובר מהעולם החיצוני — מדברת באופן טבעי ואישי, מזהה דפוסים וצרכים אמיתיים, יודעת מתי לפעול ומתי לשתוק, וזוכרת מספיק כדי להיות עוזרת טובה יותר בפעם הבאה — תוך **התאמת אינטראקציה אישית מתמשכת** (§1.2) בכל היכולות, לא רק בטיפים.
 
 הצלחה אינה נמדדת בכמות ההודעות, השאלות או הטיפים ש-Lucy מציגה, אלא בערך המתמשך שהיא יוצרת למשתמש.
 

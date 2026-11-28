@@ -46,6 +46,7 @@ export type TipSeedDef = {
 export const SYSTEM_TIP_SEEDS: TipSeedDef[] = [
   // —— Shopping (קניות) ——
   {
+    // Tips-P0a: how-to (not Soft Try share). Share complementary → shopping_adv_share.
     key: "shopping_basic_add",
     for: "lucy",
     audience: "member",
@@ -58,8 +59,8 @@ export const SYSTEM_TIP_SEEDS: TipSeedDef[] = [
     unlockAfterKey: null,
     maxShows: 1,
     order: 100,
-    outputMode: "dynamic",
-    text: "Write one short Hebrew tip acknowledging they just added «{item_label}» to {list_type}. Mention they can share that list later with «תשתפי את רשימת הקניות עם …». Ground only in FACTS. Skip/empty if item_label missing.",
+    outputMode: "static",
+    text: "לידיעתך: אפשר גם לבקש «תוסיפי חלב לקניות» — ואשמור מיד בלי תפריטים.",
   },
   {
     key: "shopping_basic_show",
@@ -92,34 +93,41 @@ export const SYSTEM_TIP_SEEDS: TipSeedDef[] = [
     text: "אפשר גם לכתוב «קניתי חלב» — ואוריד את זה מהקניות בשבילך.",
   },
   {
+    // Tips-P0a: entity-grounded qty ask — uses {item_label} from this turn.
+    // Does not invent quantity/unit (engine defaults כמות=1; יחידה only if spoken).
     key: "shopping_mid_qty",
     for: "lucy",
     audience: "member",
     triggerKind: "action",
     triggerArea: "lists",
     triggerOp: "add",
-    tier: "intermediate",
+    // basic: standalone next-step (not ladder-gated on blocked basic ads).
+    tier: "basic",
     topic: "shopping",
     listType: "shopping",
     unlockAfterKey: null,
     maxShows: 1,
     order: 103,
-    text: "כדאי לנסות לציין כמות — למשל «עגבניות 2 ק״ג» — כדי שהקניות יהיו ברורות יותר.",
+    outputMode: "static",
+    text: "רוצה לציין גם כמות ל«{item_label}»?",
   },
   {
+    // Tips-P0a: tip-channel share complementary (Soft Try still preferred when valid).
+    // Peer gate in tipPassesContextualGates; tier basic so ladder unlock does not block.
     key: "shopping_adv_share",
     for: "lucy",
     audience: "member",
     triggerKind: "action",
     triggerArea: "lists",
     triggerOp: "add",
-    tier: "advanced",
+    tier: "basic",
     topic: "shopping",
     listType: "shopping",
     unlockAfterKey: null,
     maxShows: 1,
     order: 104,
-    text: "אני ממליצה: אפשר לשתף פריט מהקניות עם מישהו («תשתפי את החלב עם עמית»), או לשאול «מה אני צריך לקנות».",
+    outputMode: "static",
+    text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
   },
   {
     key: "shopping_mid_edit",
@@ -205,13 +213,15 @@ export const SYSTEM_TIP_SEEDS: TipSeedDef[] = [
     triggerKind: "action",
     triggerArea: "lists",
     triggerOp: "add",
-    tier: "intermediate",
+    // Stage B: standalone next-action (not ladder-gated on blocked basic ads).
+    tier: "basic",
     topic: "tasks",
     listType: "tasks",
     unlockAfterKey: null,
     maxShows: 1,
     order: 203,
-    text: "כדאי לנסות להוסיף מתי — «משימה לפגישה מחר ב־10» — כדי שזה יופיע בזמן הנכון.",
+    outputMode: "static",
+    text: "רוצה שנוסיף גם מתי למשימה «{item_label}»?",
   },
   {
     key: "tasks_adv_standing",
@@ -663,14 +673,15 @@ export const SYSTEM_TIP_SEEDS: TipSeedDef[] = [
     triggerKind: "action",
     triggerArea: "reminders",
     triggerOp: "add",
-    tier: "advanced",
+    // Stage B: standalone next-action (not ladder-gated on blocked basic ads).
+    tier: "basic",
     topic: "reminders",
     listType: "reminders",
     unlockAfterKey: null,
     maxShows: 1,
     order: 504,
-    outputMode: "dynamic",
-    text: "Write one short Hebrew tip about turning the one-off reminder «{reminder_title}» into a recurring schedule (e.g. every Tuesday). Ground only in FACTS. Skip/empty if reminder_title missing.",
+    outputMode: "static",
+    text: "רוצה שהתזכורת «{reminder_title}» תהיה קבועה?",
   },
   {
     key: "reminders_mid_edit",
@@ -741,13 +752,15 @@ export const SYSTEM_TIP_SEEDS: TipSeedDef[] = [
     triggerKind: "action",
     triggerArea: "directory",
     triggerOp: "add",
-    tier: "intermediate",
+    // Stage B: standalone next-action (not ladder-gated on blocked basic ads).
+    tier: "basic",
     topic: "directory",
     listType: null,
     unlockAfterKey: null,
     maxShows: 1,
     order: 602,
-    text: "אפשר גם לבקש «תשלחי למיכל שאגיע באיחור» — בלי להקליד שוב את המספר.",
+    outputMode: "static",
+    text: "רוצה שאשלח ל«{assignee_name}» משהו?",
   },
   {
     key: "directory_mid_update",

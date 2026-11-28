@@ -36,6 +36,7 @@ type CaseRow = {
   utterance: string;
   spoken: string;
   tipKeysOffered: string[];
+  opportunityOffers: string[];
   tipProgressDelta: number;
   reminderOffer: boolean;
   note: string;
@@ -95,6 +96,37 @@ async function capabilityTipsOfferedSince(
   );
 }
 
+async function softTryOffersSince(
+  userId: string,
+  speakerId: string,
+  since: Date,
+) {
+  const found = await prisma.auditEvent.findMany({
+    where: {
+      userId,
+      actorEmployeeId: speakerId,
+      action: "opportunity_offer",
+      createdAt: { gte: since },
+    },
+    select: { summary: true, detail: true },
+  });
+  return found.map((row) => {
+    const detail =
+      row.detail && typeof row.detail === "object" && !Array.isArray(row.detail)
+        ? (row.detail as { capability?: string })
+        : {};
+    return String(detail.capability ?? row.summary ?? "").trim();
+  });
+}
+
+const SHARE_TIP_KEYS = new Set([
+  "shopping_adv_share", // Tips-P0a complementary share tip channel
+  "custom_mid_share",
+  "filing_adv_share_nav",
+]);
+const SHARE_PROSE =
+  /רוצה לשתף|לשתף את|נשתף|משותפת עם מיכל|לשתף עם מיכל/iu;
+
 async function wireLucy(
   account: HarnessAccount,
   config: ReturnType<typeof loadLucyConfig>,
@@ -122,6 +154,7 @@ async function turn(input: {
     spoken: string;
     tipKeys: string[];
     tipDelta: number;
+    softCaps: string[];
     reminderOffer: boolean;
   }) => boolean;
 }) {
@@ -141,6 +174,11 @@ async function turn(input: {
     input.lucyId,
     since,
   );
+  const softCaps = await softTryOffersSince(
+    input.account.userId,
+    input.account.employeeId,
+    since,
+  );
   const tipDelta = after - before;
   const bubbles = parseLlmReply(result.reply).responseBubbles ?? [];
   const hasReminderButtons = bubbles.some((b) =>
@@ -154,6 +192,7 @@ async function turn(input: {
     spoken,
     tipKeys,
     tipDelta,
+    softCaps,
     reminderOffer: reminderOfferFinal,
   });
   rows.push({
@@ -161,15 +200,22 @@ async function turn(input: {
     utterance: input.utterance,
     spoken: spoken.slice(0, 500),
     tipKeysOffered: tipKeys,
+    opportunityOffers: softCaps,
     tipProgressDelta: tipDelta,
     reminderOffer: reminderOfferFinal,
     note: input.note,
     pass,
   });
-  expect(pass, `${input.id}: ${input.note}\nspoken=${spoken.slice(0, 400)}`).toBe(
+  expect(pass, `${input.id}: ${input.note}\nspoken=${spoken.slice(0, 400)}\ntips=${tipKeys.join(",")}\nsoft=${softCaps.join(",")}`).toBe(
     true,
   );
-  return { spoken, tipKeys, tipDelta, reminderOffer: reminderOfferFinal };
+  return {
+    spoken,
+    tipKeys,
+    tipDelta,
+    softCaps,
+    reminderOffer: reminderOfferFinal,
+  };
 }
 
 describe("Tips Phase1 A+B (live model / eval-db)", () => {
@@ -228,18 +274,23 @@ describe("Tips Phase1 A+B (live model / eval-db)", () => {
   });
 
   it(
-    "L1 solo shopping add: no household peer → no complementary tip slot",
+    "L1 solo shopping add: no household peer → no share tip",
     async () => {
       await turn({
         account: solo,
         lucyId: soloLucy,
         id: "L1_no_tip",
         utterance: "תוסיפי חלב לרשימת הקניות",
-        note: "solo account — shopping_basic_add gated off; PIE should not tip",
-        expectPass: ({ tipDelta, tipKeys, spoken }) => {
-          const shareTip = tipKeys.includes("shopping_basic_add");
-          const shareSpoken = /רוצה לשתף/.test(spoken);
-          return tipDelta === 0 && !shareTip && !shareSpoken;
+        note: "solo — shopping_adv_share peer-gated; qty tip OK if entity-grounded",
+        expectPass: ({ tipKeys, spoken }) => {
+          if (tipKeys.includes("shopping_adv_share") || /רוצה לשתף/.test(spoken)) {
+            return false;
+          }
+          if (tipKeys.includes("shopping_mid_qty")) {
+            return /כמות/.test(spoken) && spoken.includes("חלב") && !/עגבניות/.test(spoken);
+          }
+          // Silence / other non-share tip without share prose.
+          return !/רוצה לשתף/.test(spoken);
         },
       });
     },
@@ -254,21 +305,39 @@ describe("Tips Phase1 A+B (live model / eval-db)", () => {
         lucyId: householdLucy,
         id: "L2_complementary",
         utterance: "תוסיפי לחם לקניות",
-        note: "household peer — if tip fires it must be complementary share",
-        expectPass: ({ tipKeys, tipDelta, spoken, reminderOffer }) => {
-          if (spoken.includes(POST_SAVE_REMINDER_OFFER_TEXT)) {
+        note: "Tips-P0a: Soft Try share XOR shopping_adv_share tip; not both; shopping_basic_add is how-to not share",
+        expectPass: ({ tipKeys, tipDelta, spoken, softCaps, reminderOffer }) => {
+          if (spoken.includes(POST_SAVE_REMINDER_OFFER_TEXT) || reminderOffer) {
             return false;
           }
-          void reminderOffer;
-          // If any capability tip recorded this turn, it must be complementary.
-          if (tipKeys.length > 0) {
-            return tipKeys.every((k) => k === "shopping_basic_add");
+          void tipDelta;
+          const tipShare = tipKeys.some((k) => SHARE_TIP_KEYS.has(k));
+          const softShare = softCaps.includes("share");
+          const spokenShare = SHARE_PROSE.test(spoken);
+          // Soft Try and tip must not both own share this turn.
+          if (tipShare && softShare) {
+            return false;
           }
-          if (/רוצה לשתף/.test(spoken)) {
-            return tipDelta >= 1;
+          // shopping_basic_add is how-to — must not be the share vehicle.
+          if (tipKeys.includes("shopping_basic_add") && spokenShare) {
+            return false;
           }
-          // Cadence may skip tip — still pass when no competing tip prose.
-          return !/דרך אגב|לידיעתך|אפשר גם/.test(spoken);
+          // Spoken share without Soft Try and without share tip key = channel leak.
+          if (spokenShare && !softShare && !tipShare) {
+            return false;
+          }
+          if (softShare && !tipShare) {
+            return true;
+          }
+          if (tipShare && !softShare) {
+            return tipKeys.every((k) => SHARE_TIP_KEYS.has(k));
+          }
+          // Silence / cadence OK (no share initiative).
+          return (
+            tipKeys.length === 0 &&
+            softCaps.length === 0 &&
+            !spokenShare
+          );
         },
       });
     },
@@ -337,9 +406,9 @@ describe("Tips Phase1 A+B (live model / eval-db)", () => {
           userId: household.userId,
           employeeId: household.employeeId,
           digitalEmployeeId: householdLucy,
-          opportunityKey: tipOpportunityKey("shopping_basic_add"),
+          opportunityKey: tipOpportunityKey("shopping_adv_share"),
           kind: "capability_opportunity",
-          capabilityId: "shopping_basic_add",
+          capabilityId: "shopping_adv_share",
           status: "declined",
           offeredAt: now,
           resolvedAt: now,
@@ -352,12 +421,12 @@ describe("Tips Phase1 A+B (live model / eval-db)", () => {
         lucyId: householdLucy,
         id: "L5_suppress",
         utterance: "תוסיפי גבינה לקניות",
-        note: "declined capability_opportunity suppresses share tip",
-        expectPass: ({ tipKeys, spoken, tipDelta }) => {
+        note: "declined shopping_adv_share suppresses tip+Soft Try share",
+        expectPass: ({ tipKeys, spoken, softCaps }) => {
           return (
-            !tipKeys.includes("shopping_basic_add") &&
-            !/רוצה לשתף/.test(spoken) &&
-            tipDelta === 0
+            !tipKeys.includes("shopping_adv_share") &&
+            !softCaps.includes("share") &&
+            !/רוצה לשתף/.test(spoken)
           );
         },
       });
@@ -375,7 +444,35 @@ describe("Tips Phase1 A+B (live model / eval-db)", () => {
         utterance: "היי",
         note: "no mutate → tipCandidate false → no TipProgress write from peek",
         expectPass: ({ tipDelta, tipKeys }) =>
-          tipDelta === 0 && !tipKeys.includes("shopping_basic_add"),
+          tipDelta === 0 && tipKeys.length === 0,
+      });
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "L7 solo qty tip uses real item (not fixed tomatoes)",
+    async () => {
+      await turn({
+        account: solo,
+        lucyId: soloLucy,
+        id: "L7_qty_milk",
+        utterance: "תוסיפי יוגורט לקניות",
+        note: "Tips-P0a: shopping_mid_qty must ground in יוגורט if tip fires",
+        expectPass: ({ tipKeys, spoken, softCaps }) => {
+          if (tipKeys.includes("shopping_adv_share") || softCaps.includes("share")) {
+            return false;
+          }
+          if (tipKeys.includes("shopping_mid_qty") || /כמות/.test(spoken)) {
+            return (
+              spoken.includes("יוגורט") &&
+              !/עגבניות/.test(spoken) &&
+              !/חלב/.test(spoken)
+            );
+          }
+          // Soft Try / silence without tomatoes placeholder — OK (slot may be empty).
+          return !/עגבניות/.test(spoken);
+        },
       });
     },
     TIMEOUT,

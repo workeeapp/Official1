@@ -4,7 +4,7 @@
 **Not** a parallel product roadmap — vision, stage order, and architecture decisions live only in the master roadmap.  
 **Update rule:** §6.2 — sync on every completed work unit (audit or implementation). Mandatory; no separate user reminder required.
 
-**Last synced:** 2026-11-28 (NI-B4-P0 **COMPLETED** with documented caveats; **no Commit** pending approval)
+**Last synced:** 2026-11-28 — **§1.2 Unified Personalized Interaction Intelligence** documented (docs-only); **Tips-P0a COMPLETED locally** — **await Commit**; Tips-P0b proposed / not approved
 
 ---
 
@@ -25,13 +25,13 @@
 | Field | Value |
 |-------|--------|
 | **Branch** | `feat/reminder-recurrence` (local ahead of origin; **no push** unless approved) |
-| **Latest completed milestone** | **NI-B4-P0 COMPLETED** (integration proof of tested capabilities — **not** full UPI §1.1 done) |
-| **Latest relevant product commits** | EI-P0 `12334be`; NI-P0 `13086ef`; G5 `17999f5`; G4 `9dda0c2` — NI-B4-P0 = uncommitted WIP until user approves Commit |
+| **Latest completed milestone** | **Tips-P0a** (local) + **§1.2 roadmap alignment** (docs) |
+| **Latest relevant product commits** | NI-B4-P0 `1a8c7ca`; EI-P0 `12334be`; NI-P0 `13086ef`; G5 `17999f5`; G4 `9dda0c2` |
 | **In-progress** | *(none)* |
 | **Paused** | *(none)* |
-| **Active gate** | NI-B4-P0 COMPLETED; open gaps #1/#6 retained (no new build); §6.3 in force; TQ later — do not start |
-| **Blockers** | Unrelated dirty tree; Commit/Push/Deploy not approved for this unit |
-| **Single next action** | **Await product approval:** Commit NI-B4-P0 (scoped) **or** next stream Tips / EI-Pilot / G5 expansion |
+| **Active gate** | Await **Commit Tips-P0a**; §1.2 principle documented; Tips-P0b **not** approved; §6.3 in force; TQ later |
+| **Blockers** | Unrelated dirty tree; Commit/Push/Deploy not approved |
+| **Single next action** | **Await Commit approval** for Tips-P0a (+ docs incl. §1.2); then product may approve Tips-P0b / EI-Pilot / other |
 
 ---
 
@@ -42,70 +42,50 @@
 | G6 / G1 / G2 | `666d6b5` / `ff1496b` / `1e9010a` | completed |
 | NI-Audit / Unified Intelligence | `6e613a3` / `768de0e` | completed |
 | Act-first + §6.3 | `c92a7da` + docs | completed |
-| G4-P0a / G5-P0a / NI-P0 / EI-P0 | `9dda0c2` / `17999f5` / `13086ef` / `12334be` | completed |
-| EI-Audit / NI-B4 Audit | docs | completed |
-| **NI-B4-P0** | eval + docs (uncommitted until approved) | **COMPLETED** |
+| G4 / G5 / NI-P0 / EI-P0 | `9dda0c2` / `17999f5` / `13086ef` / `12334be` | completed |
+| NI-B4-P0 | `1a8c7ca` | COMPLETED (caveats #1/#6 retained) |
+| Tips-Audit / Tips-Discovery | docs | completed (read-only) |
+| **Tips-P0a** | **uncommitted** | **completed locally** (Live 7/7 + Act 10/10) |
+| **§1.2 UPII alignment** | docs only (uncommitted) | **completed** (read-only docs) |
 
 ---
 
-## NI-B4-P0 verdict (2026-11-28) — COMPLETED
+## §1.2 note (docs-only)
 
-| Item | Detail |
+**Unified Personalized Interaction Intelligence** sits under **§1.1** as a cross-cutting principle (Relevance / Timing / Personalization / Level / Interaction / Learning). Tips is one application — not the owner. No new engine. Mapping of G1–G6 / G4 / G5 / NI / EI / Tips-P0a retained in roadmap §1.2.
+
+---
+
+## Tips-P0a evidence (retained)
+
+| Kind | Result |
 |------|--------|
-| Matrix | **Proposed Acceptance Matrix** reconstructed — **not** historical canonical 1–10 (`backend/src/eval/ni-b4-acceptance.ts`) |
-| Live new | #4 busy-day listen; #6 multi-list clarify; UPI multi-turn chain — **3/3** final (`scripts/.tmp-ni-b4-p0-unified-scenarios-live.json`) |
-| Reuse | #2/#3/#5/#8 G4; #9 NI-P0; #10 G6+G4 silence — **not** re-run Live |
-| Offline / §6.3 | scorers + opportunity + PIE **74/74**; Privacy eval-db **4/4**; Shopping/EI/NI-P0 Live **reuse prior** |
-| Scope claim | **Significant integration proof of tested capabilities** — **not** proof that Unified Personal Intelligence (§1.1) is fully complete |
-| Closure | **COMPLETED** — no new engine; no follow-on build opened |
-
-### Open gaps retained (no implementation now)
-
-| Gap | Status | Note |
-|-----|--------|------|
-| **#1 new↔veteran** | **PARTIAL / NOT FULLY PROVEN** | Keep for later; do not start harden without approval |
-| **#6 multi-list clarify** | **PASS final + Flaky residual** | Early-unit blind-add failure documented; do not treat as fully stable |
-
-Full write-up: `docs/LUCY_MASTER_ROADMAP.md` §7 «NI-B4-P0».
-
----
-
-## Planned later — Testing & Quality Hardening (proposed; not approved to start)
-
-See roadmap **שלב TQ**. Do **not** start now.
-
----
-
-## Permanent engineering rules (pointers)
-
-| Rule | Where |
-|------|--------|
-| Non-regression of Act capabilities | Roadmap **§2.1** |
-| Impact analysis + risk-scoped regression | Roadmap **§6.3** |
-| Commit / Push / Deploy | **§6.1** |
-| Roadmap + ONGOING sync | **§6.2** |
+| Offline | Pass (WhatsApp preview 2 fails = env) |
+| Live tips-phase1-ab | **7/7** |
+| Live shopping-intent-persist | **10/10** |
 
 ---
 
 ## Proposed (not approved)
 
-1. Tips/Onboarding → EI-Pilot.
-2. G5 expansion if evidence warrants.
-3. Later (only with evidence + approval): harden retained gaps **#1** / **#6** — not opened now.
+1. **Commit Tips-P0a** (+ §1.2 / Tips docs) — explicit approval required.
+2. **Tips-P0b** — Personalized Tips & Continuous Onboarding under §1.2 (ESD/familiarity/learning). Catalog P1 items stay **separate**.
+3. EI-Pilot / G5 expansion if prioritized.
 4. **שלב TQ** (later) → Pilot Readiness.
 
 ---
 
 ## Do not start without approval
 
-- Tips overhaul, EI-Pilot, G2 P1, G5 expansion
-- Testing & Quality Hardening / Test Studio build
+- Tips-P0b implementation, Tips overhaul, EI-Pilot, G2 P1, G5 expansion
+- Testing & Quality Hardening / Test Studio
+- Recommendation engine / new CO profile tables
 - Reopening closed gates without new evidence
-- Commit / Push / Deploy (this unit awaits Commit approval)
+- Commit / Push / Deploy
 
 ---
 
 ## Pointers
 
-- Canonical plan: [`docs/LUCY_MASTER_ROADMAP.md`](./LUCY_MASTER_ROADMAP.md) (§7 NI-B4-P0)
+- Canonical plan: [`docs/LUCY_MASTER_ROADMAP.md`](./LUCY_MASTER_ROADMAP.md) (§1.2 + §7 Tips-P0a / Tips-P0b)
 - Always-apply gate: [`.cursor/rules/lucy-master-roadmap.mdc`](../.cursor/rules/lucy-master-roadmap.mdc)

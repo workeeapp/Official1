@@ -1,7 +1,8 @@
 /**
  * P1.6 — Unify tip picker with Soft Try soft:{capability} suppress.
  *
- * shopping_basic_add is Share-copy under list_share; soft:share must block it.
+ * Tips-P0a: shopping_adv_share is Share under list_share; soft:share blocks it.
+ * shopping_basic_add is shopping_list how-to — not Soft Try share.
  * soft:reminders blocks reminder tips; unrelated shopping tips stay eligible.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -110,17 +111,20 @@ const shoppingAddOp = {
 };
 
 describe("P1.6 catalog + soft↔tip suppress helpers", () => {
-  it("maps shopping_basic_add to list_share / Soft Try share", () => {
-    expect(capabilityIdsForTipKey("shopping_basic_add")).toEqual(["list_share"]);
-    expect(softTryOpportunityCapsForTipKey("shopping_basic_add")).toEqual([
+  it("Tips-P0a: shopping_adv_share → Soft Try share; basic_add → shopping_list only", () => {
+    expect(capabilityIdsForTipKey("shopping_basic_add")).toEqual([
+      "shopping_list",
+    ]);
+    expect(softTryOpportunityCapsForTipKey("shopping_basic_add")).toEqual([]);
+    expect(capabilityIdsForTipKey("shopping_adv_share")).toEqual(["list_share"]);
+    expect(softTryOpportunityCapsForTipKey("shopping_adv_share")).toEqual([
       "share",
     ]);
     expect(capabilityIdsForTipKey("shopping_basic_show")).toEqual([
       "shopping_list",
     ]);
-    expect(softTryOpportunityCapsForTipKey("shopping_basic_show")).toEqual([
-      "lists",
-    ]);
+    // Soft Try lists domain is custom_list only — shopping_list tips have no soft cap.
+    expect(softTryOpportunityCapsForTipKey("shopping_basic_show")).toEqual([]);
     expect(softTryOpportunityCapsForTipKey("reminders_adv_repeat")).toEqual([
       "reminders",
     ]);
@@ -128,12 +132,12 @@ describe("P1.6 catalog + soft↔tip suppress helpers", () => {
 
   it("soft:share blocks Share tips; soft:reminders blocks reminder tips only", () => {
     const shareSuppress = new Set([softTryOpportunityKey("share")]);
-    expect(tipBlockedBySoftTrySuppress("shopping_basic_add", shareSuppress)).toBe(
-      true,
-    );
-    expect(tipBlockedBySoftTrySuppress("shopping_adv_share", shareSuppress)).toBe(
-      true,
-    );
+    expect(
+      tipBlockedBySoftTrySuppress("shopping_basic_add", shareSuppress),
+    ).toBe(false);
+    expect(
+      tipBlockedBySoftTrySuppress("shopping_adv_share", shareSuppress),
+    ).toBe(true);
     expect(
       tipBlockedBySoftTrySuppress("shopping_basic_show", shareSuppress),
     ).toBe(false);
@@ -150,7 +154,23 @@ describe("P1.6 catalog + soft↔tip suppress helpers", () => {
     ).toBe(false);
   });
 
-  it("tip:shopping_basic_add suppress still blocks Soft Try share (reverse gate)", () => {
+  it("tip:shopping_adv_share suppress blocks Soft Try share (reverse gate)", () => {
+    const verdict = evaluateValidModelComplementaryOffer({
+      opportunity: {
+        capability: "share",
+        preview: "רוצה לשתף את החלב עם מיכל?",
+      },
+      mutateRequested: true,
+      applied: [
+        { capability: "lists", id: "item-1", title: "חלב", created: true },
+      ],
+      suppressKeys: new Set([tipOpportunityKey("shopping_adv_share")]),
+      member: true,
+    });
+    expect(verdict).toEqual({ valid: false, reason: "tip_suppressed" });
+  });
+
+  it("tip:shopping_basic_add suppress does not block Soft Try share", () => {
     const verdict = evaluateValidModelComplementaryOffer({
       opportunity: {
         capability: "share",
@@ -163,7 +183,7 @@ describe("P1.6 catalog + soft↔tip suppress helpers", () => {
       suppressKeys: new Set([tipOpportunityKey("shopping_basic_add")]),
       member: true,
     });
-    expect(verdict).toEqual({ valid: false, reason: "tip_suppressed" });
+    expect(verdict.valid).toBe(true);
   });
 });
 
@@ -191,10 +211,10 @@ describe("P1.6 tip picker honors soft:{capability}", () => {
   it("first shopping add + peer + soft:share → no Share tip", async () => {
     tipFindMany.mockResolvedValue([
       tipRow({
-        id: "share-basic",
-        key: "shopping_basic_add",
+        id: "share-adv",
+        key: "shopping_adv_share",
         text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
-        order: 100,
+        order: 104,
       }),
     ]);
     expect(
@@ -210,8 +230,8 @@ describe("P1.6 tip picker honors soft:{capability}", () => {
       tipRow({
         id: "qty",
         key: "shopping_mid_qty",
-        text: "רוצה שאוסיף גם כמות ל«{item_label}»?",
-        order: 102,
+        text: "רוצה לציין גם כמות ל«{item_label}»?",
+        order: 103,
       }),
     ]);
     expect(
@@ -225,8 +245,8 @@ describe("P1.6 tip picker honors soft:{capability}", () => {
   it("first shopping add without soft suppress → Share tip still eligible", async () => {
     tipFindMany.mockResolvedValue([
       tipRow({
-        id: "share-basic",
-        key: "shopping_basic_add",
+        id: "share-adv",
+        key: "shopping_adv_share",
         text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
       }),
     ]);
@@ -236,8 +256,8 @@ describe("P1.6 tip picker honors soft:{capability}", () => {
   it("soft:reminders blocks reminder tip; Share tip stays eligible", async () => {
     tipFindMany.mockResolvedValue([
       tipRow({
-        id: "share-basic",
-        key: "shopping_basic_add",
+        id: "share-adv",
+        key: "shopping_adv_share",
         text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
         order: 100,
       }),
@@ -262,18 +282,18 @@ describe("P1.6 tip picker honors soft:{capability}", () => {
     ).toBe(true);
   });
 
-  it("tip:shopping_basic_add suppress still blocks that tip", async () => {
+  it("tip:shopping_adv_share suppress still blocks that tip", async () => {
     tipFindMany.mockResolvedValue([
       tipRow({
-        id: "share-basic",
-        key: "shopping_basic_add",
+        id: "share-adv",
+        key: "shopping_adv_share",
         text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
       }),
     ]);
     expect(
       await hasEligibleTipCandidateForTurn({
         ...basePick,
-        suppressKeys: new Set([tipOpportunityKey("shopping_basic_add")]),
+        suppressKeys: new Set([tipOpportunityKey("shopping_adv_share")]),
       }),
     ).toBe(false);
   });

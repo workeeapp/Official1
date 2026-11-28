@@ -1532,27 +1532,28 @@ describe("Stage B contextual next-action tips", () => {
     ).toBe(false);
   });
 
-  it("peek: eligible shopping share vs missing household peer", async () => {
+  it("peek: eligible shopping share tip vs missing household peer", async () => {
     tipFindMany.mockResolvedValue([
       tipRow({
         id: "shop",
+        key: "shopping_adv_share",
+        topic: "shopping",
+        listType: "shopping",
+        triggerArea: "lists",
+        triggerOp: "add",
+        tier: "basic",
+        order: 104,
+        text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
+      }),
+      tipRow({
+        id: "howto",
         key: "shopping_basic_add",
         topic: "shopping",
         listType: "shopping",
         triggerArea: "lists",
         triggerOp: "add",
         order: 100,
-        text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
-      }),
-      tipRow({
-        id: "ad",
-        key: "shopping_basic_show",
-        topic: "shopping",
-        listType: "shopping",
-        triggerArea: "lists",
-        triggerOp: "add",
-        order: 101,
-        text: "דרך אגב, בכל רגע אפשר לבקש «הציגי את הקניות» ואראה לך מה שמור.",
+        text: "לידיעתך: אפשר גם לבקש «תוסיפי חלב לקניות» — ואשמור מיד בלי תפריטים.",
       }),
     ]);
 
@@ -1584,7 +1585,7 @@ describe("Stage B contextual next-action tips", () => {
         ...facts,
         contextualGates: { hasHouseholdPeer: false },
       }),
-    ).toBe(false);
+    ).toBe(true); // how-to shopping_basic_add still eligible without peer
 
     const emitted = await resolveAndRecordTipsForTurn({
       ...basePick,
@@ -1594,7 +1595,8 @@ describe("Stage B contextual next-action tips", () => {
       contextualGates: { hasHouseholdPeer: true },
       recordProgress: false,
     });
-    expect(emitted.tipKeys).toEqual(["shopping_basic_add"]);
+    // Prefer complementary share tip over how-to when peer present.
+    expect(emitted.tipKeys).toEqual(["shopping_adv_share"]);
     expect(emitted.texts[0]).toContain("חלב");
     expect(emitted.texts[0]).toMatch(/\?/);
   });
@@ -1733,20 +1735,52 @@ describe("Stage B contextual next-action tips", () => {
     expect(turn.texts[0]).toContain("מיכל");
   });
 
-  it("static ads stay blocked under requireNextStep even when ops match", async () => {
+  it("Tips-P0a: how-to with quoted usage is emitable; bare ad without quotes is not", async () => {
     tipFindMany.mockResolvedValue([
       tipRow({
-        id: "ad",
+        id: "howto",
         key: "shopping_mid_bought",
         topic: "shopping",
         listType: "shopping",
         triggerArea: "lists",
         triggerOp: "add",
-        tier: "intermediate",
+        tier: "basic",
         order: 102,
         text: "אפשר גם לכתוב «קניתי חלב» — ואוריד את זה מהקניות בשבילך.",
       }),
     ]);
+    tipProgressFindMany.mockResolvedValue([]);
+    expect(
+      await hasEligibleTipCandidateForTurn({
+        ...basePick,
+        appliedOps: [
+          {
+            area: "lists",
+            op: "add",
+            listType: "shopping",
+            topic: "shopping",
+          },
+        ],
+        modelTipKeys: [],
+        tipExtraFacts: { item_label: "חלב" },
+        contextualGates: { hasHouseholdPeer: true },
+      }),
+    ).toBe(true);
+
+    tipFindMany.mockResolvedValue([
+      tipRow({
+        id: "bare",
+        key: "shopping_mid_qty",
+        topic: "shopping",
+        listType: "shopping",
+        triggerArea: "lists",
+        triggerOp: "add",
+        tier: "basic",
+        order: 103,
+        text: "כדאי לנסות לציין כמות כדי שהקניות יהיו ברורות יותר.",
+      }),
+    ]);
+    tipProgressFindMany.mockResolvedValue([]);
     expect(
       await hasEligibleTipCandidateForTurn({
         ...basePick,
@@ -1763,6 +1797,41 @@ describe("Stage B contextual next-action tips", () => {
         contextualGates: { hasHouseholdPeer: true },
       }),
     ).toBe(false);
+  });
+
+  it("Tips-P0a: prospect onboard emits when enabled under requireNextStep", async () => {
+    tipFindMany.mockResolvedValue([
+      tipRow({
+        id: "po",
+        key: "prospect_onboard_shopping",
+        triggerKind: "general",
+        triggerArea: null,
+        triggerOp: null,
+        topic: null,
+        listType: null,
+        text: "דרך אגב, אפשר לכתוב «תוסיפי חלב לקניות» או «הציגי את הקניות».",
+        order: 41,
+        minIntervalMinutes: 0,
+      }),
+    ]);
+    tipProgressFindMany.mockResolvedValue([]);
+    const blocked = await resolveAndRecordTipsForTurn({
+      ...basePick,
+      appliedOps: [],
+      modelTipKeys: [],
+      requireNextStep: true,
+      prospectOnboarding: { enabled: false, inboundTurnCount: 1 },
+    });
+    expect(blocked.tipKeys).toEqual([]);
+
+    const allowed = await resolveAndRecordTipsForTurn({
+      ...basePick,
+      appliedOps: [],
+      modelTipKeys: [],
+      requireNextStep: true,
+      prospectOnboarding: { enabled: true, inboundTurnCount: 1 },
+    });
+    expect(allowed.tipKeys).toEqual(["prospect_onboard_shopping"]);
   });
 
   it("buildTipTurnGates: undated task, household peer, routable contact, one-shot reminder", () => {
@@ -1805,12 +1874,13 @@ describe("Stage B contextual next-action tips", () => {
     tipFindMany.mockResolvedValue([
       tipRow({
         id: "share",
-        key: "shopping_basic_add",
+        key: "shopping_adv_share",
         topic: "shopping",
         listType: "shopping",
         triggerArea: "lists",
         triggerOp: "add",
-        order: 100,
+        tier: "basic",
+        order: 104,
         text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
       }),
     ]);
@@ -1841,12 +1911,13 @@ describe("Stage B contextual next-action tips", () => {
     tipFindMany.mockResolvedValue([
       tipRow({
         id: "share",
-        key: "shopping_basic_add",
+        key: "shopping_adv_share",
         topic: "shopping",
         listType: "shopping",
         triggerArea: "lists",
         triggerOp: "add",
-        order: 100,
+        tier: "basic",
+        order: 104,
         text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
       }),
     ]);
@@ -1882,12 +1953,13 @@ describe("Stage B contextual next-action tips", () => {
     tipFindMany.mockResolvedValue([
       tipRow({
         id: "share",
-        key: "shopping_basic_add",
+        key: "shopping_adv_share",
         topic: "shopping",
         listType: "shopping",
         triggerArea: "lists",
         triggerOp: "add",
-        order: 100,
+        tier: "basic",
+        order: 104,
         text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
       }),
     ]);
@@ -1933,13 +2005,13 @@ describe("Stage B contextual next-action tips", () => {
       }),
       tipRow({
         id: "share",
-        key: "shopping_basic_add",
+        key: "shopping_adv_share",
         topic: "shopping",
         listType: "shopping",
         triggerArea: "lists",
         triggerOp: "add",
         tier: "basic",
-        order: 100,
+        order: 104,
         text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
       }),
     ]);
@@ -1958,7 +2030,7 @@ describe("Stage B contextual next-action tips", () => {
       contextualGates: { hasHouseholdPeer: true },
       recordProgress: false,
     });
-    expect(turn.tipKeys).toEqual(["shopping_basic_add"]);
+    expect(turn.tipKeys).toEqual(["shopping_adv_share"]);
   });
 
   it("B: fallback to existing order when no complementary tip matches", async () => {
@@ -1997,12 +2069,13 @@ describe("Stage B contextual next-action tips", () => {
     tipFindMany.mockResolvedValue([
       tipRow({
         id: "share",
-        key: "shopping_basic_add",
+        key: "shopping_adv_share",
         topic: "shopping",
         listType: "shopping",
         triggerArea: "lists",
         triggerOp: "add",
-        order: 100,
+        tier: "basic",
+        order: 104,
         text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
       }),
     ]);
@@ -2021,7 +2094,7 @@ describe("Stage B contextual next-action tips", () => {
         tipExtraFacts: { item_label: "חלב" },
         contextualGates: { hasHouseholdPeer: true },
         suppressKeys: new Set([
-          "capability_opportunity:tip:shopping_basic_add",
+          "capability_opportunity:tip:shopping_adv_share",
         ]),
       }),
     ).toBe(false);
@@ -2046,12 +2119,13 @@ describe("Stage B contextual next-action tips", () => {
     tipFindMany.mockResolvedValue([
       tipRow({
         id: "share",
-        key: "shopping_basic_add",
+        key: "shopping_adv_share",
         topic: "shopping",
         listType: "shopping",
         triggerArea: "lists",
         triggerOp: "add",
-        order: 100,
+        tier: "basic",
+        order: 104,
         text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
       }),
     ]);
@@ -2077,12 +2151,13 @@ describe("Stage B contextual next-action tips", () => {
     tipFindMany.mockResolvedValue([
       tipRow({
         id: "share",
-        key: "shopping_basic_add",
+        key: "shopping_adv_share",
         topic: "shopping",
         listType: "shopping",
         triggerArea: "lists",
         triggerOp: "add",
-        order: 100,
+        tier: "basic",
+        order: 104,
         maxShows: 1,
         text: "רוצה לשתף את «{item_label}» או את רשימת הקניות עם מישהו מהבית?",
       }),

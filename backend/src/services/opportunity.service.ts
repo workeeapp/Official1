@@ -415,7 +415,7 @@ export function softTryOpportunityCapsForTipKey(
 
 /**
  * True when suppressKeys holds soft:{capability} for a Soft Try domain that
- * this tip's catalog capability belongs to (e.g. soft:share → shopping_basic_add).
+ * this tip's catalog capability belongs to (e.g. soft:share → shopping_adv_share).
  */
 export function tipBlockedBySoftTrySuppress(
   tipKey: string,
