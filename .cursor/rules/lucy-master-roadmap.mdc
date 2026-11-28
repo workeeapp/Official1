@@ -50,8 +50,9 @@ See **§7 סטטוס נוכחי** in the master roadmap and **`docs/ONGOING.md`*
 - **§6.3 Non-regression Impact & Regression Testing Discipline is permanent** (docs + this rule; 2026-11-28).
 - **G4-P0a Soft Try personalization is closed** (2026-11-28) — contextual Soft Try via `opportunity.preview`; Live 6/6; do **not** reopen without new evidence.
 - **G5-P0a Unified Proactive Slot is closed** (2026-11-28) — Soft Try↔reminder preference peer in `decidePieArbitration`; offline 58/58; Live smoke 3/3; Act non-reg 10/10; do **not** reopen without new evidence.
+- **NI-P0 Natural Voice Live is closed** (2026-11-28) — VOICE soften + scored Live gate 15/15; do **not** reopen without new evidence.
 - **שלב TQ — Testing & Quality Hardening is planned** (post-implementation, before Pilot Readiness) — do **not** start until explicitly approved; keep §6.3 focused tests on every implementation unit.
-- **No active approved implementation task.** Do **not** start NI-P0, Tips overhaul, EI-Audit, G2 P1, G5 expansion, or TQ Hardening until the user explicitly approves the next task.
-- Decision pending approval: (א) NI-P0 Voice, (ב) Tips/EI-Audit, or (ג) other — see roadmap §7.
+- **No active approved implementation task.** Do **not** start Tips overhaul, EI-Audit, G2 P1, G5 expansion, NI-B4, or TQ Hardening until the user explicitly approves the next task.
+- Decision pending approval: (א) Tips/Onboarding, (ב) EI-Audit, (ג) G5 expansion / NI-B4 / other — see roadmap §7.
 
 This rule does **not** replace `architecture.mdc`, `model-understands.mdc`, `product-roles.mdc`, or `security.mdc` — it points to the product/engineering plan those rules sit under.

@@ -112,7 +112,7 @@ Lucy צריכה:
 
 ## 3א. Natural Intelligence & Personal Assistant Experience
 
-**סטטוס:** עמוד ליבה מחייב תחת **Unified Personal Intelligence (§1.1)** — **NI-Audit / Unified Intelligence Audit / G4-P0a / G5-P0a** הושלמו (2026-11-28). יישום NI-P0 / G5 הרחבות נוספות / Tips / EI **לא מאושרים** בלי אישור מפורש. ממצאים ב־§7.
+**סטטוס:** עמוד ליבה מחייב תחת **Unified Personal Intelligence (§1.1)** — **NI-Audit / Unified Intelligence Audit / G4-P0a / G5-P0a / NI-P0** הושלמו (2026-11-28). יישום Tips / EI / G5 הרחבות / NI-B4 **לא מאושרים** בלי אישור מפורש. ממצאים ב־§7.
 
 זו יכולת מוצר מרכזית, לא ליטוש UX אופציונלי. שני מסלולים מחוברים אך נפרדים:
 
@@ -587,7 +587,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **G5-P0a סגור** (Unified Slot Soft Try↔reminder preference peer). **G4-P0a סגור**. **§6.3** בתוקף. **אין משימת יישום מאושרת הבאה** — המשך לפי אישור מוצר (NI-P0 Voice / G5 הרחבה / Tips / EI-Audit / אחר). **שלב TQ** מתוכנן אחרי מימושים / לפני Pilot — **לא להתחיל עכשיו**.
+**שער פעיל:** **NI-P0 סגור** (Natural Voice Live). **G5-P0a / G4-P0a סגורים**. **§6.3** בתוקף. **אין משימת יישום מאושרת הבאה** — המשך לפי אישור מוצר (Tips/Onboarding / EI-Audit / G5 הרחבה / אחר). **שלב TQ** מתוכנן אחרי מימושים / לפני Pilot — **לא להתחיל עכשיו**.
 
 **הושלם:**
 
@@ -599,10 +599,40 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 - **G2 Audit + G2 P0 (סגור, 2026-11-27).**
 - **NI-Audit (סגור, 2026-11-28)** — ראה §7 «NI-Audit».
 - **Unified Intelligence Audit + Roadmap alignment (סגור, 2026-11-28)** — ראה §7 «Unified Intelligence Audit».
-- **Act-first regression Live (סגור כראיות, 2026-11-28)** — ראה §7 «Act-first»; suite commit `c92a7da`; **re-verified 10/10 אחרי G4-P0a**.
+- **Act-first regression Live (סגור כראיות, 2026-11-28)** — ראה §7 «Act-first»; suite commit `c92a7da`; **re-verified 10/10 אחרי G4-P0a / G5-P0a / NI-P0**.
 - **§6.3 Non-regression Impact & Regression Testing Discipline (סגור כתיעוד/כללים, 2026-11-28)** — docs + always-apply rule בלבד.
 - **G4-P0a Soft Try personalization (סגור, 2026-11-28)** — ראה §7 «G4-P0a».
 - **G5-P0a Unified Proactive Slot (סגור, 2026-11-28)** — ראה §7 «G5-P0a».
+- **NI-P0 Natural Voice Live (סגור, 2026-11-28)** — ראה §7 «NI-P0».
+
+### NI-P0 — Natural Voice Live (2026-11-28)
+
+**משימה מאושרת:** NI-P0 — Soften VOICE + Live scored gate לטבעיות/עקביות/המשכיות בעברית. אין מנוע Voice חדש; אין G5/Tips/EI; מבוסס ממצאי NI-Audit (NI-A1) בלי Audit מחדש.
+
+**ממצא מקדים (NI-Audit):** VOICE ב-`LLM.config.json` §6 קיים; ad-hoc QA הראה greet uniqueness חלקי + thanks sticky «בשמחה»; חסר שערי Live מדורג production-path.
+
+**יישום (prompt-only + eval):**
+- `LLM.config.json` VOICE: FORBIDDEN stock «בשמחה» / «טוב לשמוע ממך»; גם «איך אפשר לעזור?» ברשימת help-closers אסורים.
+- קריטריונים: `backend/src/eval/ni-p0-voice-criteria.ts` — hard fails (empty / help-closer / unexpected mutate / length / relevance / context / shopping persist / catalog dump) + diversity floors (nearUnique ≥2/5; stockRate ≤0.6).
+- Live: `ni-p0-voice-naturalness.live-sendchat.eval-db.test.ts` — greet×5, thanks×5, share×2, practical×1, continuity×2.
+- Offline: `ni-p0-voice-criteria.offline.test.ts` + `prompt-voice-alignment` NI-P0 asserts.
+
+**ראיות:**
+
+| Suite | Result |
+|-------|--------|
+| Live NI-P0 scored gate | **15/15** hardOk; diversityOk (greet near 4/5; thanks near 3/5, stockRate 0.6 ceiling) |
+| Offline criteria + prompt-voice | **16/16** |
+| Offline G5 PIE/Soft Try | **53/53** (pie 39 + soft-try-pie 14) |
+| Offline G4 opportunity | **30/30** |
+| Privacy `filing-ambient-privacy` eval-db | **4/4** |
+| Act `shopping-intent-persist` | **10/10** |
+
+Report: `backend/scripts/.tmp-ni-p0-voice-naturalness-live.json`
+
+**לא הורץ / לא הוכח:** WhatsApp E2E; voice-naturalness model-eval suite המלא (opt-in הישן); NI-B4 סוויטת תרחישים 1–10 המאוחדת; ביטול מוחלט של «בשמחה» (עדיין עד 3/5 ברף); שאלת לשון פנייה אחרי shopping כחלק מ-Voice; Live G4/G5 מלא מחדש (רק offline + Act); Push/Deploy.
+
+**לא בוצע:** מנוע Voice חדש; שינוי PIE/Soft Try/Act מעבר ל-prompt VOICE.
 
 ### G5-P0a — Unified Proactive Slot (2026-11-28)
 
@@ -623,7 +653,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 | Live G5 slot smoke | **3/3** |
 | `shopping-intent-persist` | **10/10** |
 
-**לא הורץ:** NI-P0; TQ; WhatsApp E2E; G5 הרחבה ל־EI/Discovery מעבר ל־FI הקיים; Live proactive Soft Try-vs-reminder (ראיה עיקרית offline — Live Soft Try על timed task רגיש־מודל).
+**לא הורץ (ב־G5-P0a):** TQ; WhatsApp E2E; G5 הרחבה ל־EI/Discovery מעבר ל־FI הקיים; Live proactive Soft Try-vs-reminder (ראיה עיקרית offline — Live Soft Try על timed task רגיש־מודל). **NI-P0** בוצע ביחידה נפרדת אחרי G5.
 
 **לא בוצע:** Push / Deploy.
 
@@ -738,17 +768,17 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 
 | ID | פער | חומרה | שכבה מומלצת |
 |----|-----|--------|-------------|
-| NI-A1 | אין Live gate מדורג לטבעיות שיחה (§3א A) | בינוני–גבוה | Prompt VOICE + Live eval suite |
+| NI-A1 | ~~אין Live gate מדורג לטבעיות שיחה~~ → **נסגר NI-P0** | — | שמור `ni-p0-voice-naturalness` |
 | NI-B1 | Soft Try לא מותאם להקשר אישי ב-Live | גבוה | G4 / prompts PERSONAL CONTEXT |
 | NI-B2 | הצעות רשימה בפרוזה במקום Soft Try/PIE | גבוה | Model channel split (+ G5 arbitration) |
 | NI-B3 | תחרות post-save reminder מול Soft Try | בינוני | G5 Unified Slot |
 | NI-B4 | סוויטת NI מאוחדת (תרחישים 1–10) חסרה | בינוני | Evals |
 
-#### המלצות (לא מאושרות ליישום)
+#### המלצות (סטטוס)
 
-- **NI-P0 (מועמד):** Soften VOICE regressions + Live suite לברכות/תודות/שיתוף/מעקב (מדדי טבעיות); בלי מנוע חדש.
-- **G4 (מועמד מקביל/אחרי):** Soft Try personalization על ESD+HELP_MEMORY אחרי mutate — Live עם הקשרים שונים; CHANNEL SPLIT נאכף (preview לא ב-response).
-- **G5:** Unified slot — Soft Try / tips / reminder bubble.
+- **NI-P0:** **סגור** (2026-11-28) — Soften VOICE + Live scored gate; בלי מנוע חדש.
+- **G4-P0a / G5-P0a:** **סגורים**.
+- **NI-B4 / Tips / EI:** מועמדים נפרדים — לא מאושרים.
 - **לא:** recommendation engine, profile table, server pattern detector, persona production logic.
 
 #### תלויות
@@ -895,7 +925,7 @@ Speaker (web / WhatsApp webhook)
 | Soft Try personalization by ESD | **partial / unverified as success** | P1.7: לא הודגם | NI-B1 |
 | List/workflow offer via Soft Try channel | **partial / broken vs contract** | P1.7 prose offers in `response` | NI-B2; STRUCTURED LIST OFFER עדיין `responses` |
 | Soft Try vs post-save reminder slot | **partial** | P1.7 Common/A7 | NI-B3 → G5 |
-| Voice naturalness scored gate | **unverified** | ad-hoc voice QA only | NI-A1 |
+| Voice naturalness scored gate | **working** (NI-P0 gate) | Live `ni-p0-voice-naturalness` 15/15 | NI-A1 closed; thanks stock still ≤60% |
 | Tips as supporting channel | **working** (plumbing) | P1.6 | Overhaul לא מאושר |
 | External Intelligence breadth | **partial** | domains קיימים; EI-Audit חסר | |
 | Parallel recommendation engine | **absent (correct)** | source | אין לבנות |
@@ -914,7 +944,7 @@ Speaker (web / WhatsApp webhook)
 | UPI-B1 | Soft Try לא אישי מספיק | שיפוט מודל + תחרות משבצת; PERSONAL CONTEXT חלקי | prompts + ESD/HELP_MEMORY (G4 מותאם) |
 | UPI-B2 | הצעת רשימה מחוץ ל-Soft Try | STRUCTURED LIST OFFER ב-`responses` | channel split → `opportunity.preview` |
 | UPI-B3 | Soft Try מול reminder bubble | PIE לא מאחד את כל הערוצים | G5 |
-| UPI-A1 | טבעיות שיחה | VOICE בלי Live scored gate | NI-P0 |
+| UPI-A1 | טבעיות שיחה | ~~VOICE בלי Live scored gate~~ → **נסגר NI-P0** | שמור שערי Live; הרחבת NI-B4 נפרדת |
 | UPI-X1 | EI לא ממופה מקצה לקצה | חסר EI-Audit | EI-Audit אחרי UPI gate |
 
 אין צורך במנוע המלצות / פרופיל / זיכרון מקביל — אותה מסקנת NI-Audit.
@@ -924,8 +954,8 @@ Speaker (web / WhatsApp webhook)
 1. **Gate מוצר:** לאשר היקף יישום אחרי Audit זה (G4 מותאם / NI-P0 / רגרסיית Act-first).  
 2. **Act-first non-regression (§2.1):** Live persist לקניות/משימות/תזכורות/תיוק לפני או כחלק מכל Soft Try work — חובה.  
 3. **G4 מותאם (מועמד):** Soft Try personalization + channel split; **גדר מפורשת** ש-B-IMPLICIT-SAVE קניות לא הופך ל-Soft Try; שמירת WIP קיים לסקירה.  
-4. **NI-P0 Voice (מועמד מקביל/אחרי):** שערי טבעיות.  
-5. **G5** Unified Slot.  
+4. **NI-P0 Voice** — **סגור** (2026-11-28).  
+5. **G5-P0a** — **סגור**; הרחבת slot (EI/Discovery) נשארת מועמדת.  
 6. Tips/Onboarding → **EI-Audit**.  
 7. **שלב TQ — Testing & Quality Hardening** (אחרי מימושים; תחילה Audit תשתיות־בדיקה, אז סשן מקיף מאושר) → **Pilot Readiness**.
 
@@ -945,8 +975,8 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 
 ### רצף מוצע הבא (לא מאושר — ממתינים לאישור מפורש)
 
-1. **G6 / G1 / G2 / NI-Audit / Unified Intelligence / G4-P0a / G5-P0a / Act-first / §6.3** — הושלמו כמצוין ב־§7.  
-2. **מועמד יישום הבא (לא מאושר):** NI-P0 Voice **או** Tips/Onboarding **או** EI-Audit **או** G5 הרחבה (EI/Discovery ב־slot) — לפי אישור מוצר.  
+1. **G6 / G1 / G2 / NI-Audit / Unified Intelligence / G4-P0a / G5-P0a / NI-P0 / Act-first / §6.3** — הושלמו כמצוין ב־§7.  
+2. **מועמד יישום הבא (לא מאושר):** Tips/Onboarding **או** EI-Audit **או** G5 הרחבה (EI/Discovery ב־slot) **או** NI-B4 הרחבת תרחישי Voice — לפי אישור מוצר.  
 3. המשך מסלולי מימוש מתוכננים לפי תלויות (Tips → EI → …) עם §6.3 בכל יחידה.  
 4. **שלב TQ — Testing & Quality Hardening** (מתוכנן; לא עכשיו): אחרי מימושים → Audit תשתיות־בדיקה → סשן מקיף מאושר → **Pilot Readiness**.
 
@@ -980,11 +1010,11 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - G1 P0 + G2 P0 סגרו תיוק soft signals ומשמעת update/dedup ברמת prompt+Live שנבדק; G2 P1 backend רק עם ראיה חדשה.
 - Soft Try ↔ reminder ב־PIE (**G5-P0a סגור**) — preference peer; הרחבות EI/Discovery ל־slot נשארות פתוחות.
 - Soft Try personalization (**G4-P0a סגור**) — הודגם Live עם ≥2 הקשרים + channel split.
-- Natural conversation Live gate חסר → **NI-P0 Voice** (מועמד; לא מאושר).
+- Natural conversation Live gate (**NI-P0 סגור**) — שערי greet/thanks/share/practical/continuity; thanks stock עדיין ברף 60%.
 - Common Probe זהה בין הקשרים — אין לדרוש הבדל מלאכותי; Soft Try מותאם כשיש ESD שונה **הוכח ב־G4-P0a**.
-- **Act-first Live עבר** (`shopping-intent-persist` 10/10) — גם כ־Non-regression אחרי G4-P0a.
+- **Act-first Live עבר** (`shopping-intent-persist` 10/10) — גם כ־Non-regression אחרי G4/G5/NI-P0.
 - External Intelligence: חסר EI-Audit שימוש מלא.
-- NI-Audit + Unified Intelligence Audit סגורים; **יישום NI-P0 / G5 לא מאושר**.
+- NI-Audit + Unified Intelligence Audit סגורים; **G5-P0a / NI-P0 סגורים**; הרחבות Tips/EI/G5/NI-B4 לא מאושרות.
 - **Testing & Quality Hardening (שלב TQ)** מתוכנן אחרי מימושים — עדיין לא Audit תשתיות ולא סשן מקיף; Test Studio לא בבנייה כעת.
 
 ---

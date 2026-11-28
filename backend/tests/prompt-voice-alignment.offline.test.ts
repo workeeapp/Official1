@@ -58,6 +58,16 @@ describe("P2: one rule for warmth, emoji and list names", () => {
     );
   });
 
+  it("NI-P0: VOICE forbids sticky stock thanks/greet defaults", () => {
+    expect(instructions).toContain(
+      "FORBIDDEN defaulting every thanks to the same stock «בשמחה»",
+    );
+    expect(instructions).toContain(
+      "FORBIDDEN defaulting every greeting to the same stock «טוב לשמוע ממך»",
+    );
+    expect(instructions).toContain("איך אפשר לעזור?");
+  });
+
   it("a save confirmation names the item; the list only when it adds clarity", () => {
     expect(instructions).not.toContain("name the item + list");
     expect(instructions).toContain("name the item, and its list when that adds clarity (VOICE)");
