@@ -75,6 +75,7 @@
     "    \"market\": null,",
     "    \"mashov\": null,",
     "    \"smartschool\": null,",
+    "    \"web_lookup\": null,",
     "    \"tips\": null",
     "  }",
     "}",
@@ -1774,6 +1775,48 @@
                 },
                 "required": [
                   "origin"
+                ]
+              },
+              "web_lookup": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "Fast same-turn web grounding («שעות פתיחה» / «מה בקולנוע הערב» / עובדה חיצונית קצרה). Server runs hosted web_search + ExternalDataCache and replaces/appends response — FORBIDDEN inventing facts when empty/unverified. null when not a grounding ask. Places → metadata.places. Shabbat/holiday/Hebrew calendar → metadata.jewish (NOT web_lookup). Multi-step research/login/booking → metadata.missions.create (NOT web_lookup). Ongoing «תעדכני אותי כש…» → web_monitor reminder (NOT web_lookup alone).",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "What to look up this turn (Hebrew or English)."
+                  },
+                  "canonical_query": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Self-contained normalized query when the spoken follow-up is anaphoric («ומתי הם סוגרים?» → standalone fact query). Prefer over query when set."
+                  },
+                  "cache_scope": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "global",
+                      "user",
+                      "none",
+                      null
+                    ],
+                    "description": "global=shared public fact; user=depends on this speaker/context/location (server keys by authenticated userId); none=ephemeral. Server enforces — never invent user ids."
+                  },
+                  "force_refresh": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ],
+                    "description": "true when they ask to re-check («תבדקי מחדש») — bypass ExternalDataCache."
+                  }
+                },
+                "required": [
+                  "query"
                 ]
               },
               "flights": {

@@ -112,7 +112,7 @@ Lucy צריכה:
 
 ## 3א. Natural Intelligence & Personal Assistant Experience
 
-**סטטוס:** עמוד ליבה מחייב תחת **Unified Personal Intelligence (§1.1)** — **NI-Audit / Unified Intelligence Audit / G4-P0a / G5-P0a / NI-P0** הושלמו (2026-11-28). יישום Tips / EI / G5 הרחבות / NI-B4 **לא מאושרים** בלי אישור מפורש. ממצאים ב־§7.
+**סטטוס:** עמוד ליבה מחייב תחת **Unified Personal Intelligence (§1.1)** — **NI-Audit / Unified Intelligence Audit / G4-P0a / G5-P0a / NI-P0 / EI-Audit / EI-P0** הושלמו (2026-11-28). יישום Tips / **EI-Pilot** / G5 הרחבות / NI-B4 **לא מאושרים** בלי אישור מפורש. ממצאים ב־§7.
 
 זו יכולת מוצר מרכזית, לא ליטוש UX אופציונלי. שני מסלולים מחוברים אך נפרדים:
 
@@ -160,7 +160,7 @@ Lucy צריכה לזהות צרכים מעשיים ודפוסים חוזרים �
 
 ## 4. External Intelligence & Connected Information
 
-**סטטוס בתוכנית:** עמוד ליבה מחייב של המוצר — **מתועד וממוקם בתוכנית האב**. אין ליישם הרחבות חדשות במסגרת עדכון תיעוד זה. P1.7 **נסגר**; Audit מלא של מקורות חיצוניים הוא משימה מתוכננת **אחרי** אישור מפורש למשימה הבאה בתוכנית, ולא מתחיל מעצמו.
+**סטטוס בתוכנית:** עמוד ליבה מחייב של המוצר. **EI-Audit (read-only) סגור 2026-11-28** — ראה §7 «EI-Audit». אין ליישם EI-P0 / APIs חדשים בלי אישור מוצר מפורש.
 
 Lucy חייבת להבין ולהשתמש במידע מעבר למה שהמשתמש אומר במפורש ומעבר למסד הנתונים הפנימי — בלי לבנות תשתית מקבילה ובלי להחליף את מה שכבר קיים.
 
@@ -218,19 +218,13 @@ Lucy חייבת להבין ולהשתמש במידע מעבר למה שהמשת�
 | Sports (registry) | דוגמה בלבד | UWM / External Lookup `sports` | `example_only` / לא feed חי מוצר |
 | Google Calendar OAuth | — | לא נמצא כאינטגרציית Production | העדפת «יומן Google» בשיחות = העדפת משתמש/תיוק, לא API מחובר |
 
-**מה עדיין דורש Audit נפרד (משימה מתוכננת, לא התחילה):**
-
-- מיפוי שימוש בפועל (live vs underused) לכל domain.
-- איכות חשיפה ב-Prompt / capability familiarity / Tips.
-- פערי freshness, provenance, וכיסוי שגיאות מול חוויית משתמש.
-- אילו חיבורים חדשים (לוח שנה אישי, מוצרים, נסיעות עסקיות…) מוצדקים בערך — רק אחרי מיצוי הקיים.
-- מדיניות שמירת מסקנות מרשת/API בזיכרון (מקור + זמניות).
+**EI-Audit (2026-11-28) — סגור כראיות קוד/בדיקות; לא יישום.** ממצאים מפורטים ב־§7 «EI-Audit». בקצרה: תשתית live domains / web_lookup / UWM / Compose / Cache **קיימת ומחוברת** בנתיב `sendChatMessage`; הפער העיקרי הוא **בחירת מודל + הוכחת Live** (ולא מנוע חדש), פער schema ל־`web_lookup`, ואין auto-persist של עובדות חיצוניות ל־ESD.
 
 ### 4.5 אסטרטגיית הרחבה בשלבים
 
-1. **EI-Audit (חובה לפני Build חדש):** מיפוי מלא של מקורות, פעולות, חשיפה למודל, cache/הרשאות, underuse, ופערים.  
-2. **EI-Use-what-we-have:** שיפור בחירה/שילוב של מקורות קיימים בשיחה, ב-Discovery וביצוע מעשי — בלי APIs חדשים.  
-3. **EI-Pilot-minimum:** חבילת מינימום לפיילוט (ראה §4.6) על גבי הקיים + בדיקות Live.  
+1. **EI-Audit** — **סגור** (2026-11-28, read-only).  
+2. **EI-Use-what-we-have / EI-P0** — **סגור** (2026-11-28).  
+3. **EI-Pilot-minimum (מועמד):** חבילת מינימום לפיילוט (ראה §4.6) על גבי הקיים + בדיקות Live רחבות יותר.  
 4. **EI-Expand-later:** מקורות חדשים לפי ערך (לוח שנה אישי מחובר, מוצרים, נסיעות, מחקר רשת עמוק יותר, sports חי אמיתי, וכו׳) — אחרי פיילוט / הוכחת פער.
 
 אין לממש את כל האינטגרציות עכשיו.
@@ -587,7 +581,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **NI-P0 סגור** (Natural Voice Live). **G5-P0a / G4-P0a סגורים**. **§6.3** בתוקף. **אין משימת יישום מאושרת הבאה** — המשך לפי אישור מוצר (Tips/Onboarding / EI-Audit / G5 הרחבה / אחר). **שלב TQ** מתוכנן אחרי מימושים / לפני Pilot — **לא להתחיל עכשיו**.
+**שער פעיל:** **EI-P0 סגור** (Use-what-we-have). **EI-Audit / NI-P0 / G5-P0a / G4-P0a סגורים**. **§6.3** בתוקף. **אין משימת יישום מאושרת הבאה** — המשך לפי אישור מוצר (Tips/Onboarding / EI-Pilot / G5 הרחבה / אחר). **שלב TQ** מתוכנן אחרי מימושים / לפני Pilot — **לא להתחיל עכשיו**.
 
 **הושלם:**
 
@@ -599,11 +593,112 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 - **G2 Audit + G2 P0 (סגור, 2026-11-27).**
 - **NI-Audit (סגור, 2026-11-28)** — ראה §7 «NI-Audit».
 - **Unified Intelligence Audit + Roadmap alignment (סגור, 2026-11-28)** — ראה §7 «Unified Intelligence Audit».
-- **Act-first regression Live (סגור כראיות, 2026-11-28)** — ראה §7 «Act-first»; suite commit `c92a7da`; **re-verified 10/10 אחרי G4-P0a / G5-P0a / NI-P0**.
+- **Act-first regression Live (סגור כראיות, 2026-11-28)** — ראה §7 «Act-first»; suite commit `c92a7da`; **re-verified 10/10 אחרי G4/G5/NI-P0/EI-P0**.
 - **§6.3 Non-regression Impact & Regression Testing Discipline (סגור כתיעוד/כללים, 2026-11-28)** — docs + always-apply rule בלבד.
 - **G4-P0a Soft Try personalization (סגור, 2026-11-28)** — ראה §7 «G4-P0a».
 - **G5-P0a Unified Proactive Slot (סגור, 2026-11-28)** — ראה §7 «G5-P0a».
 - **NI-P0 Natural Voice Live (סגור, 2026-11-28)** — ראה §7 «NI-P0».
+- **EI-Audit (סגור, 2026-11-28)** — ראה §7 «EI-Audit».
+- **EI-P0 Use-what-we-have (סגור, 2026-11-28)** — ראה §7 «EI-P0».
+
+### EI-P0 — Use-what-we-have (2026-11-28)
+
+**משימה מאושרת:** EI-A2 schema `web_lookup` + EI-A1 Live scored gate (weather / web_lookup / ESD-place). אין APIs חדשים; אין Calendar/Sports/Retrieval/Missions.
+
+**יישום:**
+- `LLM.action.json`: שדה `web_lookup` (+ skeleton) — יישור ל־`parseWebLookupAction` הקיים.
+- Live: `ei-p0-use-what-we-have.live-sendchat.eval-db.test.ts` — בחירת מודל → ACTION → provider → spoken.
+- Prompt soften **אחרי** כשל Live: FORBIDDEN עובדה חיצונית מתשובת זיכרון בלי `web_lookup` (`chat.service` WEB_LOOKUP + `LLM.config` Live asks).
+
+**ראיות:**
+
+| Suite | Result |
+|-------|--------|
+| Live EI-P0 scored gate | **3/3** (weather Tel-Aviv; web_lookup Japan capital + sources; ESD המשרד weather) |
+| Offline schema + criteria | **5/5** |
+| Offline G5 PIE / Soft Try | **53/53** |
+| Offline G4 opportunity | **30/30** |
+| Offline NI-P0 criteria + prompt-voice | **16/16** |
+| Privacy ambient eval-db | **4/4** |
+| Act `shopping-intent-persist` | **10/10** |
+
+Report: `backend/scripts/.tmp-ei-p0-use-what-we-have-live.json`
+
+**לא הורץ / לא הוכח:** Live G4/G5 מלא; WhatsApp E2E; market/places/routes/flights/mashov Live-מודל; EI-Pilot pack; auto-persist חיצוני→ESD (נכון שנאסר); Cache HIT ל־ESD weather (HTTP coords הוכח בריצה קודמת; ריצה זו cache).
+
+**לא בוצע:** Push / Deploy.
+
+### EI-Audit — External Intelligence & Connected Information (2026-11-28)
+
+**משימה מאושרת:** Audit read-only לפי §4. אין שינוי קוד/Prompt/Schema; אין מנוע חדש; אין Push/Deploy/Commit של יישום.
+
+**שיטת ראיה:** מיפוי קוד (`chat.service` live block, `LLM.action.json` / prompts, domain services, External Lookup/Cache, UWM, Compose) + סיווג בדיקות offline / eval-db (stub LLM + real provider) / Live LLM. **לא** נמדדו שיעורי שימוש בפרודקשן.
+
+#### מסלול Production (דפוס משותף)
+
+```text
+Model → metadata.<domain|web_lookup|missions|compose_condition>
+  → chat.service post-apply (~5710+)
+  → resolve*Reply / resolveInlineWebLookup / pollWebMonitor
+  → applyLiveDomainReply (spoken bubbles; replace או append)
+```
+
+המודל מחליט מתי נחוץ מידע חיצוני (prompts LIVE CAPABILITY GATE / WEB_LOOKUP / WEB MONITOR). השרת **לא** מפרש NL לזיהוי צורך; רק מבצע שדות מובנים. אורחים (`guestSpeaker`): live domains / web_lookup מדוללים ל־null בשרת.
+
+#### סיווג ממצאים
+
+| סיווג | פריטים |
+|-------|--------|
+| **קיים ומוכח** (engine E2E / offline) | Weather (Open-Meteo), Market/FX, Places*, Jewish/@hebcal, Routes (Google+GTFS+SIRI), Flights*, Mashov*, SmartSchool*, ExternalDataCache + quotas, Compose watches לדומיינים אלה, `saved_data`/`git_log` compose, guest gate ל־live | 
+| **קיים ומחובר מקצה לקצה בקוד** | אותו סט + `web_lookup` (parser + `resolveInlineWebLookup` + cache) + UWM/`web_monitor` + Missions `web.search` |
+| **קיים אך לא מחובר מקצה לקצה / חלקי** | `web_lookup` **חסר מ־`LLM.action.json` schema** (עובד דרך prompt + `parseWebLookupAction` בלבד); Sports/`sports_match` (`liveRefresh:false`, `example_only`); Google Calendar OAuth — אין; auto-persist עובדות חיצוניות → ESD/HELP_MEMORY — אין |
+| **קיים אך לא הוכח Live-מודל** | בחירת מודל ל־weather/market/places/jewish/routes/flights/mashov/smartschool/`web_lookup` ב־`*.live-sendchat` (רוב ה־sendChat E2E = **stub LLM** + provider אמיתי). Live-מודל קיים בעיקר ל־UWM/web_monitor + watch-trigger |
+| **חסר** | שערי Live מדורגים לבחירת מקור נכון + חזרת עובדות בשיחה; provenance/שמירת מסקנות חיצוניות בזיכרון; מדידת underuse בפרוד; Calendar OAuth; sports feed חי; מנוע Retrieval מקביל (נכון שחסר) |
+
+\*תלוי מפתחות/תיוקי סוד בסביבה — הנתיב בקוד מלא.
+
+#### ESD / HELP_MEMORY / הקשר אישי
+
+| כיוון | מצב |
+|-------|-----|
+| ESD → fetch | **עובד:** מיקום מתיוקים/רשימות/אנשי קשר (`resolveActionLocation`); סודות Mashov/SmartSchool מ־filings בלבד |
+| External → ESD | **לא אוטומטי:** תשובה מדוברת (+ cache/watch state); שמירה רק אם המודל פולט Act נפרד |
+| HELP_MEMORY | familiarity ל־`weather_live` / `web_lookup` / `uwm_web_monitor` וכו׳ — **לא** אחסון ציטוטי API |
+
+#### בדיקות — מה קיים / מה חסר
+
+| סוג | קיים | חסר ל־EI |
+|-----|------|----------|
+| Offline/unit | domain `*.test.ts`, `live-domain-orchestration`, compose/UWM/cache | — |
+| eval-db stub-LLM + real provider | `weather/market/places/jewish/routes/flights-*-sendchat-e2e`, wave1 external-lookup, GTFS/SIRI, uwm-* | — |
+| Live LLM production-path | UWM/web_monitor commitment, watch-trigger, uwm bootstrap | **pack בחירת domain + web_lookup + ESD-bound weather/places** |
+| WhatsApp Graph E2E לכל domain | — | לא נדרש ליחידת P0; חסר לפיילוט רחב |
+
+#### סיכוני Non-regression (§6.3) ליחידת EI עתידית
+
+| יכולת | סיכון | שער מומלץ |
+|-------|--------|-----------|
+| Act (קניות/משימות) | live ask / web_lookup גונב תור mutate; המצאת עובדות במקום ACTION | `shopping-intent-persist` |
+| G4 Soft Try | הצעת Soft Try בתוך תור live שמוחלף בשרת; קטלוג APIs ב־Soft Try | opportunity offline + G4 smoke אם נוגעים ב־preview |
+| G5 PIE | UWM/watch fire מתחרה במשבצת; שינוי compose_condition | pie-arbitration offline |
+| Privacy G6 | דליפת Mashov/filings בין speakers; web_lookup `user` scope | ambient privacy eval-db; לא לפתוח secrets ב־ACTION |
+| NI-P0 Voice | בועות עובדות מנועיות «תבניתיות»; help-closers אחרי live | ni-p0 criteria offline; לא לשבור VOICE anti-stock |
+
+#### פערים (חומרה) + שכבה
+
+| ID | פער | חומרה | שכבה |
+|----|-----|--------|------|
+| EI-A1 | ~~אין Live gate לבחירת מקור~~ → **נסגר EI-P0** (weather/web_lookup/ESD) | — | שמור `ei-p0-use-what-we-have` |
+| EI-A2 | ~~`web_lookup` מחוץ ל־schema~~ → **נסגר EI-P0** | — | `LLM.action.json` |
+| EI-A3 | Underuse / איכות בחירה בשיחה רגילה לא נמדדו בפרוד | בינוני | EI-Pilot / מדידה |
+| EI-B1 | אין שמירת מסקנות חיצוניות עם מקור/זמניות ב־ESD | בינוני (מדיניות) | Model filing אחרי אישור — לא מנוע חדש |
+| EI-X1 | Calendar OAuth / sports חי / מחקר סוכן כללי | נמוך לפיילוט | EI-Expand-later בלבד |
+
+#### המלצה — יחידת המימוש הקטנה ביותר בעלת ערך גבוה
+
+**EI-P0 — Use-what-we-have:** **סגור** (2026-11-28) — ראה §7 «EI-P0».
+
+**מועמד הבא (לא מאושר):** EI-Pilot-minimum (§4.6) **או** Tips/Onboarding **או** G5 הרחבה.
 
 ### NI-P0 — Natural Voice Live (2026-11-28)
 
@@ -927,7 +1022,7 @@ Speaker (web / WhatsApp webhook)
 | Soft Try vs post-save reminder slot | **partial** | P1.7 Common/A7 | NI-B3 → G5 |
 | Voice naturalness scored gate | **working** (NI-P0 gate) | Live `ni-p0-voice-naturalness` 15/15 | NI-A1 closed; thanks stock still ≤60% |
 | Tips as supporting channel | **working** (plumbing) | P1.6 | Overhaul לא מאושר |
-| External Intelligence breadth | **partial** | domains קיימים; EI-Audit חסר | |
+| External Intelligence breadth | **partial→improving** | EI-Audit + EI-P0 Live 3/3 | EI-Pilot לרחבה; A1/A2 נסגרו לליבה |
 | Parallel recommendation engine | **absent (correct)** | source | אין לבנות |
 
 #### 3) דוגמאות הצלחה / כשל (תצפיות קיימות)
@@ -945,7 +1040,7 @@ Speaker (web / WhatsApp webhook)
 | UPI-B2 | הצעת רשימה מחוץ ל-Soft Try | STRUCTURED LIST OFFER ב-`responses` | channel split → `opportunity.preview` |
 | UPI-B3 | Soft Try מול reminder bubble | PIE לא מאחד את כל הערוצים | G5 |
 | UPI-A1 | טבעיות שיחה | ~~VOICE בלי Live scored gate~~ → **נסגר NI-P0** | שמור שערי Live; הרחבת NI-B4 נפרדת |
-| UPI-X1 | EI לא ממופה מקצה לקצה | חסר EI-Audit | EI-Audit אחרי UPI gate |
+| UPI-X1 | EI לא ממופה מקצה לקצה | ~~Audit~~ + ~~EI-P0 ליבה~~ | EI-Pilot / underuse מדידה |
 
 אין צורך במנוע המלצות / פרופיל / זיכרון מקביל — אותה מסקנת NI-Audit.
 
@@ -976,8 +1071,8 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 ### רצף מוצע הבא (לא מאושר — ממתינים לאישור מפורש)
 
 1. **G6 / G1 / G2 / NI-Audit / Unified Intelligence / G4-P0a / G5-P0a / NI-P0 / Act-first / §6.3** — הושלמו כמצוין ב־§7.  
-2. **מועמד יישום הבא (לא מאושר):** Tips/Onboarding **או** EI-Audit **או** G5 הרחבה (EI/Discovery ב־slot) **או** NI-B4 הרחבת תרחישי Voice — לפי אישור מוצר.  
-3. המשך מסלולי מימוש מתוכננים לפי תלויות (Tips → EI → …) עם §6.3 בכל יחידה.  
+2. **מועמד יישום הבא (לא מאושר):** Tips/Onboarding **או** **EI-Pilot-minimum** **או** G5 הרחבה **או** NI-B4 — לפי אישור מוצר.  
+3. המשך מסלולי מימוש מתוכננים לפי תלויות (§4.5 EI-Pilot → …) עם §6.3 בכל יחידה.  
 4. **שלב TQ — Testing & Quality Hardening** (מתוכנן; לא עכשיו): אחרי מימושים → Audit תשתיות־בדיקה → סשן מקיף מאושר → **Pilot Readiness**.
 
 התוכנית מצטברת תחת **Unified Personal Intelligence (§1.1)** — Natural Intelligence / Memory / Soft Try / Tips / Slot / EI הם פנים של אותה מטרה, לא תוכניות מתחרות. Testing & Quality הוא שער איכות לפני פיילוט — לא מנוע מקביל ולא תחליף ל־§6.3 השוטף.
@@ -1013,8 +1108,8 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - Natural conversation Live gate (**NI-P0 סגור**) — שערי greet/thanks/share/practical/continuity; thanks stock עדיין ברף 60%.
 - Common Probe זהה בין הקשרים — אין לדרוש הבדל מלאכותי; Soft Try מותאם כשיש ESD שונה **הוכח ב־G4-P0a**.
 - **Act-first Live עבר** (`shopping-intent-persist` 10/10) — גם כ־Non-regression אחרי G4/G5/NI-P0.
-- External Intelligence: חסר EI-Audit שימוש מלא.
-- NI-Audit + Unified Intelligence Audit סגורים; **G5-P0a / NI-P0 סגורים**; הרחבות Tips/EI/G5/NI-B4 לא מאושרות.
+- External Intelligence: **EI-Audit + EI-P0 סגורים**; EI-Pilot / underuse מדידה / Calendar עדיין פתוחים.
+- NI-Audit + Unified Intelligence Audit + EI-Audit סגורים; **G5-P0a / NI-P0 / EI-P0 סגורים**; הרחבות Tips/EI-Pilot/G5/NI-B4 לא מאושרות.
 - **Testing & Quality Hardening (שלב TQ)** מתוכנן אחרי מימושים — עדיין לא Audit תשתיות ולא סשן מקיף; Test Studio לא בבנייה כעת.
 
 ---
