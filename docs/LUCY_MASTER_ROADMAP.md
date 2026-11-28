@@ -3,7 +3,7 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-28 (planned milestone: Lucy Testing & Quality Hardening — docs only; post-implementation)  
+**עדכון אחרון:** 2026-11-28 (G5-P0a Unified Proactive Slot — Soft Try↔reminder preference peer)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -112,7 +112,7 @@ Lucy צריכה:
 
 ## 3א. Natural Intelligence & Personal Assistant Experience
 
-**סטטוס:** עמוד ליבה מחייב תחת **Unified Personal Intelligence (§1.1)** — **NI-Audit הושלם (read-only, 2026-11-28)**; **Unified Intelligence Audit הושלם (2026-11-28)**; **G4-P0a Soft Try personalization הושלם (2026-11-28)**. יישום NI-P0 / G5 **לא מאושר**. ממצאים ב־§7.
+**סטטוס:** עמוד ליבה מחייב תחת **Unified Personal Intelligence (§1.1)** — **NI-Audit / Unified Intelligence Audit / G4-P0a / G5-P0a** הושלמו (2026-11-28). יישום NI-P0 / G5 הרחבות נוספות / Tips / EI **לא מאושרים** בלי אישור מפורש. ממצאים ב־§7.
 
 זו יכולת מוצר מרכזית, לא ליטוש UX אופציונלי. שני מסלולים מחוברים אך נפרדים:
 
@@ -587,7 +587,7 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **G4-P0a סגור**. **§6.3** בתוקף. **אין משימת יישום מאושרת הבאה** — המשך מימוש לפי אישור מוצר (NI-P0 Voice / G5 / Tips / EI-Audit / אחר). **שלב TQ (Testing & Quality Hardening)** מתוכנן **אחרי** מסלולי המימוש ולפני סגירת Pilot Readiness — **לא להתחיל עכשיו** (גם לא Audit תשתיות־בדיקה / Test Studio) בלי אישור מפורש נפרד.
+**שער פעיל:** **G5-P0a סגור** (Unified Slot Soft Try↔reminder preference peer). **G4-P0a סגור**. **§6.3** בתוקף. **אין משימת יישום מאושרת הבאה** — המשך לפי אישור מוצר (NI-P0 Voice / G5 הרחבה / Tips / EI-Audit / אחר). **שלב TQ** מתוכנן אחרי מימושים / לפני Pilot — **לא להתחיל עכשיו**.
 
 **הושלם:**
 
@@ -602,6 +602,30 @@ Tips הם כלי בתוך Continuous Onboarding, לא מערכת המלצות נ
 - **Act-first regression Live (סגור כראיות, 2026-11-28)** — ראה §7 «Act-first»; suite commit `c92a7da`; **re-verified 10/10 אחרי G4-P0a**.
 - **§6.3 Non-regression Impact & Regression Testing Discipline (סגור כתיעוד/כללים, 2026-11-28)** — docs + always-apply rule בלבד.
 - **G4-P0a Soft Try personalization (סגור, 2026-11-28)** — ראה §7 «G4-P0a».
+- **G5-P0a Unified Proactive Slot (סגור, 2026-11-28)** — ראה §7 «G5-P0a».
+
+### G5-P0a — Unified Proactive Slot (2026-11-28)
+
+**משימה מאושרת:** G5-P0a — תיאום Soft Try ↔ post-save reminder בתוך `decidePieArbitration` הקיים. אין מנוע חדש; אין NI-P0; אין TQ.
+
+**ממצא מקדים:** Soft Try / Tips / post-save reminder **כבר** עוברים ב־PIE (יוזמה אחת/תור). הפער NI-B3/UPI-B3 היה עדיפות קשיחה reminder>Soft Try בלי התחשבות ב־InitiativePreference.
+
+**יישום:**
+- `pie-arbitration.ts`: **balanced/quiet** — act_followup reminder נשאר מעל Soft Try (תזכורות חשובות לא נבלעות; Quiet discovery חסום). **proactive** — Soft Try מאומת יכול לדחות reminder ולאחוז במשבצת; Tips עדיין מפסידים לשניהם; cadence זהה.
+- Offline: `pie-arbitration` + `soft-try-pie-arbitration` מטריצת peer.
+- Live smoke: `g5-unified-slot.live-sendchat.eval-db.test.ts` — reminder אחרי timed task (balanced+quiet); shopping בלי reminder כפוי.
+
+**§6.3 Non-regression:**
+
+| Suite | Result |
+|-------|--------|
+| Offline PIE/Soft Try/reminder | **58/58** |
+| Live G5 slot smoke | **3/3** |
+| `shopping-intent-persist` | **10/10** |
+
+**לא הורץ:** NI-P0; TQ; WhatsApp E2E; G5 הרחבה ל־EI/Discovery מעבר ל־FI הקיים; Live proactive Soft Try-vs-reminder (ראיה עיקרית offline — Live Soft Try על timed task רגיש־מודל).
+
+**לא בוצע:** Push / Deploy.
 
 ### G1 — ממצאי Audit (Production Architecture, read-only) — נשמרו
 
@@ -921,10 +945,10 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 
 ### רצף מוצע הבא (לא מאושר — ממתינים לאישור מפורש)
 
-1. **G6 / G1 / G2 / NI-Audit / Unified Intelligence Audit / G4-P0a / Act-first evidence / §6.3** — הושלמו כמצוין ב־§7.  
-2. **מועמד יישום הבא (לא מאושר):** NI-P0 Voice **או** G5 Unified Slot **או** Tips/Onboarding **או** EI-Audit — לפי אישור מוצר.  
+1. **G6 / G1 / G2 / NI-Audit / Unified Intelligence / G4-P0a / G5-P0a / Act-first / §6.3** — הושלמו כמצוין ב־§7.  
+2. **מועמד יישום הבא (לא מאושר):** NI-P0 Voice **או** Tips/Onboarding **או** EI-Audit **או** G5 הרחבה (EI/Discovery ב־slot) — לפי אישור מוצר.  
 3. המשך מסלולי מימוש מתוכננים לפי תלויות (Tips → EI → …) עם §6.3 בכל יחידה.  
-4. **שלב TQ — Testing & Quality Hardening** (מתוכנן; לא עכשיו): אחרי מימושים → Audit תשתיות־בדיקה → סשן מקיף מאושר (כולל reassessment של Test Studio) → אז סגירת **Pilot Readiness**.
+4. **שלב TQ — Testing & Quality Hardening** (מתוכנן; לא עכשיו): אחרי מימושים → Audit תשתיות־בדיקה → סשן מקיף מאושר → **Pilot Readiness**.
 
 התוכנית מצטברת תחת **Unified Personal Intelligence (§1.1)** — Natural Intelligence / Memory / Soft Try / Tips / Slot / EI הם פנים של אותה מטרה, לא תוכניות מתחרות. Testing & Quality הוא שער איכות לפני פיילוט — לא מנוע מקביל ולא תחליף ל־§6.3 השוטף.
 
@@ -954,8 +978,8 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 ### סיכונים פתוחים
 
 - G1 P0 + G2 P0 סגרו תיוק soft signals ומשמעת update/dedup ברמת prompt+Live שנבדק; G2 P1 backend רק עם ראיה חדשה.
-- יש לתאם post-save reminder bubble עם PIE (**G5** Unified Slot).
-- Soft Try personalization (**G4-P0a סגור**) — הודגם Live עם ≥2 הקשרים + channel split; G5 unified slot עדיין פתוח.
+- Soft Try ↔ reminder ב־PIE (**G5-P0a סגור**) — preference peer; הרחבות EI/Discovery ל־slot נשארות פתוחות.
+- Soft Try personalization (**G4-P0a סגור**) — הודגם Live עם ≥2 הקשרים + channel split.
 - Natural conversation Live gate חסר → **NI-P0 Voice** (מועמד; לא מאושר).
 - Common Probe זהה בין הקשרים — אין לדרוש הבדל מלאכותי; Soft Try מותאם כשיש ESD שונה **הוכח ב־G4-P0a**.
 - **Act-first Live עבר** (`shopping-intent-persist` 10/10) — גם כ־Non-regression אחרי G4-P0a.

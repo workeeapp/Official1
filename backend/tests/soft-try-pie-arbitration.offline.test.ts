@@ -284,11 +284,12 @@ describe("Soft Try × PIE arbitration (Gap 1)", () => {
     expect(result.acceptAuditCount).toBe(0);
   });
 
-  it("does not show Soft Try when reminder / slotTaken wins", async () => {
+  it("does not show Soft Try when reminder / slotTaken wins (balanced)", async () => {
     const result = await runSoftTryProductionPath({
       opportunity: { capability: "share", preview: PREVIEW },
       reminderOfferEligible: true,
       tipCandidateAvailable: true,
+      preferenceMode: "balanced",
     });
     expect(result.validModelOffer).toBe(true);
     expect(result.pie.injectReminderOffer).toBe(true);
@@ -298,6 +299,26 @@ describe("Soft Try × PIE arbitration (Gap 1)", () => {
     expect(result.settle.showPreview).toBeNull();
     expect(result.finalReply).not.toContain(PREVIEW);
     expect(result.offerAuditCount).toBe(0);
+  });
+
+  it("G5-P0a: proactive Soft Try wins over reminder (one initiative)", async () => {
+    const result = await runSoftTryProductionPath({
+      opportunity: { capability: "share", preview: PREVIEW },
+      reminderOfferEligible: true,
+      tipCandidateAvailable: true,
+      preferenceMode: "proactive",
+    });
+    expect(result.validModelOffer).toBe(true);
+    expect(result.pie.allowModelOpportunity).toBe(true);
+    expect(result.pie.injectReminderOffer).toBe(false);
+    expect(result.pie.allowTipResolve).toBe(false);
+    expect(result.pie.reason).toBe(
+      "model_complementary_over_reminder_proactive",
+    );
+    expect(result.slotTaken).toBe(false);
+    expect(result.settle.showPreview).toBe(PREVIEW);
+    expect(result.finalReply).toContain(PREVIEW);
+    expect(result.offerAuditCount).toBe(1);
   });
 
   it("does not show Soft Try under Quiet preference", async () => {

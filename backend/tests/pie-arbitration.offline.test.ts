@@ -162,7 +162,7 @@ describe("PIE-1 arbitration", () => {
     expect(decision.reason).toBe("model_complementary_offer");
   });
 
-  it("S3: reminder still beats model complementary offer", () => {
+  it("S3 / G5-P0a: balanced — reminder still beats model complementary offer", () => {
     const decision = decidePieArbitration({
       conversationId: CONV,
       inboundTurnCount: 1,
@@ -171,10 +171,46 @@ describe("PIE-1 arbitration", () => {
       reminderOfferEligible: true,
       tipCandidateAvailable: true,
       modelOpportunityAvailable: true,
+      preferenceMode: "balanced",
     });
     expect(decision.injectReminderOffer).toBe(true);
     expect(decision.allowModelOpportunity).toBe(false);
     expect(decision.allowTipResolve).toBe(false);
+    expect(decision.reason).toBe("act_followup_reminder_offer");
+  });
+
+  it("G5-P0a: proactive — Soft Try beats reminder when both eligible", () => {
+    const decision = decidePieArbitration({
+      conversationId: CONV,
+      inboundTurnCount: 1,
+      inboundUserText: "תוסיפי משימה מחר",
+      bubbles: [{ text: "הוספתי." }],
+      reminderOfferEligible: true,
+      tipCandidateAvailable: true,
+      modelOpportunityAvailable: true,
+      preferenceMode: "proactive",
+    });
+    expect(decision.allowModelOpportunity).toBe(true);
+    expect(decision.injectReminderOffer).toBe(false);
+    expect(decision.allowTipResolve).toBe(false);
+    expect(decision.reason).toBe("model_complementary_over_reminder_proactive");
+  });
+
+  it("G5-P0a: quiet — reminder still beats Soft Try (Act-followup under quiet)", () => {
+    const decision = decidePieArbitration({
+      conversationId: CONV,
+      inboundTurnCount: 1,
+      inboundUserText: "תוסיפי משימה מחר",
+      bubbles: [{ text: "הוספתי." }],
+      reminderOfferEligible: true,
+      tipCandidateAvailable: true,
+      modelOpportunityAvailable: true,
+      preferenceMode: "quiet",
+    });
+    expect(decision.injectReminderOffer).toBe(true);
+    expect(decision.allowModelOpportunity).toBe(false);
+    expect(decision.allowTipResolve).toBe(false);
+    expect(decision.reason).toBe("act_followup_reminder_offer_under_quiet");
   });
 
   it("S3: quiet preference blocks model complementary like tips", () => {

@@ -1,14 +1,20 @@
 /**
- * PIE-1/2 — Proactive Interaction Engine arbitration.
+ * PIE — Proactive Interaction Engine arbitration (Unified Proactive Slot / G5).
  *
  * Single gate for turn initiatives: consent CTA, raise, act_followup (reminder
- * offer), First Interaction (fi_*), capability tips. Max one initiative per
- * turn; Balanced cadence = at most one initiative per 3 inbound user messages.
+ * offer), First Interaction (fi_*), Soft Try, capability tips. Max one
+ * initiative per turn; Balanced cadence = at most one initiative per 3 inbound
+ * user messages.
  *
- * PIE-2: durable preference + suppressKeys hydrate the gate. Quiet blocks
- * discovery (capability/tip + FI) only — not act_followup reminder-offer,
- * consent, or critical raise. Raise is Opportunity — never Value here (PIE-3).
- * proactive preference is stored but behaves like balanced in PIE-2.
+ * Quiet blocks discovery (Soft Try / tip / soft FI) only — not act_followup
+ * reminder-offer, consent, invite direct present, or critical raise.
+ *
+ * G5-P0a peer Soft Try ↔ post-save reminder (non-quiet):
+ * - balanced (default): act_followup reminder wins (timed-task Act companion;
+ *   important clock offers are not swallowed).
+ * - proactive: Soft Try wins when a validated model complementary offer is
+ *   available (user asked for more initiatives); Tips still lose to both.
+ * Cadence spacing is unchanged for proactive vs balanced.
  */
 
 import type { LlmSpokenBubble } from "@workee/shared";
@@ -383,9 +389,15 @@ export function decidePieArbitration(input: {
     return emptyDecision({ reason: "cadence_1_per_3_inbound" });
   }
 
-  // Priority: act_followup > invite direct present > soft FI > tips.
-  // Prospect auto is never enabled (must not bypass).
-  if (reminderEligible) {
+  // G5-P0a: Soft Try may defer act_followup only under proactive + validated Soft Try.
+  // Quiet and balanced keep reminder so timed-task clock offers are not swallowed.
+  // Reminder still outranks invite / FI when it claims the slot (unchanged).
+  const deferReminderForProactiveSoftTry =
+    !quietDiscovery &&
+    input.preferenceMode === "proactive" &&
+    Boolean(input.modelOpportunityAvailable);
+
+  if (reminderEligible && !deferReminderForProactiveSoftTry) {
     return emptyDecision({
       chosenKind: "act_followup",
       injectReminderOffer: true,
@@ -435,11 +447,23 @@ export function decidePieArbitration(input: {
   }
 
   // Model complementary Soft Try wins the discovery slot over Tips fallback.
+  // Under proactive, reaching here with reminderEligible deferred above.
   if (input.modelOpportunityAvailable) {
     return emptyDecision({
       chosenKind: "capability_opportunity",
       allowModelOpportunity: true,
-      reason: "model_complementary_offer",
+      reason: deferReminderForProactiveSoftTry
+        ? "model_complementary_over_reminder_proactive"
+        : "model_complementary_offer",
+    });
+  }
+
+  // Soft Try unavailable after defer — fall back to Act-followup reminder.
+  if (reminderEligible) {
+    return emptyDecision({
+      chosenKind: "act_followup",
+      injectReminderOffer: true,
+      reason: "act_followup_reminder_offer",
     });
   }
 
