@@ -26,7 +26,7 @@
 |-------|--------|
 | **Branch** | `feat/reminder-recurrence` (local ahead of origin; **no push** unless approved) |
 | **Latest completed milestone** | **EI-P0 Use-what-we-have** (schema `web_lookup` + Live selection gate) |
-| **Latest relevant product commits** | EI-P0 *(this)*; NI-P0 `13086ef`; G5-P0a `17999f5`; G4-P0a `9dda0c2` |
+| **Latest relevant product commits** | EI-P0 `12334be`; NI-P0 `13086ef`; G5-P0a `17999f5`; G4-P0a `9dda0c2` |
 | **In-progress** | *(none)* |
 | **Paused** | *(none)* |
 | **Active gate** | EI-P0 closed; EI-Audit closed; NI-P0/G5/G4 closed; §6.3 in force; TQ planned later — do not start |
@@ -48,7 +48,7 @@
 | G5-P0a Unified Proactive Slot | `17999f5` | completed |
 | NI-P0 Natural Voice Live | `13086ef` | completed |
 | EI-Audit | docs (with EI-P0 commit) | completed (read-only) |
-| **EI-P0 Use-what-we-have** | *(this commit)* | **completed** |
+| **EI-P0 Use-what-we-have** | `12334be` | **completed** |
 
 Also closed earlier: P1.6, P1.7 (no Step 6).
 
