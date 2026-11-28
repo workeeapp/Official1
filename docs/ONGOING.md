@@ -26,7 +26,7 @@
 |-------|--------|
 | **Branch** | `feat/reminder-recurrence` (local ahead of origin; **no push** unless approved) |
 | **Latest completed milestone** | **G5-P0a Unified Proactive Slot** (Soft Try↔reminder preference peer in PIE) |
-| **Latest relevant product commits** | *(pending this unit)*; G4-P0a `9dda0c2`; TQ docs `a4d2bfa` |
+| **Latest relevant product commits** | G5-P0a `17999f5`; G4-P0a `9dda0c2`; TQ docs `a4d2bfa` |
 | **In-progress** | *(none)* |
 | **Paused** | *(none)* |
 | **Active gate** | G5-P0a closed; G4-P0a closed; §6.3 in force; TQ planned later — do not start |
@@ -45,7 +45,7 @@
 | Act-first Live + §6.3 permanent | `c92a7da` + docs | completed |
 | G4-P0a Soft Try personalization | `9dda0c2` | completed |
 | Testing & Quality Hardening (planned docs) | `a4d2bfa` | planned — not started |
-| **G5-P0a Unified Proactive Slot** | *(this unit)* | **completed** |
+| **G5-P0a Unified Proactive Slot** | `17999f5` | **completed** |
 
 Also closed earlier: P1.6, P1.7 (no Step 6).
 
