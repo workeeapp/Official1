@@ -1,0 +1,83 @@
+---
+description: Mandatory Lucy work-unit closure — evidence, review, commit/push, push≠deploy, Live deploy audit
+alwaysApply: true
+---
+
+# Lucy Work-Unit Closure & Deployment Protocol (mandatory)
+
+Standing protocol for **every** Lucy work unit. No step is optional. Complements `lucy-master-roadmap` §6.1–6.3, architecture, model-understands, product-roles, security.
+
+**Core:** No false closure. No lost WIP. No unverified deployment. **A push is never a deployment.**
+
+## 1. Scope
+
+- Small, explicit, independently reviewable units; no silent scope expansion.
+- Preserve unrelated WIP (never clean/restore/stash/reset/overwrite/amend/rebase/delete without explicit approval).
+- Prefer existing mechanisms; respect Model → ACTION → Engine ownership.
+- No commit, push, deploy, restart, migration, production DB mutation, or real WhatsApp send without the matching explicit approval.
+
+## 2. Evidence
+
+- Run relevant tests; report **actual** results by category — never conflate:
+  - Offline/unit · eval-db/DB integration · Live model-in-loop · E2E
+- Technical runner PASS ≠ product-behavior PASS. Inconclusive / missing evidence ≠ PASS.
+- Do not force one wording/channel when multiple outcomes are valid (including **silence**).
+- Live model-in-loop: capture three privacy-safe checkpoints — (1) exact injected context, (2) raw model output before PIE/Backend, (3) final response and/or action performed.
+- Preference/memory/suppression claims need controlled contrasts; suppression needs a positive baseline without the suppressing context.
+
+## 3. Docs / roadmap
+
+Before close: update `docs/LUCY_MASTER_ROADMAP.md`, `docs/ONGOING.md`, and applicable Cursor rules when behavior/architecture changes. Reflect what is implemented, tested, and **separately** what is deployed. Label completed / partial / inconclusive / deferred / planned. Do not mark a milestone complete merely because code was committed or pushed. Do not promote deferred work without approval.
+
+## 4. Diff review → commit → push
+
+- Review full diff before staging; list every file and why it belongs; exclude unrelated WIP.
+- Present **exact staged file list + staged diff** for approval before commit.
+- Separate focused commits per closable unit; proposed message + evidence + limitations for approval.
+- Push only after explicit approval; fetch + verify FF-safe first; never force-push or rewrite history.
+- After push: verify local HEAD = remote HEAD; report hashes, files, branch, final status.
+
+## 5. Push ≠ Deploy (mandatory audit on every push)
+
+For every work unit that pushes:
+
+1. Determine whether **this** branch/commit triggers automatic deployment.
+2. Inspect CI/CD workflows, branch/path triggers, hosting config, and local automation.
+3. Distinguish explicitly: Tests/CI · Remote branch update · Automatic deploy · Manual deploy · **Actual running version**.
+
+**Known Lucy Live topology (re-verify if unsure; do not assume):**
+
+| Ref / path | Role |
+|---|---|
+| `origin/feat/reminder-recurrence` | Development remote branch |
+| `Official1-live` | Separate local Windows Live working copy |
+| Live upstream | Tracks `origin/live/feat/reminder-recurrence` — **not** the dev remote branch |
+| `npm run push:live` | Combined push+refresh — **not** a substitute for plain push |
+| Plain `git push` | Does **not** itself run the Live refresh path |
+| `WorkeeRefreshWatch` | Was **Disabled** in 2026-11-29 audit — recheck; do not assume active |
+
+Cloud deploy is a **future** milestone — do not assume it exists.
+
+### Before any Live refresh/deploy
+
+- Explicit deployment approval required.
+- READ-ONLY inspect target: branch, HEAD, upstream, ahead/behind, staged/unstaged/untracked, local-only commits.
+- Know exactly what refresh scripts change/execute.
+- Identify unique WIP/divergence that could be overwritten.
+- Present a safe plan; wait for approval.
+- **Never** blind pull/reset/clean/checkout/overwrite/refresh on a dirty or divergent Live copy.
+
+### After authorized deploy
+
+- Verify running commit/build with independent evidence; report time, target, version, verification.
+- If unverifiable, say so. Never claim Live runs a version merely because the remote branch contains it.
+
+## 6. Closure report (required)
+
+End every completed unit with: scope + files · tests by category · Live checkpoints if applicable · limitations/inconclusive · docs/roadmap updates · commit hash + remote sync · auto-deploy audit · **pushed vs deployed** · remaining WIP/deferred.
+
+## 7. Next step
+
+State what is complete, what remains/blocks next, recommend only the next justified step. Do not start the next unit or expand scope without approval.
+
+**Definition of Done:** implementation + relevant evidence + documentation + reviewed diff + approved commit + remote sync accounted for. **Deployment is separate and explicitly authorized.**
