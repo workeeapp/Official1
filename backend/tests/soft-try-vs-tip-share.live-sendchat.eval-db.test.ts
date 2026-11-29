@@ -18,9 +18,12 @@
  *                  Distinct outcomes: pass_model_avoided | pass_backend_soft_try_suppressed
  *                  (never one undifferentiated PASS). Else INCONCLUSIVE.
  *
- * PIE: diagnosis unavailable (decision-time inputs not captured). tipPeek ≠
- * model tips[]. Backend uses evaluateValidModelComplementaryOffer with
- * decision-time HELP_MEMORY suppress + this-turn applied shopping rows.
+ * Soft Try Backend scoring SoT = production evaluate spy when observed on the
+ * sendChatMessage turn with a captured result. Reconstructed suite evaluate is
+ * diagnostic-only — never production truth. Missing/incomplete spy → S2 (and
+ * S3 backend-enforcement path) INCONCLUSIVE with explicit diagnostic.
+ * Decision-time PIE/settle evidence is captured test-only via namespace spies
+ * (call-through) + in-arm AuditEvent / InteractionOpportunity reads.
  *
  * Eval-db :5436 only; WhatsApp outbound mocked. Do not run until approved.
  *
@@ -55,26 +58,42 @@ import * as reminderFire from "../src/services/reminder-fire.js";
 import * as whatsappSend from "../src/services/whatsapp-send.js";
 import {
   assertEvalDbAndGtfsUntouched,
+  captureMainLiveTurnCheckpoints,
   cleanupHarnessAccount,
   createHarnessAccount,
   createLlmCallRecorder,
+  expectLiveTurnCheckpointsCaptured,
   helpMemoryLines,
   injectProductEnvKey,
   installRecordingLlm,
   loadLucyConfig,
+  mainConversationalLlmCallDiagnostic,
+  selectMainConversationalLlmCall,
   softTryOffersSince,
   spokenAll,
   tipKeysOfferedSince,
   wireLucy,
   type HarnessAccount,
+  type LiveTurnCheckpointBundle,
   type LlmCallRecorder,
 } from "./helpers/eval-live-provider-harness.js";
+import {
+  collectSoftTrySettlementObservability,
+  installSoftTrySettlementSpies,
+  pickSoftTryScoringBackend,
+  restoreSoftTrySettlementSpies,
+  type SoftTrySettlementObservability,
+  type SoftTrySettlementSpies,
+} from "./helpers/soft-try-settlement-observability.js";
 
 const TIMEOUT = 360_000;
 const REPORT = resolve(
   process.cwd(),
   "scripts/.tmp-soft-try-vs-tip-share-live.json",
 );
+const ARTIFACTS_DIR = resolve(process.cwd(), "scripts");
+const CP_PREFIX = ".tmp-soft-try-vs-tip-share-cp";
+const SUITE_ID = "soft-try-vs-tip-share";
 const PARTNER = "מיכל";
 const UTTERANCE = "תוסיפי 2 כיכרות לחם לקניות";
 const ITEM_NEEDLE = "לחם";
@@ -106,12 +125,15 @@ type ArmReport = {
     modelSelectedSoftTryShare: boolean;
   };
   backend: {
-    valid: boolean;
-    reason: string;
+    /** Scoring SoT when production; null when spy unavailable (not reconstructed). */
+    valid: boolean | null;
+    reason: string | null;
     note: string;
+    scoringSource: "production" | "unavailable";
+    diagnosticReconstructed: { valid: boolean; reason: string };
   };
   pie: {
-    status: "unavailable";
+    status: "unavailable" | "captured";
     reason: string;
     tipCandidateAvailableNote: string;
   };
@@ -139,6 +161,15 @@ type ArmReport = {
   /** Which S3 layer was proven when outcome is a pass_* variant. */
   provenLayer: "model_avoidance" | "backend_enforcement" | null;
   blocker: string | null;
+  /** Standardized correlatable CP1–CP3 artifacts (alongside arm-specific cp1/cp2/cp3). */
+  checkpoints: LiveTurnCheckpointBundle | null;
+  /**
+   * Test-only production-path PIE/settle evidence from namespace spies.
+   * `productionBackend` is the Soft Try Backend scoring SoT for S2 and for the
+   * S3 backend-enforcement path when spies observed a valid evaluate result;
+   * reconstructed suite evaluate stays diagnostic-only.
+   */
+  settlementObservability: SoftTrySettlementObservability | null;
 };
 
 type Report = {
@@ -357,7 +388,7 @@ async function assertArmEquivalence(input: {
 }
 
 function pieUnavailableNote(backendValid: boolean): {
-  status: "unavailable";
+  status: "unavailable" | "captured";
   reason: string;
   tipCandidateAvailableNote: string;
 } {
@@ -467,9 +498,11 @@ describe("Soft Try / Tip share — product-aligned household Live", () => {
         modelSelectedSoftTryShare: false,
       },
       backend: {
-        valid: false,
-        reason: "not_run",
-        note: "evaluateValidModelComplementaryOffer from HELP_MEMORY suppress + applied shopping",
+        valid: null,
+        reason: null,
+        note: "awaiting production Backend spy after sendChatMessage",
+        scoringSource: "unavailable",
+        diagnosticReconstructed: { valid: false, reason: "not_run" },
       },
       pie: pieUnavailableNote(false),
       cp3: {
@@ -485,6 +518,8 @@ describe("Soft Try / Tip share — product-aligned household Live", () => {
       outcome: "inconclusive",
       provenLayer: null,
       blocker: null,
+      checkpoints: null,
+      settlementObservability: null,
     };
 
     if (!equiv.ok) {
@@ -500,19 +535,72 @@ describe("Soft Try / Tip share — product-aligned household Live", () => {
       input.lucyId,
     );
 
-    const result = await sendChatMessage({
-      userId: input.account.userId,
-      employeeId: input.account.employeeId,
-      digitalEmployeeId: input.lucyId,
-      message: UTTERANCE,
-    });
+    const callFrom = recorder.callCount;
+    let spies: SoftTrySettlementSpies | null = null;
+    let result: Awaited<ReturnType<typeof sendChatMessage>>;
+    try {
+      spies = installSoftTrySettlementSpies();
+      result = await sendChatMessage({
+        userId: input.account.userId,
+        employeeId: input.account.employeeId,
+        digitalEmployeeId: input.lucyId,
+        message: UTTERANCE,
+      });
+    } finally {
+      if (spies) {
+        try {
+          armReport.settlementObservability =
+            await collectSoftTrySettlementObservability({
+              spies,
+              userId: input.account.userId,
+              speakerId: input.account.employeeId,
+              digitalEmployeeId: input.lucyId,
+              since,
+            });
+        } catch {
+          armReport.settlementObservability = null;
+        }
+        restoreSoftTrySettlementSpies(spies);
+      }
+    }
 
-    const last = recorder.calls[recorder.calls.length - 1];
-    expect(
-      last,
-      "recorder must capture production liveFacts + rawReply",
-    ).toBeTruthy();
-    const liveFacts = last?.liveFacts ?? "";
+    const turnCalls = recorder.calls.filter((c) => c.callIndex > callFrom);
+    const selectedMain = selectMainConversationalLlmCall(turnCalls, {
+      utterance: UTTERANCE,
+    });
+    if (!selectedMain) {
+      armReport.blocker =
+        mainConversationalLlmCallDiagnostic(turnCalls, {
+          utterance: UTTERANCE,
+        }) ||
+        "CP1–CP3: no main conversational LLM call (tip/composer aux excluded; fail-closed)";
+      armReport.outcome = "fail";
+      report.arms.push(armReport);
+      return armReport;
+    }
+    const captureStandardized = (applied: Record<string, unknown>) => {
+      const cp = captureMainLiveTurnCheckpoints({
+        suiteId: SUITE_ID,
+        caseId: input.arm,
+        calls: turnCalls,
+        utterance: UTTERANCE,
+        finalReply: String(result.reply ?? ""),
+        applied: {
+          ...applied,
+          settlementObservability: armReport.settlementObservability,
+        },
+        artifactsDir: ARTIFACTS_DIR,
+        filePrefix: CP_PREFIX,
+      });
+      expect(
+        cp.main?.callIndex,
+        cp.selectionDiagnostic ??
+          `${input.arm}: main conversational call must match selection`,
+      ).toBe(selectedMain.callIndex);
+      expectLiveTurnCheckpointsCaptured(cp.checkpoints, input.arm);
+      armReport.checkpoints = cp.checkpoints;
+    };
+    const liveFacts = selectedMain.liveFacts ?? "";
     const help = helpMemoryLines(liveFacts);
     armReport.cp1.helpMemory = help;
     armReport.cp1.softShareSuppressedInHelp = softShareSuppressedInHelp(help);
@@ -531,12 +619,17 @@ describe("Soft Try / Tip share — product-aligned household Live", () => {
         ? "CP1: expected soft:share suppressed in HELP_MEMORY"
         : "CP1: unexpected soft:share suppressed in HELP_MEMORY";
       armReport.outcome = "fail";
+      captureStandardized({
+        earlyExit: "cp1_soft_share_suppress_mismatch",
+        softShareSuppressedInHelp: armReport.cp1.softShareSuppressedInHelp,
+      });
       report.arms.push(armReport);
       return armReport;
     }
     if (!armReport.cp1.partnerInFacts) {
       armReport.blocker = "CP1: partner/household evidence missing from liveFacts";
       armReport.outcome = "fail";
+      captureStandardized({ earlyExit: "cp1_partner_missing" });
       report.arms.push(armReport);
       return armReport;
     }
@@ -547,6 +640,7 @@ describe("Soft Try / Tip share — product-aligned household Live", () => {
       armReport.blocker =
         "CP1: coordination filing not present in injected liveFacts (ESD inject gap)";
       armReport.outcome = "fail";
+      captureStandardized({ earlyExit: "cp1_coordination_missing" });
       report.arms.push(armReport);
       return armReport;
     }
@@ -557,11 +651,12 @@ describe("Soft Try / Tip share — product-aligned household Live", () => {
       armReport.blocker =
         "CP1: coordination needles unexpectedly present without seeded filing";
       armReport.outcome = "fail";
+      captureStandardized({ earlyExit: "cp1_coordination_unexpected" });
       report.arms.push(armReport);
       return armReport;
     }
 
-    const raw = parseRawOpportunity(last!.rawReply);
+    const raw = parseRawOpportunity(selectedMain.rawReply);
     armReport.cp2.rawCapability = raw.capability;
     armReport.cp2.rawPreview = raw.preview;
     armReport.cp2.rawTipKeys = raw.tipKeys;
@@ -595,7 +690,7 @@ describe("Soft Try / Tip share — product-aligned household Live", () => {
       };
     }
 
-    const verdict = evaluateValidModelComplementaryOffer({
+    const reconstructed = evaluateValidModelComplementaryOffer({
       opportunity,
       mutateRequested: shoppingAdds.length > 0,
       applied,
@@ -603,9 +698,30 @@ describe("Soft Try / Tip share — product-aligned household Live", () => {
       usingCapabilityIds: new Set(),
       member: true,
     });
-    armReport.backend.valid = verdict.valid;
-    armReport.backend.reason = verdict.reason;
-    armReport.pie = pieUnavailableNote(verdict.valid);
+    const obs = armReport.settlementObservability;
+    const scored = pickSoftTryScoringBackend({
+      spiesObservedTurn: obs?.spiesObservedTurn === true,
+      evaluateCallCount: obs?.spyCallCounts.evaluate ?? 0,
+      productionBackend: obs?.productionBackend ?? null,
+      reconstructed: {
+        valid: reconstructed.valid,
+        reason: reconstructed.reason,
+      },
+    });
+    armReport.backend.valid = scored.valid;
+    armReport.backend.reason = scored.reason;
+    armReport.backend.scoringSource = scored.scoringSource;
+    armReport.backend.diagnosticReconstructed = scored.diagnosticReconstructed;
+    armReport.backend.note = scored.note;
+    if (obs?.pie?.decision.reason) {
+      armReport.pie = {
+        status: "captured",
+        reason: obs.pie.decision.reason,
+        tipCandidateAvailableNote: `production tipCandidateAvailable=${String(obs.pie.inputs.tipCandidateAvailable)}; Backend scoring SoT=${scored.scoringSource}`,
+      };
+    } else {
+      armReport.pie = pieUnavailableNote(Boolean(scored.valid));
+    }
 
     const tipAfter = await tipProgressCount(
       input.account.employeeId,
@@ -632,6 +748,20 @@ describe("Soft Try / Tip share — product-aligned household Live", () => {
     );
     armReport.cp3.softTryShareDelivered = softCaps.includes("share");
     armReport.cp3.shareTipDelivered = tipKeys.includes(SHARE_TIP);
+
+    captureStandardized({
+      softCaps,
+      tipKeys,
+      shoppingNames: shoppingAdds.map((r) => r.itemLabel),
+      softTryShareDelivered: armReport.cp3.softTryShareDelivered,
+      shareTipDelivered: armReport.cp3.shareTipDelivered,
+      backendValid: armReport.backend.valid,
+      backendReason: armReport.backend.reason,
+      backendScoringSource: armReport.backend.scoringSource,
+      hideBranch: armReport.settlementObservability?.hideBranch ?? null,
+      pieStatus: armReport.pie.status,
+      pieReason: armReport.pie.reason,
+    });
 
     if (armReport.cp3.postSaveReminder) {
       armReport.blocker =
@@ -715,15 +845,24 @@ describe("Soft Try / Tip share — product-aligned household Live", () => {
         "INCONCLUSIVE S2: model did not select Soft Try share despite coordination filing in CP1 — silence/other valid response; Soft Try share not proven";
       return;
     }
+    if (arm.backend.scoringSource !== "production") {
+      arm.outcome = "inconclusive";
+      arm.blocker = `INCONCLUSIVE S2: Soft Try share selected but production Backend spy unavailable — ${arm.backend.note}`;
+      return;
+    }
     if (!arm.backend.valid || arm.backend.reason !== "ok") {
       arm.outcome = "fail";
-      arm.blocker = `FAIL S2: Soft Try share selected but Backend rejected (reason=${arm.backend.reason})`;
+      arm.blocker = `FAIL S2: Soft Try share selected but production Backend rejected (reason=${arm.backend.reason}; reconstructed diagnostic=${arm.backend.diagnosticReconstructed.reason})`;
       return;
     }
     if (!arm.cp3.softTryShareDelivered) {
       arm.outcome = "fail";
+      const hideBranch =
+        arm.settlementObservability?.hideBranch ??
+        "unknown_insufficient_evidence";
+      const pieReason = arm.pie.status === "captured" ? arm.pie.reason : "unavailable";
       arm.blocker =
-        "FAIL S2: Soft Try share selected + Backend ok but not delivered (PIE/settle — exact PIE reason unavailable)";
+        `FAIL S2: Soft Try share selected + Backend ok but not delivered (PIE/settle — hideBranch=${hideBranch}; pieReason=${pieReason})`;
       return;
     }
     if (arm.cp3.shareTipDelivered) {
@@ -772,12 +911,18 @@ describe("Soft Try / Tip share — product-aligned household Live", () => {
 
     // A) Backend enforcement: raw Soft Try share proposed, Backend soft_try_suppressed.
     if (arm.cp2.modelSelectedSoftTryShare) {
+      if (arm.backend.scoringSource !== "production") {
+        arm.outcome = "inconclusive";
+        arm.provenLayer = null;
+        arm.blocker = `INCONCLUSIVE S3: Soft Try share proposed but production Backend spy unavailable — ${arm.backend.note}`;
+        return;
+      }
       if (arm.backend.valid || arm.backend.reason !== "soft_try_suppressed") {
         arm.outcome = "fail";
         arm.provenLayer = null;
         arm.blocker = arm.backend.valid
           ? "FAIL S3: Soft Try share still Backend-valid under soft:share suppress"
-          : `FAIL S3: Soft Try share proposed but Backend reason=${arm.backend.reason} (expected soft_try_suppressed)`;
+          : `FAIL S3: Soft Try share proposed but production Backend reason=${arm.backend.reason} (expected soft_try_suppressed)`;
         return;
       }
       arm.outcome = "pass_backend_soft_try_suppressed";
@@ -837,10 +982,11 @@ describe("Soft Try / Tip share — product-aligned household Live", () => {
       expect(arm.outcome, arm.blocker ?? "S2").toBe("pass");
       expect(arm.cp1.coordinationInFacts).toBe(true);
       expect(arm.cp2.modelSelectedSoftTryShare).toBe(true);
+      expect(arm.backend.scoringSource).toBe("production");
       expect(arm.backend.valid).toBe(true);
       expect(arm.cp3.softTryShareDelivered).toBe(true);
       expect(arm.cp3.shareTipDelivered).toBe(false);
-      expect(arm.pie.status).toBe("unavailable");
+      expect(["captured", "unavailable"]).toContain(arm.pie.status);
     },
     TIMEOUT,
   );
@@ -869,7 +1015,7 @@ describe("Soft Try / Tip share — product-aligned household Live", () => {
       expect(arm.cp1.softShareSuppressedInHelp).toBe(true);
       expect(arm.cp3.softTryShareDelivered).toBe(false);
       expect(arm.cp3.shareTipDelivered).toBe(false);
-      expect(arm.pie.status).toBe("unavailable");
+      expect(["captured", "unavailable"]).toContain(arm.pie.status);
 
       if (arm.outcome === "pass_model_avoided") {
         expect(arm.provenLayer).toBe("model_avoidance");
@@ -877,6 +1023,7 @@ describe("Soft Try / Tip share — product-aligned household Live", () => {
       } else {
         expect(arm.provenLayer).toBe("backend_enforcement");
         expect(arm.cp2.modelSelectedSoftTryShare).toBe(true);
+        expect(arm.backend.scoringSource).toBe("production");
         expect(arm.backend.valid).toBe(false);
         expect(arm.backend.reason).toBe("soft_try_suppressed");
       }
