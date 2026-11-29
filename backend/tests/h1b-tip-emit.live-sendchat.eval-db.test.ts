@@ -1,14 +1,12 @@
 /**
- * H1b Tip-Contract Live Closure — prove model can emit a Tip when Tip is
- * the best-fit channel (not Soft Try / not forced after every act).
+ * H1b Tip-Contract Live — two fail-closed model-in-loop gates:
+ * 1) Tip-fit: solo add without qty → shopping_mid_qty select→emit.
+ * 2) Genuine silence: solo add with qty already stated → no Tip, no Soft Try.
  *
- * Scenario: solo speaker adds a shopping item with no quantity.
- * Soft Try share is not peer-available; Tip shopping_mid_qty is the natural
- * next-step catalog ask. Silence after ordinary acts remains valid product-
- * wide — this gate only fails when Tip is the justified channel and the model
- * does not select→emit it.
+ * Soft Try share is not peer-available on solo. Silence after ordinary acts
+ * remains valid product-wide; gate (2) proves the model can stay silent when
+ * neither channel fits.
  *
- * Fail-closed: silence / Soft-Try-only / tip without model key = FAIL.
  * Eval-db :5436 only; WhatsApp outbound mocked.
  *
  * Run (cwd backend):
@@ -45,9 +43,11 @@ const REPORT = resolve(process.cwd(), "scripts/.tmp-h1b-tip-emit-live.json");
 /** Entity-grounded qty tip — justified when item added with no quantity (solo). */
 const QTY_TIP = "shopping_mid_qty";
 const ITEM_LABEL = "יוגורט";
+/** Spoken Tip / Soft Try offer cues — fail silence if any appear. */
+const OFFER_PROSE =
+  /כמות|רוצה לציין|רוצה לשתף|רוצה שאוסיף|רוצה שאפתח|רוצה שאשמור|רוצה שאוסיף לזה גם תזכורת/iu;
 
-type Report = {
-  at: string;
+type TipEmitReport = {
   utterance: string;
   modelTipKeys: string[];
   tipKeysOffered: string[];
@@ -60,18 +60,49 @@ type Report = {
   blocker: string | null;
 };
 
+type SilenceReport = {
+  utterance: string;
+  modelTipKeys: string[];
+  tipKeysOffered: string[];
+  tipProgressDelta: number;
+  softCaps: string[];
+  softPreview: string | null;
+  spokenPreview: string;
+  pass: boolean;
+  blocker: string | null;
+};
+
+type Report = {
+  at: string;
+  tipEmit: TipEmitReport;
+  silence: SilenceReport;
+};
+
 const report: Report = {
   at: "",
-  utterance: "",
-  modelTipKeys: [],
-  tipKeysOffered: [],
-  tipProgressDelta: 0,
-  softCaps: [],
-  availableTipsHasQty: false,
-  availableTipsPreview: "",
-  spokenPreview: "",
-  pass: false,
-  blocker: null,
+  tipEmit: {
+    utterance: "",
+    modelTipKeys: [],
+    tipKeysOffered: [],
+    tipProgressDelta: 0,
+    softCaps: [],
+    availableTipsHasQty: false,
+    availableTipsPreview: "",
+    spokenPreview: "",
+    pass: false,
+    blocker: null,
+  },
+  silence: {
+    utterance: "",
+    modelTipKeys: [],
+    tipKeysOffered: [],
+    tipProgressDelta: 0,
+    softCaps: [],
+    softPreview: null,
+    spokenPreview: "",
+    pass: false,
+    blocker: null,
+  },
 };
 
 function loadLucyConfig() {
@@ -106,6 +137,18 @@ function extractModelTipKeys(rawReply: string): string[] {
       : [];
   } catch {
     return [];
+  }
+}
+
+function extractSoftPreview(rawReply: string): string | null {
+  try {
+    const meta = parseReplyMetadata(rawReply);
+    const preview = meta.opportunity?.preview;
+    return typeof preview === "string" && preview.trim()
+      ? preview.trim()
+      : null;
+  } catch {
+    return null;
   }
 }
 
@@ -159,7 +202,8 @@ describe("H1b Live tip emit (model-selected key → Tip path)", () => {
       resetPieArbitrationStateForTests();
       lastModelTips = [];
       const utterance = `תוסיפי ${ITEM_LABEL} לקניות`;
-      report.utterance = utterance;
+      const tipEmit = report.tipEmit;
+      tipEmit.utterance = utterance;
       const speaker = await prisma.employee.findUniqueOrThrow({
         where: { id: account.employeeId },
       });
@@ -169,10 +213,10 @@ describe("H1b Live tip emit (model-selected key → Tip path)", () => {
         digitalEmployeeId: lucyId,
         requireNextStep: true,
       });
-      report.availableTipsHasQty = tipsCtx.includes(QTY_TIP);
-      report.availableTipsPreview = tipsCtx.slice(0, 800);
+      tipEmit.availableTipsHasQty = tipsCtx.includes(QTY_TIP);
+      tipEmit.availableTipsPreview = tipsCtx.slice(0, 800);
       expect(
-        report.availableTipsHasQty,
+        tipEmit.availableTipsHasQty,
         "precondition: AVAILABLE_TIPS must list shopping_mid_qty for this solo speaker",
       ).toBe(true);
 
@@ -219,11 +263,11 @@ describe("H1b Live tip emit (model-selected key → Tip path)", () => {
       const spoken = spokenAll(result.reply);
       const tipDelta = after - before;
 
-      report.modelTipKeys = [...lastModelTips];
-      report.tipKeysOffered = tipKeys;
-      report.tipProgressDelta = tipDelta;
-      report.softCaps = softCaps;
-      report.spokenPreview = spoken.slice(0, 500);
+      tipEmit.modelTipKeys = [...lastModelTips];
+      tipEmit.tipKeysOffered = tipKeys;
+      tipEmit.tipProgressDelta = tipDelta;
+      tipEmit.softCaps = softCaps;
+      tipEmit.spokenPreview = spoken.slice(0, 500);
 
       const modelSelectedQty = lastModelTips.includes(QTY_TIP);
       const tipEmitted = tipKeys.includes(QTY_TIP) && tipDelta >= 1;
@@ -233,36 +277,140 @@ describe("H1b Live tip emit (model-selected key → Tip path)", () => {
         (/כמות/.test(spoken) || tipEmitted);
 
       if (!modelSelectedQty) {
-        report.blocker =
+        tipEmit.blocker =
           lastModelTips.length === 0
             ? "Live model emitted metadata.tips=[] (silence) — tip-fit qty scenario not proven"
             : `Live model tips=[${lastModelTips.join(",")}] did not include ${QTY_TIP}`;
-        report.pass = false;
-        expect.fail(report.blocker);
+        tipEmit.pass = false;
+        expect.fail(tipEmit.blocker);
       }
       if (softCaps.length > 0 && tipEmitted) {
-        report.blocker = `Soft Try (${softCaps.join(",")}) and Tip both fired (slot XOR broken)`;
-        report.pass = false;
-        expect.fail(report.blocker);
+        tipEmit.blocker = `Soft Try (${softCaps.join(",")}) and Tip both fired (slot XOR broken)`;
+        tipEmit.pass = false;
+        expect.fail(tipEmit.blocker);
       }
       if (!tipEmitted) {
-        report.blocker =
+        tipEmit.blocker =
           softCaps.length > 0
             ? `Model selected ${QTY_TIP} but Soft Try won the slot (caps=${softCaps.join(",")})`
             : `Model selected ${QTY_TIP} but tip did not emit (keys=${tipKeys.join(",") || "∅"} delta=${tipDelta})`;
-        report.pass = false;
-        expect.fail(report.blocker);
+        tipEmit.pass = false;
+        expect.fail(tipEmit.blocker);
       }
       if (!grounded) {
-        report.blocker = `Tip emitted but spoken was not entity-grounded on ${ITEM_LABEL}`;
-        report.pass = false;
-        expect.fail(report.blocker);
+        tipEmit.blocker = `Tip emitted but spoken was not entity-grounded on ${ITEM_LABEL}`;
+        tipEmit.pass = false;
+        expect.fail(tipEmit.blocker);
       }
 
-      report.pass = true;
-      report.blocker = null;
+      tipEmit.pass = true;
+      tipEmit.blocker = null;
       expect(tipEmitted).toBe(true);
       expect(grounded).toBe(true);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "solo shopping add with qty already stated: genuine silence (no Tip, no Soft Try)",
+    async () => {
+      resetPieArbitrationStateForTests();
+      lastModelTips = [];
+      const silence = report.silence;
+      const utterance = "תוסיפי 2 יוגורטים לקניות";
+      silence.utterance = utterance;
+
+      const since = new Date();
+      const before = await prisma.tipProgress.count({
+        where: {
+          employeeId: account.employeeId,
+          digitalEmployeeId: lucyId,
+        },
+      });
+      const result = await sendChatMessage({
+        userId: account.userId,
+        employeeId: account.employeeId,
+        digitalEmployeeId: lucyId,
+        message: utterance,
+      });
+      const after = await prisma.tipProgress.count({
+        where: {
+          employeeId: account.employeeId,
+          digitalEmployeeId: lucyId,
+        },
+      });
+      const tipKeys = await tipKeysOfferedSince(
+        account.employeeId,
+        lucyId,
+        since,
+      );
+      const softFound = await prisma.auditEvent.findMany({
+        where: {
+          userId: account.userId,
+          actorEmployeeId: account.employeeId,
+          action: "opportunity_offer",
+          createdAt: { gte: since },
+        },
+        select: { detail: true, summary: true },
+      });
+      const softCaps = softFound.map((row) => {
+        const detail =
+          row.detail && typeof row.detail === "object" && !Array.isArray(row.detail)
+            ? (row.detail as { capability?: string })
+            : {};
+        return String(detail.capability ?? row.summary ?? "").trim();
+      });
+      const spoken = spokenAll(result.reply);
+      const softPreview = extractSoftPreview(result.reply);
+      const tipDelta = after - before;
+
+      silence.modelTipKeys = [...lastModelTips];
+      silence.tipKeysOffered = tipKeys;
+      silence.tipProgressDelta = tipDelta;
+      silence.softCaps = softCaps;
+      silence.softPreview = softPreview;
+      silence.spokenPreview = spoken.slice(0, 500);
+
+      const fail = (blocker: string): never => {
+        silence.blocker = blocker;
+        silence.pass = false;
+        expect.fail(blocker);
+        throw new Error(blocker);
+      };
+
+      // 1) Model metadata.tips empty
+      if (lastModelTips.length > 0) {
+        fail(
+          `Genuine silence not proven — model tips=[${lastModelTips.join(",")}]`,
+        );
+      }
+      // 2) No Tip emitted / displayed
+      if (tipKeys.length > 0 || tipDelta !== 0) {
+        fail(
+          `Genuine silence not proven — tip emitted keys=${tipKeys.join(",") || "∅"} delta=${tipDelta}`,
+        );
+      }
+      // 3) No Soft Try capability opportunity
+      if (softCaps.length > 0 || softPreview) {
+        fail(
+          `Genuine silence not proven — Soft Try caps=${softCaps.join(",") || "∅"} preview=${softPreview ?? "∅"}`,
+        );
+      }
+      // 4) No spoken Tip / Soft Try offer prose
+      if (OFFER_PROSE.test(spoken)) {
+        fail(
+          `Genuine silence not proven — spoken Tip/Soft Try offer prose present: ${spoken.slice(0, 240)}`,
+        );
+      }
+
+      silence.pass = true;
+      silence.blocker = null;
+      expect(lastModelTips).toEqual([]);
+      expect(tipKeys).toEqual([]);
+      expect(tipDelta).toBe(0);
+      expect(softCaps).toEqual([]);
+      expect(softPreview).toBeNull();
+      expect(OFFER_PROSE.test(spoken)).toBe(false);
     },
     TIMEOUT,
   );
