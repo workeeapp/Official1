@@ -47,7 +47,10 @@ export type CapabilityEvidenceAttrs = {
   digest?: boolean;
   /** Reminder status active — for using via active state. */
   active?: boolean;
-  /** visibleTo non-empty or scope !== personal. */
+  /**
+   * Peer sharing: scope !== personal, or visibleTo has an id other than the
+   * row/list owner (after normalize+dedupe). Owner-only visibleTo is not shared.
+   */
   shared?: boolean;
   /** AttachmentLink.filingId set. */
   hasMedia?: boolean;

@@ -51,11 +51,22 @@ function asRecord(value: unknown): Record<string, unknown> {
     : {};
 }
 
-function jsonArrayLen(value: unknown): number {
-  if (Array.isArray(value)) {
-    return value.length;
+/** Normalize + dedupe visibility ids (string trim; drop empties). */
+export function normalizeVisibleToIds(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
   }
-  return 0;
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of value) {
+    const id = String(raw ?? "").trim();
+    if (!id || seen.has(id)) {
+      continue;
+    }
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
 }
 
 function attrEquals(
@@ -279,14 +290,28 @@ export function tasksItemIsStanding(data: unknown): boolean {
   return RECURRENCE_META_KEY in asRecord(data);
 }
 
-function sharedFromScopeVisible(
+/**
+ * Genuine peer/shell sharing for familiarity evidence.
+ * - Non-personal scope → shared (whole-list shell, assign with scope=shared, co-share).
+ * - Personal scope → shared only when visibleTo has an id ≠ owner (after
+ *   normalize+dedupe). Duplicate owner ids never count as a peer.
+ * - Missing ownerId → fail closed: require ≥2 distinct ids (never treat
+ *   singleton/empty owner-only as shared).
+ */
+export function sharedFromScopeVisible(
   scope: string | null | undefined,
   visibleTo: unknown,
+  ownerId?: string | null,
 ): boolean {
   if (String(scope ?? "personal").toLowerCase() !== "personal") {
     return true;
   }
-  return jsonArrayLen(visibleTo) > 0;
+  const ids = normalizeVisibleToIds(visibleTo);
+  const owner = String(ownerId ?? "").trim();
+  if (owner) {
+    return ids.some((id) => id !== owner);
+  }
+  return ids.length > 1;
 }
 
 /** Build evidence events from loaded DB-shaped rows (pure; testable). */
@@ -318,6 +343,8 @@ export function evidenceFromListItemRows(
     data: unknown;
     scope?: string | null;
     visibleTo?: unknown;
+    /** List owner employee id — required for personal peer detection. */
+    ownerId?: string | null;
     listScope?: string | null;
     listVisibleTo?: unknown;
   }>,
@@ -338,10 +365,16 @@ export function evidenceFromListItemRows(
         meeting,
       },
     });
-    const itemShared = sharedFromScopeVisible(row.scope, row.visibleTo);
+    const ownerId = row.ownerId ?? null;
+    const itemShared = sharedFromScopeVisible(
+      row.scope,
+      row.visibleTo,
+      ownerId,
+    );
     const listShared = sharedFromScopeVisible(
       row.listScope,
       row.listVisibleTo,
+      ownerId,
     );
     if (itemShared || listShared) {
       out.push({
@@ -361,6 +394,8 @@ export function evidenceFromFilingRows(
     createdAt: Date;
     scope?: string | null;
     visibleTo?: unknown;
+    /** Filing owner employee id. */
+    ownerId?: string | null;
     hasMedia?: boolean;
   }>,
 ): CapabilityEvidenceEvent[] {
@@ -369,7 +404,7 @@ export function evidenceFromFilingRows(
     at: row.createdAt,
     entityId: row.id,
     attrs: {
-      shared: sharedFromScopeVisible(row.scope, row.visibleTo),
+      shared: sharedFromScopeVisible(row.scope, row.visibleTo, row.ownerId),
       hasMedia: row.hasMedia === true,
       op: "add",
     },
@@ -393,6 +428,8 @@ export function evidenceFromContactRows(
     createdAt: Date;
     scope?: string | null;
     visibleTo?: unknown;
+    /** Contact owner employee id. */
+    ownerId?: string | null;
   }>,
 ): CapabilityEvidenceEvent[] {
   return rows.map((row) => ({
@@ -400,7 +437,7 @@ export function evidenceFromContactRows(
     at: row.createdAt,
     entityId: row.id,
     attrs: {
-      shared: sharedFromScopeVisible(row.scope, row.visibleTo),
+      shared: sharedFromScopeVisible(row.scope, row.visibleTo, row.ownerId),
       op: "add",
     },
   }));
@@ -412,16 +449,71 @@ export function evidenceFromContactBookRows(
     updatedAt: Date;
     scope?: string | null;
     visibleTo?: unknown;
+    /** Contact-book owner employee id. */
+    ownerId?: string | null;
   }>,
 ): CapabilityEvidenceEvent[] {
   return rows
-    .filter((row) => sharedFromScopeVisible(row.scope, row.visibleTo))
+    .filter((row) =>
+      sharedFromScopeVisible(row.scope, row.visibleTo, row.ownerId),
+    )
     .map((row) => ({
       kind: "directory.book_shared" as const,
       at: row.updatedAt,
       entityId: row.id,
       attrs: { shared: true },
     }));
+}
+
+/**
+ * Loader-shaped list rows → evidence events (same map as
+ * {@link loadCapabilityEvidenceEvents}). Exported so offline tests can prove
+ * assign rows (list on assignee, loaded via addedById=asker) keep ownerId =
+ * list.employeeId and still count as peer sharing after the owner-only fix.
+ */
+export function evidenceEventsFromLoadedListItems(
+  listItems: Array<{
+    id: string;
+    createdAt: Date;
+    data: unknown;
+    scope?: string | null;
+    visibleTo?: unknown;
+    addedById?: string | null;
+    list: {
+      listType: string;
+      scope?: string | null;
+      visibleTo?: unknown;
+      employeeId: string;
+    };
+  }>,
+): CapabilityEvidenceEvent[] {
+  return evidenceFromListItemRows(
+    listItems.map((row) => ({
+      id: row.id,
+      createdAt: row.createdAt,
+      listType: row.list.listType,
+      data: row.data,
+      scope: row.scope,
+      visibleTo: row.visibleTo,
+      ownerId: row.list.employeeId,
+      listScope: row.list.scope,
+      listVisibleTo: row.list.visibleTo,
+    })),
+  );
+}
+
+/**
+ * Prisma `where` for list-item evidence load — includes rows the speaker
+ * assigned onto someone else's book (`addedById`).
+ */
+export function capabilityListItemEvidenceWhere(employeeId: string) {
+  return {
+    deletedAt: null as const,
+    OR: [
+      { list: { employeeId, deletedAt: null as const } },
+      { addedById: employeeId },
+    ],
+  };
 }
 
 /**
@@ -453,19 +545,14 @@ export async function loadCapabilityEvidenceEvents(input: {
         },
       }),
       prisma.employeeListItem.findMany({
-        where: {
-          deletedAt: null,
-          OR: [
-            { list: { employeeId, deletedAt: null } },
-            { addedById: employeeId },
-          ],
-        },
+        where: capabilityListItemEvidenceWhere(employeeId),
         select: {
           id: true,
           createdAt: true,
           data: true,
           scope: true,
           visibleTo: true,
+          addedById: true,
           list: {
             select: {
               listType: true,
@@ -483,6 +570,7 @@ export async function loadCapabilityEvidenceEvents(input: {
           createdAt: true,
           scope: true,
           visibleTo: true,
+          employeeId: true,
           attachmentLinks: { select: { id: true }, take: 1 },
         },
       }),
@@ -504,6 +592,7 @@ export async function loadCapabilityEvidenceEvents(input: {
           createdAt: true,
           scope: true,
           visibleTo: true,
+          ownerEmployeeId: true,
         },
       }),
       prisma.contactBook.findMany({
@@ -513,30 +602,21 @@ export async function loadCapabilityEvidenceEvents(input: {
           updatedAt: true,
           scope: true,
           visibleTo: true,
+          ownerEmployeeId: true,
         },
       }),
     ]);
 
   const events: CapabilityEvidenceEvent[] = [
     ...evidenceFromReminderRows(reminders),
-    ...evidenceFromListItemRows(
-      listItems.map((row) => ({
-        id: row.id,
-        createdAt: row.createdAt,
-        listType: row.list.listType,
-        data: row.data,
-        scope: row.scope,
-        visibleTo: row.visibleTo,
-        listScope: row.list.scope,
-        listVisibleTo: row.list.visibleTo,
-      })),
-    ),
+    ...evidenceEventsFromLoadedListItems(listItems),
     ...evidenceFromFilingRows(
       filings.map((row) => ({
         id: row.id,
         createdAt: row.createdAt,
         scope: row.scope,
         visibleTo: row.visibleTo,
+        ownerId: row.employeeId,
         hasMedia: row.attachmentLinks.length > 0,
       })),
     ),
@@ -551,8 +631,24 @@ export async function loadCapabilityEvidenceEvents(input: {
           filingId: row.filingId,
         })),
     ),
-    ...evidenceFromContactRows(contacts),
-    ...evidenceFromContactBookRows(books),
+    ...evidenceFromContactRows(
+      contacts.map((row) => ({
+        id: row.id,
+        createdAt: row.createdAt,
+        scope: row.scope,
+        visibleTo: row.visibleTo,
+        ownerId: row.ownerEmployeeId,
+      })),
+    ),
+    ...evidenceFromContactBookRows(
+      books.map((row) => ({
+        id: row.id,
+        updatedAt: row.updatedAt,
+        scope: row.scope,
+        visibleTo: row.visibleTo,
+        ownerId: row.ownerEmployeeId,
+      })),
+    ),
   ];
 
   return events;
