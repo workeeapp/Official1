@@ -3,7 +3,7 @@
 **Role:** Short execution mirror of `docs/LUCY_MASTER_ROADMAP.md` §7.  
 **Update rule:** §6.2 — sync on every completed work unit.
 
-**Last synced:** 2026-11-29 — **H1b Tip-Contract Live Closure** verified locally (await commit); Keep-Clock P0 committed `0775a8a`; A+B `b63991e`; **WA-Templates-P0 deferred**
+**Last synced:** 2026-11-29 — scoped closure: H1b genuine-silence Live + Soft Try/Tip Share Live unit (S1 PASS; S2/S3 INCONCLUSIVE); Tip-Contract `6aadcb6` already on origin; **WA-Templates-P0 deferred**. Soft Try stale-show / F1 DeliveryAttempt / Prospect first-value remain **deferred local WIP** (not in this closure).
 
 ---
 
@@ -11,33 +11,72 @@
 
 | Field | Value |
 |-------|--------|
-| **Branch** | `feat/reminder-recurrence` (local ahead; **no push**) |
-| **Latest completed milestone (committed)** | **Keep-Clock P0** `0775a8a`; prior **Overdue/Stale A+B** `b63991e`; **WA-Invite-P0** `9d66e15` |
-| **Latest in-progress (local)** | **H1b Tip-Contract Live Closure** — §5/schema tip contract align + Soft Try Tip-ladder clarify + Live tip-fit gate (`shopping_mid_qty`) |
-| **Active gate** | Commit H1b Tip-Contract Live Closure when approved; **WA-Templates-P0** deferred (cloud + template-capable WA account) |
-| **Single next action** | Commit Tip-Contract unit when approved — then cloud/Templates sequence; **not** Templates until infra prerequisites |
+| **Branch** | `feat/reminder-recurrence` |
+| **Latest completed milestone (on origin before this closure)** | **H1b Tip-Contract** `6aadcb6`; Keep-Clock `0775a8a`; A+B `b63991e`; WA-Invite `9d66e15`; Orch `04c62b1` |
+| **This closure (G2 + G3)** | H1b genuine-silence Live; Soft Try / Tip Share Live unit **closed** (S1 PASS; S2/S3 INCONCLUSIVE retained) |
+| **Deferred local WIP (not committed)** | Soft Try stale-show; F1 reminder DeliveryAttempt sourceKey (+ compose skipReason / UWM timeout); Prospect cold first-value brief |
+| **Active gate** | Authorize **Unified System-Wide Audit & Verification** (mandatory; **not started**). **WA-Templates-P0** deferred (cloud + template-capable WA account) |
+| **Single next action** | Start System-Wide Audit when authorized; **do not** start broad gap implementation before Audit review; **do not** start Templates until infra prerequisites |
 
 ---
 
-## H1b Tip-Contract Live Closure — local (await commit)
+## Unified System-Wide Audit & Verification — mandatory (NOT STARTED)
 
-**Status:** Implementation + verification closed locally (2026-11-29). **Not committed.**
+**Status:** Documented in roadmap as required phase. **Not started. Not completed.**
 
-**Product lock (Tal):** after ordinary act → silence / Soft Try / Tip all valid by context; no forced offer every act. Live proves Tip when Tip is best-fit — not `shopping_adv_share` after plain shopping add.
+**Placement:** After Soft Try / Tip Share unit closure; **before** broad gap implementation, further capability expansion, final Unified Intelligence verification, and Pilot Readiness. Distinct from later **TQ** hardening.
 
-**Evidence:** Offline tip/H1b/complementary/suppress **35/35** · stub chat-path **5/5** · Live tip-emit **1/1** (solo qty) · tips-phase1-ab **7/7** · shopping-intent-persist **10/10**.
-
-**Not claimed:** WhatsApp tip E2E; NI-B4 #1 new↔veteran; PostSave→SoftTry; Tips-P0b.
+**Audit = READ-ONLY.** Gap implementation only after report + prioritization review. Reuse existing harness/recorder; no new test framework / recommendation engine. Prior focused audits are background only — they do **not** satisfy this milestone.
 
 ---
 
-## Keep-Clock P0 — COMMITTED locally `0775a8a` (not pushed)
+## Soft Try / Tip Share Live unit — CLOSED (this closure)
+
+**Status:** Closed with documented honesty (2026-11-29). Live harness committed. Report evidence: `backend/scripts/.tmp-soft-try-vs-tip-share-live.json` (local artifact; not SoT).
+
+| Arm | Product outcome |
+|-----|-----------------|
+| S1 ordinary household shopping | **PASS** — no Soft Try share / no `shopping_adv_share`; Act persisted |
+| S2 coordination filing | **INCONCLUSIVE** — filing injected; model did not select Soft Try share |
+| S3 soft:share suppress | **INCONCLUSIVE** — correctly gated (no S2 Soft Try baseline) |
+
+**Not claimed:** Soft Try share selection under coordination; Backend `soft_try_suppressed` causal proof; Soft Try-instead-of-Tip; S4 (remains p16).
+
+---
+
+## H1b Tip-Contract Live Closure — COMMITTED `6aadcb6` (on origin)
+
+**Status:** Closed and pushed.
+
+## H1b genuine-silence Live — CLOSED (this closure)
+
+**Status:** Fail-closed Live gate committed (2026-11-29).
+
+**Scenario:** solo · `תוסיפי 2 יוגורטים לקניות` (qty already stated) → no Tip, no Soft Try, no offer prose.
+
+**Evidence:** Live silence **1/1 PASS**. Report `.tmp-h1b-tip-emit-live.json` → `silence` (local artifact; tipEmit section in that file may be empty from silence-only write — tip-fit remains proven by Tip-Contract `6aadcb6`, not that tipEmit blob).
+
+**Not claimed:** Soft Try-instead-of-Tip Live fail-closed; WhatsApp tip E2E; NI-B4 #1; PostSave→SoftTry; Tips-P0b.
+
+---
+
+## Deferred local WIP (explicit — not this closure)
+
+| Unit | Status |
+|------|--------|
+| Soft Try stale-show (scoped dump) | Local verified eval-db 4/4; **deferred** |
+| F1 DeliveryAttempt per-occurrence sourceKey | Local; **deferred** (compose `skipReason` / UWM timeout not part of F1) |
+| Prospect cold first-value brief | Local; **deferred** |
+
+---
+
+## Keep-Clock P0 — COMMITTED `0775a8a` (on origin)
 
 **Status:** Closed. Structured `lists.update.keep_reminder_time`; ordinary + overdue RESCHEDULE; standing out of scope.
 
 ---
 
-## Overdue/Stale A+B — COMMITTED locally `b63991e` (not pushed)
+## Overdue/Stale A+B — COMMITTED `b63991e` (on origin)
 
 **Status:** Implementation + verification closed; committed `b63991e` (2026-11-28/29).
 
@@ -81,7 +120,7 @@ Then implement shared Template delivery for known closed-window **and** unknown 
 
 ---
 
-## WA-Invite-P0 (committed `9d66e15` — not pushed)
+## WA-Invite-P0 (committed `9d66e15` — on origin)
 
 Known+closed → marker + notice; unknown-only invite; body preserved. **No Templates.**
 
@@ -89,13 +128,13 @@ Known+closed → marker + notice; unknown-only invite; body preserved. **No Temp
 
 ## Orch-Outcome-P0 (closed)
 
-`04c62b1` — not pushed.
+`04c62b1` — on origin.
 
 ---
 
-## H1b engine (closed locally — not pushed)
+## H1b engine (closed — on origin)
 
-`dcadccc` · `88a51ad` · `44598be` · `be99476` — engine no complementary fallback. Tip-Contract Live Closure closes prior Live tip-emit gap (local, await commit).
+`dcadccc` · `88a51ad` · `44598be` · `be99476` — engine no complementary fallback. Tip-Contract Live Closure closes prior Live tip-emit gap.
 
 ---
 
@@ -103,18 +142,21 @@ Known+closed → marker + notice; unknown-only invite; body preserved. **No Temp
 
 1. **A+B closure** — done `b63991e`  
 2. **Keep-Clock Exception** — done `0775a8a`  
-3. **H1b Tip-Contract Live Closure** — verified locally; **commit when approved**  
-4. **Cloud migration and WhatsApp account upgrade**  
-5. **WA-Templates-P0** — mandatory before pilot; **deferred** until step 4  
-6. **WhatsApp E2E**  
-7. **TQ → Pilot Readiness**  
+3. **H1b Tip-Contract** — done `6aadcb6`; **genuine-silence Live** — done (this closure)  
+4. **Soft Try / Tip Share Live unit** — closed (this closure; S1 PASS; S2/S3 INCONCLUSIVE)  
+5. **Unified System-Wide Audit & Verification** — **mandatory; not started** (READ-ONLY → review → gap closure only after approval)  
+6. **Cloud migration and WhatsApp account upgrade**  
+7. **WA-Templates-P0** — mandatory before pilot; **deferred** until step 6  
+8. **WhatsApp E2E**  
+9. **TQ → Pilot Readiness**  
 
-**Not default next ahead of this sequence:** Push (Invite/Orch/H1b) · PostSave→SoftTry.  
-**NO-GO:** Planner · Tips-P0b · H1b-with-fallback · Templates inside Invite-P0 · starting Templates before cloud + account upgrade  
+**Deferred (not sequence-blocking):** Soft Try stale-show · F1 DeliveryAttempt sourceKey · Prospect cold first-value.  
+**Not default next ahead of this sequence:** PostSave→SoftTry · gap implementation before System-Wide Audit review.  
+**NO-GO:** Planner · Tips-P0b · H1b-with-fallback · Templates inside Invite-P0 · starting Templates before cloud + account upgrade · marking System-Wide Audit complete without report+review  
 
 ---
 
 ## Pointers
 
-- Roadmap §7 H1b Tip-Contract Live Closure · Keep-Clock · Overdue/Stale A+B · WA-Templates-P0 (deferred)  
+- Roadmap §7 · Unified System-Wide Audit & Verification · Soft Try/Tip Share · H1b silence · Keep-Clock · Overdue/Stale A+B · WA-Templates-P0 (deferred)  
 - `.cursor/rules/lucy-master-roadmap.mdc`

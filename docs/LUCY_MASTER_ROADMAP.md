@@ -3,7 +3,7 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-28 (**Overdue/Stale A+B VERIFICATION COMPLETE**; **WA-Templates-P0** mandatory pre-pilot but **deferred** until cloud infra + WhatsApp business/template-capable account; **WA-Invite-P0** `9d66e15`; A+B await commit)  
+**עדכון אחרון:** 2026-11-29 (H1b genuine-silence + Soft Try/Tip Share Live unit **closed** this closure — S1 PASS; S2/S3 INCONCLUSIVE; Tip-Contract `6aadcb6` on origin; **Unified System-Wide Audit** next — **not started**; **WA-Templates-P0** deferred until cloud + template-capable WA account)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence** / **Unified Personalized Interaction Intelligence** / **Bounded Intelligence Architecture**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -460,11 +460,34 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 
 אין לסווג כל הצעה כ-Soft Try; יש לזהות את המקור האמיתי שלה.
 
+### שלב — Unified System-Wide Audit & Verification (חובה; **לא התחיל**; לא מסומן כהושלם)
+
+**עיקרון:** אבן־דרך מחייבת לאימות Lucy כמערכת **Unified Personal Intelligence** שלמה — לא אוסף יכולות שעובדות בנפרד. **ה־Audit עצמו READ-ONLY.** יישום פערים רק אחרי סקירת דוח + עדיפויות. **אין** לסמן מנגנון כמאומת רק כי קיים קוד או שעבר Offline. **אין** לדרוש Live לכל התנהגות דטרמיניסטית; **כן** לדרוש Live (עם שלושת ה־checkpoints) כשנבדקים שיפוט מודל או התנהגות משולבת. **אין** לכפות ניסוח/ערוץ יחיד כשיש כמה תוצאות תקפות. **Reuse** תשתיות הבדיקה וה־recorder הקיימים — **אין** framework בדיקות חדש ואין recommendation engine.
+
+**מיקום ברצף (חובה):** אחרי סגירת יחידת **Soft Try / Tip Share** הנוכחית, **ולפני** יישום פערים רחב, הרחבת יכולות נוספת, אימות Unified Intelligence סופי, ו־**Pilot Readiness**. נפרד מ־**שלב TQ** (להלן): Audit מערכתי זה בא **קודם** לסגירת פערים מתועדפת; TQ נשאר שער איכות מאוחר יותר אחרי מסלולי מימוש לפיילוט.
+
+**סטטוס:** **Not started.** Audits קודמים (UPI / Tip strategy / Soft Try–Tip Share reconciliation וכו׳) הם **רקע / נקודת התחלה** — **אינם** ממלאים אבן־דרך זו.
+
+**היקף חובה:**
+
+1. מלאי כל יכולת/מנגנון production אמיתי ב־Lucy — לא רק מה שכבר נסקר ב־audits קודמים.
+2. הבחנה: production מול prototype / deprecated / test-only / planned.
+3. Audit לכל יכולת בשכבות רלוונטיות: persistence · retrieval · freshness · context composition · injection בפועל · model judgment · PIE · Backend enforcement · execution · delivery · learning מתגובות.
+4. Audit חוצה־יכולות ואינטליגנציה משולבת — לא רק רכיבים בודדים.
+5. שילוב offline/eval-db דטרמיניסטי · Live model-in-the-loop · E2E לפי מה שההתנהגות דורשת.
+6. ב־Live רלוונטי — שלושה checkpoints פרטיות־בטוחים: **CP1** context מדויק שהוזרק · **CP2** raw model לפני PIE/Backend · **CP3** תשובה סופית + פעולה/ביצוע בפועל.
+7. מטריצת כיסוי מאוחדת: strong / partial / missing / stale|conflicting / execution-only / context-only / model-judgment / end-to-end.
+8. זיהוי: כיסוי חסר · כשלים · כפילויות · מורכבות מיותרת · מועמדים ל־retirement.
+9. תוכנית סגירת פערים מתועדפת עם תלויות וחומרה — ליישום רק אחרי אישור סקירה.
+10. Reuse harness/recorder קיים; אסור framework בדיקות חדש או recommendation engine.
+
+**Deliverables:** inventory · coverage matrix · gaps/risks · prioritized gap-closure plan · overall confidence verdict. **אין** לסמן אבן־דרך זו כהושלמה בלי דוח + סקירה מפורשים.
+
 ### שלב TQ — Lucy Testing & Quality Hardening (מתוכנן; לא מאושר עכשיו)
 
-**עיקרון:** ממשיכים בקצב הפיתוח המתוכנן (NI-P0 / G5 / Tips / EI וכו׳ לפי אישור מוצר). במקביל נשמרת משמעת **§6.3** — בדיקות ממוקדות לפי סיכון בכל יחידת מימוש. **אין** לעכב מסלולי מימוש בגלל אבן־דרך זו; **אין** להרחיב יחידות מימוש (כולל G4 שכבר נסגר) «למען» Testing & Quality.
+**עיקרון:** ממשיכים בקצב הפיתוח המתוכנן (NI-P0 / G5 / Tips / EI וכו׳ לפי אישור מוצר). במקביל נשמרת משמעת **§6.3** — בדיקות ממוקדות לפי סיכון בכל יחידת מימוש. **אין** לעכב מסלולי מימוש בגלל אבן־דרך זו; **אין** להרחיב יחידות מימוש (כולל G4 שכבר נסגר) «למען» Testing & Quality. **אינו מחליף** את **Unified System-Wide Audit & Verification** (לעיל) — TQ בא אחרי מסלולי מימוש לפיילוט; ה־Audit המערכתי בא לפני יישום פערים רחב.
 
-**מיקום ברצף:** אחרי השלמת מסלולי המימוש המתוכננים הרלוונטיים לפיילוט, **ולפני** סגירת **Pilot Readiness (§שלב 6)**. לא המשימה הפעילה הבאה.
+**מיקום ברצף:** אחרי השלמת מסלולי המימוש המתוכננים הרלוונטיים לפיילוט (ובכלל זה אחרי סגירת פערים שאושרו מתוך ה־Unified System-Wide Audit), **ולפני** סגירת **Pilot Readiness (§שלב 6)**. לא המשימה הפעילה הבאה.
 
 **תנאי כניסה (חובה לפי סדר):**
 
@@ -484,7 +507,7 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 
 ### שלב 6 — Pilot Readiness
 
-**שער קדם:** **שלב TQ (Testing & Quality Hardening)** — אחרי מסלולי המימוש המתוכננים: תחילה Audit תשתיות־בדיקה, אחר כך סשן מקיף מאושר — לפני סגירת מוכנות לפיילוט. ראה שלב TQ לעיל. אינו מעכב מימוש שוטף.
+**שערי קדם:** (1) **Unified System-Wide Audit & Verification** (חובה; READ-ONLY ואז gap-closure מאושר) — ראה שלב לעיל; (2) **שלב TQ (Testing & Quality Hardening)** — אחרי מסלולי המימוש המתוכננים לפיילוט: תחילה Audit תשתיות־בדיקה, אחר כך סשן מקיף מאושר — לפני סגירת מוכנות לפיילוט. אינו מעכב מימוש שוטף שאושר.
 
 כל הדרישות הבאות הן חלק מתנאי המוכנות לפיילוט:
 
@@ -647,7 +670,7 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** **H1b Tip-Contract Live Closure** verified locally (**await commit**). A+B `b63991e` + Keep-Clock `0775a8a` committed locally (not pushed). **Task–Reminder Synchronization Policy** locked (incl. Keep-Clock). **WA-Invite-P0** `9d66e15` / Orch `04c62b1` not pushed. Product lock: **any** business WhatsApp outside open 24h window → Meta-approved **Template** (known **and** unknown/acquisition). **WA-Templates-P0 = mandatory before pilot** but **deferred** until (1) Lucy is on **cloud infrastructure** and (2) WhatsApp is upgraded from the current free-account setup to a **template-capable business account** — **not** the immediate next implementation task and **not** a blocker for current development. Planner / Tips-P0b = **NO-GO**.
+**שער פעיל:** Authorize **Unified System-Wide Audit & Verification** (mandatory; **not started**). Soft Try / Tip Share Live unit **closed** (S1 PASS; S2/S3 INCONCLUSIVE). H1b Tip-Contract `6aadcb6` + genuine-silence Live **on this closure**. A+B `b63991e` + Keep-Clock `0775a8a` + WA-Invite `9d66e15` + Orch `04c62b1` **on origin**. **Task–Reminder Synchronization Policy** locked. Product lock: **any** business WhatsApp outside open 24h window → Meta-approved **Template** (known **and** unknown/acquisition). **WA-Templates-P0 = mandatory before pilot** but **deferred** until cloud + template-capable WhatsApp business account — **not** immediate next / **not** a current-dev blocker. Planner / Tips-P0b = **NO-GO**. Do **not** start broad gap implementation before the System-Wide Audit report is reviewed. **Deferred local WIP (not this gate):** Soft Try stale-show · F1 DeliveryAttempt sourceKey · Prospect cold first-value.
 
 **הושלם:**
 
@@ -692,7 +715,7 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 | **Thin Schema Companion** | **Partial** — schema is `LLM.action.json` → `text.format` only (no `tools[]` on main chat); schema still thick (~62k chars; ~35k at `04cfb2e`) with long Hebrew scenario prose |
 | **Per-turn Facts** | **Implemented** — `liveFacts` via `composeTurnContext`; excluded from stored OpenAI conversation (`createLiveFactsResponse` / `store:false`) so history prefix stays cacheable (`llm-client.ts`) |
 | **Hierarchy Kernel > Capability > Examples > Personality** | **Not enforced** — no explicit priority layer; last/loudest rule wins |
-| **Slice A / Track A join dedupe** | **Slice A done** (`f5c5642`); **Slice B done** (`4d68fc9`; VD §6→registry; not pushed); Soft Try SoT / further Track A still open |
+| **Slice A / Track A join dedupe** | **Slice A done** (`f5c5642`); **Slice B done** (`4d68fc9`; VD §6→registry; on origin); Soft Try SoT done; further Track A stop-gated |
 | **Stage 2 FACTS_RULES in instructions** | **Implemented** — rules ride in instructions; fact blocks data-only (`rulesInInstructions`) |
 | **`buildLucyInstructions` single path** | **Implemented** — shared by production + evals (`chat.service.ts`) |
 | **`04cfb2e` DECISION & FOCUS / live domains** | **Landed** — then catalog continued to grow (Soft Try, EI, Voice, missions, …) |
@@ -813,7 +836,7 @@ sendChatMessage (chat.service.ts)
 
 **Artifact:** canvas `prompt-architecture-consolidation.canvas.tsx`.
 
-### Soft Try SoT — (**COMPLETED, 2026-11-28, committed; not pushed**)
+### Soft Try SoT — (**COMPLETED, 2026-11-28, committed; on origin**)
 
 **היקף:** `export const SOFT_TRY_OPPORTUNITY_RULE` = SoT ל־CHANNEL SPLIT / G4 / decline-suppress-lift; `LLM.config` Stage D + STRUCTURED LIST HOW + soft-signal → pointers; STRUCTURED LIST BAR/ON APPROVAL/illustration נשמרו. אין PIE/engine/schema/Tips/EI/Act/DB sync.
 
@@ -1014,7 +1037,7 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 
 **ורדיקט H1 (מעודכן אחרי Alignment Audit):** Model-led Hybrid **feasible**. Soft Try = ערוץ Hybrid מוכח (model preview + engine validate + PIE). **Tip engine = ספק קטלוג/lifecycle/compose — לא «fallback intelligence».** ניסוח ישן «tip engine נשאר fallback» **מבוטל** כהצדקה ל־complementary auto-pick. אין מנוע המלצות חדש.
 
-### H1b — Model-led tip key selection / Hybrid Tips (**COMPLETED — verification closure; not pushed**)
+### H1b — Model-led tip key selection / Hybrid Tips (**COMPLETED — on origin**)
 
 **מקור:** Alignment + Engine-Authored Classification. Commit `dcadccc`. Verification `88a51ad` + gap-closure.
 
@@ -1032,7 +1055,19 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 - `h1b-tip-emit.live-sendchat.eval-db.test.ts` — fail-closed Live tip-emit proof
 - `scripts/_h1b-lucy-sync-eval-db.ts` — eval-DB-only Lucy file-prompt sync
 
-#### H1b Tip-Contract Live Closure — (**COMPLETED locally — await commit**, 2026-11-29)
+#### Soft Try / Tip Share Live unit — (**CLOSED**, 2026-11-29)
+
+**סטטוס:** Closed this closure. Product-aligned S1/S2/S3 Live on eval-db.
+
+| Arm | Outcome |
+|-----|---------|
+| S1 ordinary household shopping | **PASS** — no Soft Try share / no `shopping_adv_share`; Act persisted |
+| S2 coordination filing | **INCONCLUSIVE** — model did not select Soft Try share |
+| S3 soft:share suppress | **INCONCLUSIVE** — gated (no S2 Soft Try baseline) |
+
+**Not claimed:** Soft Try share selection under coordination; Backend `soft_try_suppressed` causal proof; Soft Try-instead-of-Tip; S4 (p16).
+
+#### H1b Tip-Contract Live Closure — (**COMMITTED and PUSHED** `6aadcb6`, 2026-11-29)
 
 **משימה מאושרת:** יישור חוזה Tip עם H1b + Live tip-fit (לא engine חדש; לא PostSave→SoftTry).
 
@@ -1051,7 +1086,8 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 |-------|--------|--------|
 | Offline tip/H1b/complementary/suppress/p0a-seeds | **35/35** | focused suite |
 | Stub chat-path | **5/5** | silence / emit / invalid / suppress / Soft Try XOR |
-| Live tip-emit (tip-fit) | **1/1 PASS** | solo `shopping_mid_qty`; report `.tmp-h1b-tip-emit-live.json` |
+| Live tip-emit (tip-fit) | **1/1 PASS** | solo `shopping_mid_qty`; report `.tmp-h1b-tip-emit-live.json` → `tipEmit` |
+| Live tip-emit (genuine silence) | **1/1 PASS** (this closure) | solo `תוסיפי 2 יוגורטים לקניות` — tips=[] · no tip emit · no Soft Try · no offer prose; report → `silence` |
 | Live tips-phase1-ab | **7/7** | L2 accepts share XOR **or** qty tip **or** silence |
 | Live Act shopping-intent-persist | **10/10** | Act-first non-reg |
 
@@ -1064,13 +1100,14 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 | **Live tips-phase1-ab** | **7/7** | re-verified after Tip-Contract |
 | **Live Act shopping-intent-persist** | **10/10** | Act-first intact |
 | **Live tip-emit (targeted)** | **PASS** (Tip-Contract) | tip-fit qty scenario — prior share-forced FAIL closed |
+| **Live tip-emit (genuine silence)** | **PASS** (this closure) | qty-already-stated shopping add — fail-closed no Tip / no Soft Try |
 | **WhatsApp tip E2E** | **Not run** | not broadened |
 
-**Acceptance map:** engine path proven; **Live voluntary tip selection→emit proven** on tip-fit qty scenario. Silence/Soft Try after ordinary acts remain valid product outcomes.
+**Acceptance map:** engine path proven; **Live voluntary tip selection→emit proven** on tip-fit qty scenario; **Live genuine silence proven** when qty already stated (solo). Soft Try-instead-of-Tip Live fail-closed still open. Silence/Soft Try/Tip remain valid product outcomes by context.
 
-**מחוץ ל־H1b / Tip-Contract:** Orch-Outcome-P0 committed `04c62b1` (not pushed) · PostSave→SoftTry / catalog prune / TQ / Track A נוסף / NI-B4 #1 = **מוצע / לא מאושר**.
+**מחוץ ל־H1b / Tip-Contract:** Orch-Outcome-P0 `04c62b1` (on origin) · PostSave→SoftTry / catalog prune / TQ / Track A נוסף / NI-B4 #1 = **מוצע / לא מאושר**. Soft Try stale-show / F1 sourceKey / Prospect first-value = **deferred local WIP**.
 
-**סטטוס:** Engine `dcadccc`+verification local; Tip-Contract **local unverified-commit**. **Push / Tip-Contract commit require separate approval.**
+**סטטוס:** Engine + Tip-Contract `6aadcb6` **on origin**; genuine-silence Live **closed this closure**.
 
 ### UPI Resume Gate — Next-unit selection (CLOSED read-only, 2026-11-28)
 
@@ -1290,7 +1327,7 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 
 **קבצים:** `apply-result-reply.ts`, `chat.service.ts`, `apply-result-reply.offline.test.ts` (+ docs/rules).
 
-**סטטוס:** **Committed** `04c62b1` (`fix(orch): preserve mixed action outcomes in replies`). **Not pushed.**
+**סטטוס:** **Committed and pushed** `04c62b1` (`fix(orch): preserve mixed action outcomes in replies`).
 
 ### WA Identity / 24h Window / Invitation / Pending Relay — Audit (CLOSED read-only, 2026-11-28)
 
@@ -1393,13 +1430,13 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 | Keep-clock exception (reschedule task, preserve reminder) | **Committed** `0775a8a` — structured `keep_reminder_time` on `lists.update`; one-off only |
 | Reminder → Task forbidden | **Implemented** — Reminder→Task invariant + digital-kind guards proven offline/eval-db under A+B |
 
-#### Task–Reminder Keep-Clock Exception — (**COMMITTED** `0775a8a`, 2026-11-29 — not pushed)
+#### Task–Reminder Keep-Clock Exception — (**COMMITTED and PUSHED** `0775a8a`, 2026-11-29)
 
 **Status:** Minimal P0 after A+B `b63991e`. Model emits structured `lists.update` field `keep_reminder_time: true` only on explicit keep-reminder asks; engine skips `shiftLinkedClocksForTaskMove` for that task (exact absolute `fireAt` preserved; digital worker להזכיר left put). Absent/false → default offset shift. Standing recurrence **out of scope** (`keep_reminder_time` does not skip `shiftLinkedClocksForStandingMove`). Overdue RESCHEDULE **honors** the same field via `keepReminderTimeById` in `overdue-stale-lifecycle.ts` (no silent bypass). Reminder→Task still prohibited. No new planner/table/engine.
 
 **קבצים:** `LLM.action.json`, `LLM.config.json`, `keep-reminder-time.ts`, `employee-records.service.ts`, `overdue-stale-lifecycle.ts`, `chat.service.ts` (ONE-OFF TASK MOVE prompt), tests `keep-reminder-time.offline|eval-db|live-sendchat`, docs/rules.
 
-#### WA-Invite-P0 — (**COMMITTED** `9d66e15`, 2026-11-28 — not pushed)
+#### WA-Invite-P0 — (**COMMITTED and PUSHED** `9d66e15`, 2026-11-28)
 
 **Done (product routing / copy — not Templates):**
 1. `buildColdInvitesForNoSession` splits **known** vs **unknown** (`isKnownWhatsAppRecipient`).
@@ -1443,7 +1480,7 @@ Must cover before pilot (once infra+account ready):
 
 **Depends on:** (a) cloud Lucy + template-capable WhatsApp business account; (b) WA-Invite-P0 known/unknown split + markers. **Do not** ship pilot on acquisition-invite UX or free-form outside window.
 
-**סטטוס Audit:** **CLOSED**. **WA-Invite-P0:** committed `9d66e15` — **not pushed**. **WA-Templates-P0:** not started; **deferred** on infra/account.
+**סטטוס Audit:** **CLOSED**. **WA-Invite-P0:** `9d66e15` on origin. **WA-Templates-P0:** not started; **deferred** on infra/account.
 
 ### H1a — Compact Capability Knowledge / Familiarity Inject (2026-11-28)
 
@@ -2191,19 +2228,21 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - **G5** נשאר נפרד (תחרות משבצת reminder).
 - **NI-P0** נשאר מועמד נפרד לטבעיות — לא מחליף G4.
 
-**החלטה שדורשת אישור מוצר עכשיו:** (א) **commit H1b Tip-Contract Live Closure** (verified locally); (ב) **Push** Invite `9d66e15` / Orch `04c62b1` / H1b / A+B `b63991e` / Keep-Clock `0775a8a` when approved; (ג) other approved product units — **not** WA-Templates-P0 until cloud + WhatsApp business/template account. **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; TQ בלי אישור. **Locked:** Task–Reminder Synchronization Policy (offset + notice + Keep-Clock `0775a8a`). **WA-Templates-P0:** mandatory before pilot; **deferred** on infra/account — not immediate next / not a current-dev blocker.
+**החלטה שדורשת אישור מוצר עכשיו:** (א) authorize **Unified System-Wide Audit** (READ-ONLY; not started) — Soft Try/Tip Share unit + silence Live closed this closure; (ב) other approved units — **not** WA-Templates-P0 until cloud + WhatsApp business/template account; **not** broad gap implementation before System-Wide Audit review; **not** Soft Try stale-show / F1 sourceKey / Prospect first-value unless newly approved. **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; TQ בלי אישור; marking System-Wide Audit complete without report+review. **Locked:** Task–Reminder Synchronization Policy (offset + notice + Keep-Clock `0775a8a`). **WA-Templates-P0:** mandatory before pilot; **deferred** on infra/account.
 
 ### רצף מוצע הבא (לא מאושר — ממתינים לאישור מפורש)
 
-1. **A+B closure** — committed locally `b63991e`.
-2. **Task→Reminder Keep-Clock Exception** — committed locally `0775a8a`.
-3. **H1b Tip-Contract Live Closure** (Remaining Intelligence and Onboarding verification) — **verified locally; await commit**.
-4. **Cloud migration and WhatsApp account upgrade** (infra prerequisites for Templates).
-5. **WA-Templates-P0** — still **mandatory before pilot**; **deferred** until step 4 (cloud + template-capable WhatsApp business account) is ready.
-6. **WhatsApp E2E**.
-7. **TQ → Pilot Readiness**.
+1. **A+B closure** — done `b63991e` (on origin).
+2. **Task→Reminder Keep-Clock Exception** — done `0775a8a` (on origin).
+3. **H1b Tip-Contract + genuine-silence Live** — Tip-Contract `6aadcb6` on origin; silence Live **closed this closure**.
+4. **Soft Try / Tip Share Live unit** — **closed this closure** (S1 PASS; S2/S3 INCONCLUSIVE retained).
+5. **Unified System-Wide Audit & Verification** — **mandatory**; **not started**; READ-ONLY audit → report + prioritized gaps → **gap implementation only after review**. Before broad gap closure, further capability expansion, final Unified Intelligence verification, and Pilot path.
+6. **Cloud migration and WhatsApp account upgrade** (infra prerequisites for Templates) — may proceed when approved; Templates still deferred until ready.
+7. **WA-Templates-P0** — still **mandatory before pilot**; **deferred** until step 6 (cloud + template-capable WhatsApp business account) is ready.
+8. **WhatsApp E2E**.
+9. **TQ → Pilot Readiness**.
 
-**Not default next ahead of this sequence:** Push (Invite/Orch/H1b) · PostSave→SoftTry. **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; Kernel/Packs בלי ראיה; starting Templates before cloud + account upgrade; claiming standing-move / ordinary list-update atomicity covered by A+B.
+**Not default next ahead of this sequence:** PostSave→SoftTry · gap implementation before audit review · committing deferred Soft Try stale-show / F1 / Prospect without new approval. **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; Kernel/Packs בלי ראיה; starting Templates before cloud + account upgrade; claiming standing-move / ordinary list-update atomicity covered by A+B; marking System-Wide Audit complete without an explicit report + review.
 
 התוכנית מצטברת תחת **Unified Personal Intelligence (§1.1)** + **Unified Personalized Interaction Intelligence (§1.2)** + **Bounded Intelligence Architecture (§1.3)** — Natural Intelligence / Memory / Soft Try / Tips / Slot / EI / Prompt efficiency הם פנים של אותה מטרה, לא תוכניות מתחרות. Testing & Quality הוא שער איכות לפני פיילוט — לא מנוע מקביל ולא תחליף ל־§6.3 השוטף.
 
@@ -2245,7 +2284,8 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - External Intelligence: **EI-Audit + EI-P0 סגורים**; EI-Pilot / underuse מדידה / Calendar עדיין פתוחים.
 - … + Alignment + Orchestration + Engine-Authored + **WA Identity/24h/Invite Audit** סגורים; **רצף:** Orch `04c62b1` → WA-Invite-P0 → (product continues) → **cloud + WA business/template account** → **WA-Templates-P0 (חובה לפני פיילוט, מושהה עד תלויות)** → PostSave→SoftTry כרלוונטי; Planner / Tips-P0b / H1b-with-fallback = **NO-GO**; TQ לא מתחיל.
 - **WhatsApp 24h window** = messaging lifecycle (לא זהות). Outside window → **Template required** for known **and** unknown/acquisition before pilot (WA-Templates-P0). **Deferred** until cloud Lucy + template-capable WhatsApp account — **not** immediate next / **not** current-dev blocker. Invite-P0: known+closed → preservation marker (≠ queue); unknown → acquisition UX until Templates.
-- **Testing & Quality Hardening (שלב TQ)** מתוכנן אחרי מימושים — עדיין לא Audit תשתיות ולא סשן מקיף; Test Studio לא בבנייה כעת.
+- **Unified System-Wide Audit & Verification** — אבן־דרך **חובה** אחרי Soft Try/Tip Share unit ולפני יישום פערים רחב / הרחבות / אימות UPI סופי / Pilot; **not started**; Audit READ-ONLY; יישום פערים רק אחרי סקירה.
+- **Testing & Quality Hardening (שלב TQ)** מתוכנן אחרי מסלולי מימוש לפיילוט (ואחרי סגירת פערים שאושרו מה־Audit המערכתי) — עדיין לא Audit תשתיות ולא סשן מקיף; Test Studio לא בבנייה כעת.
 
 ---
 
