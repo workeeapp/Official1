@@ -1,9 +1,9 @@
-# Lucy — ONGOING execution state
+﻿# Lucy — ONGOING execution state
 
 **Role:** Short execution mirror of `docs/LUCY_MASTER_ROADMAP.md` §7.  
 **Update rule:** §6.2 — sync on every completed work unit.
 
-**Last synced:** 2026-11-29 — scoped closure: H1b genuine-silence Live + Soft Try/Tip Share Live unit (S1 PASS; S2/S3 INCONCLUSIVE); Tip-Contract `6aadcb6` already on origin; **WA-Templates-P0 deferred**. Soft Try stale-show / F1 DeliveryAttempt / Prospect first-value remain **deferred local WIP** (not in this closure).
+**Last synced:** 2026-11-30 — **CP1–CP3 gap-fix committed** (harness + all four target-suite wirings; existing local Live CP artifacts retained, not re-run). Soft Try stale-show / F1 DeliveryAttempt / Prospect first-value remain **deferred local WIP**.
 
 ---
 
@@ -14,9 +14,22 @@
 | **Branch** | `feat/reminder-recurrence` |
 | **Latest completed milestone (on origin before this closure)** | **H1b Tip-Contract** `6aadcb6`; Keep-Clock `0775a8a`; A+B `b63991e`; WA-Invite `9d66e15`; Orch `04c62b1` |
 | **This closure (G2 + G3)** | H1b genuine-silence Live; Soft Try / Tip Share Live unit **closed** (S1 PASS; S2/S3 INCONCLUSIVE retained) |
+| **CP1–CP3** | **CLOSED (gap-fix)** — harness `a4a4a25` + soft-try `ea48734` + shopping/g2/ei-p0 suite wirings (this commit); CP1 remains **PARTIAL** |
 | **Deferred local WIP (not committed)** | Soft Try stale-show; F1 reminder DeliveryAttempt sourceKey (+ compose skipReason / UWM timeout); Prospect cold first-value brief |
 | **Active gate** | Authorize **Unified System-Wide Audit & Verification** (mandatory; **not started**). **WA-Templates-P0** deferred (cloud + template-capable WA account) |
 | **Single next action** | Start System-Wide Audit when authorized; **do not** start broad gap implementation before Audit review; **do not** start Templates until infra prerequisites |
+
+---
+
+## CP1–CP3 Live evidence standardization — CLOSED (gap-fix, 2026-11-30)
+
+**Status:** **Committed** (not pushed this unit). Harness + offline helpers on origin (`a4a4a25`); `soft-try-vs-tip-share` wiring on origin (`ea48734`); this commit adds `shopping-intent-persist` · `g2-p0-filing-lifecycle` · `ei-p0-use-what-we-have` wirings.
+
+**What:** Shared `captureLiveTurnCheckpoints` / `captureMainLiveTurnCheckpoints` on existing `createLlmCallRecorder` — CP1 liveFacts+instructions+utterance (**PARTIAL**), CP2 raw reply, CP3 final reply+applied; correlatable `correlationId`; privacy-safe JSON + gitignored side files under `backend/scripts/.tmp-*-cp-*`.
+
+**Live evidence:** Existing local reports/side files for all four first suites (soft-try, shopping, g2, ei-p0) — **not newly re-run** this closure. Offline helpers committed with harness (not re-run here).
+
+**Not claimed:** Full-wire CP1; PIE decision-time inputs; upgrading every Live suite; Live re-run this unit; push/deploy.
 
 ---
 

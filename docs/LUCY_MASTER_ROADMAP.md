@@ -1,9 +1,9 @@
-# Lucy — Master Product & Engineering Roadmap
+﻿# Lucy — Master Product & Engineering Roadmap
 
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-11-29 (H1b genuine-silence + Soft Try/Tip Share Live unit **closed** this closure — S1 PASS; S2/S3 INCONCLUSIVE; Tip-Contract `6aadcb6` on origin; **Unified System-Wide Audit** next — **not started**; **WA-Templates-P0** deferred until cloud + template-capable WA account)  
+**עדכון אחרון:** 2026-11-30 (**CP1–CP3 gap-fix committed** — harness + four target-suite wirings; local Live CP artifacts retained / not re-run; CP1 remains PARTIAL); H1b genuine-silence + Soft Try/Tip Share Live unit **closed** (S1 PASS; S2/S3 INCONCLUSIVE on HEAD narrative); Tip-Contract `6aadcb6` on origin; **Unified System-Wide Audit** next — **not started**; **WA-Templates-P0** deferred until cloud + template-capable WA account)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence** / **Unified Personalized Interaction Intelligence** / **Bounded Intelligence Architecture**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -468,6 +468,8 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 
 **סטטוס:** **Not started.** Audits קודמים (UPI / Tip strategy / Soft Try–Tip Share reconciliation וכו׳) הם **רקע / נקודת התחלה** — **אינם** ממלאים אבן־דרך זו.
 
+**Gap unit 1 — CP1–CP3 Live evidence standardization (CLOSED gap-fix, 2026-11-30):** Shared harness helpers on existing LLM recorder (`captureLiveTurnCheckpoints` / `captureMainLiveTurnCheckpoints`) — **committed** (`a4a4a25`). First-suite wirings: soft-try (`ea48734`) + shopping-intent-persist · g2-p0-filing-lifecycle · ei-p0-use-what-we-have (**this commit**). **CP1 remains PARTIAL** (this-turn liveFacts+instructions+utterance). Existing local Live reports + gitignored `.tmp-*-cp-*` side files retained — **not newly re-run**. Not claimed: full-wire CP1; PIE decision-time inputs; all Live suites upgraded.
+
 **היקף חובה:**
 
 1. מלאי כל יכולת/מנגנון production אמיתי ב־Lucy — לא רק מה שכבר נסקר ב־audits קודמים.
@@ -670,7 +672,7 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** Authorize **Unified System-Wide Audit & Verification** (mandatory; **not started**). Soft Try / Tip Share Live unit **closed** (S1 PASS; S2/S3 INCONCLUSIVE). H1b Tip-Contract `6aadcb6` + genuine-silence Live **on this closure**. A+B `b63991e` + Keep-Clock `0775a8a` + WA-Invite `9d66e15` + Orch `04c62b1` **on origin**. **Task–Reminder Synchronization Policy** locked. Product lock: **any** business WhatsApp outside open 24h window → Meta-approved **Template** (known **and** unknown/acquisition). **WA-Templates-P0 = mandatory before pilot** but **deferred** until cloud + template-capable WhatsApp business account — **not** immediate next / **not** a current-dev blocker. Planner / Tips-P0b = **NO-GO**. Do **not** start broad gap implementation before the System-Wide Audit report is reviewed. **Deferred local WIP (not this gate):** Soft Try stale-show · F1 DeliveryAttempt sourceKey · Prospect cold first-value.
+**שער פעיל:** Authorize **Unified System-Wide Audit & Verification** (mandatory; **not started**). **CP1–CP3 gap-fix CLOSED** (harness + four target-suite wirings committed; local Live CP evidence retained / not re-run; CP1 PARTIAL). Soft Try / Tip Share Live unit **closed** (S1 PASS; S2/S3 INCONCLUSIVE). H1b Tip-Contract `6aadcb6` + genuine-silence Live **on this closure**. A+B `b63991e` + Keep-Clock `0775a8a` + WA-Invite `9d66e15` + Orch `04c62b1` **on origin**. **Task–Reminder Synchronization Policy** locked. Product lock: **any** business WhatsApp outside open 24h window → Meta-approved **Template** (known **and** unknown/acquisition). **WA-Templates-P0 = mandatory before pilot** but **deferred** until cloud + template-capable WhatsApp business account — **not** immediate next / **not** a current-dev blocker. Planner / Tips-P0b = **NO-GO**. Do **not** start broad gap implementation before the System-Wide Audit report is reviewed. **Deferred local WIP (not this gate):** Soft Try stale-show · F1 DeliveryAttempt sourceKey · Prospect cold first-value.
 
 **הושלם:**
 

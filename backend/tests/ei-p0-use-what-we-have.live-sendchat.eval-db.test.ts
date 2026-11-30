@@ -4,6 +4,10 @@
  * Proves full chain: model source choice → ACTION → provider → spoken facts.
  * Not stub-LLM engine-only E2E.
  *
+ * CP1–CP3: selectMainConversationalLlmCall (non-empty liveFacts + utterance);
+ * never calls.at(-1). Weather-tip compose is evidence.auxiliaryCalls only.
+ * CP1 remains PARTIAL (this-turn facts/instructions/utterance — not full wire).
+ *
  * Run (cwd backend):
  *   npm run test:eval-db -- tests/ei-p0-use-what-we-have.live-sendchat.eval-db.test.ts
  */
@@ -24,9 +28,11 @@ import * as reminderFire from "../src/services/reminder-fire.js";
 import * as whatsappSend from "../src/services/whatsapp-send.js";
 import {
   assertEvalDbAndGtfsUntouched,
+  captureMainLiveTurnCheckpoints,
   cleanupHarnessAccount,
   createHarnessAccount,
   createLlmCallRecorder,
+  expectLiveTurnCheckpointsCaptured,
   injectProductEnvKey,
   installRecordingLlm,
   listLiveFilings,
@@ -34,6 +40,9 @@ import {
   spokenAll,
   wireLucy,
   type HarnessAccount,
+  type LiveTurnCheckpointBundle,
+  type LlmCallRecorder,
+  type RecordedLlmCall,
 } from "./helpers/eval-live-provider-harness.js";
 
 const TIMEOUT = 900_000;
@@ -41,6 +50,9 @@ const REPORT = resolve(
   process.cwd(),
   "scripts/.tmp-ei-p0-use-what-we-have-live.json",
 );
+const ARTIFACTS_DIR = resolve(process.cwd(), "scripts");
+const CP_PREFIX = ".tmp-ei-p0-use-what-we-have-cp";
+const SUITE_ID = "ei-p0-use-what-we-have";
 
 /** Office filing coords (Tel Aviv area) — Open-Meteo must hit these. */
 const OFFICE_LAT = 32.085;
@@ -55,6 +67,7 @@ type CaseRow = {
   hardFailures: string[];
   observations: string[];
   evidence: Record<string, unknown>;
+  checkpoints: LiveTurnCheckpointBundle | null;
 };
 
 const rows: CaseRow[] = [];
@@ -103,6 +116,40 @@ function openMeteoHitCoords(
   );
 }
 
+/**
+ * CP1–CP3 for Lucy's main conversational call only (PARTIAL CP1).
+ * Never uses calls[0] / at(-1). Auxiliary tip-compose stays in evidence.
+ */
+function captureEiMainTurnCheckpoints(input: {
+  recorder: LlmCallRecorder;
+  utterance: string;
+  caseId: string;
+  finalReply: string;
+  applied: Record<string, unknown>;
+}): {
+  main: RecordedLlmCall | null;
+  checkpoints: LiveTurnCheckpointBundle | null;
+  selectionDiagnostic: string | null;
+  auxiliaryCalls: ReturnType<
+    typeof captureMainLiveTurnCheckpoints
+  >["auxiliaryCalls"];
+  modelRawPreview: string | null;
+} {
+  const cp = captureMainLiveTurnCheckpoints({
+    suiteId: SUITE_ID,
+    caseId: input.caseId,
+    calls: input.recorder.calls,
+    utterance: input.utterance,
+    finalReply: input.finalReply,
+    applied: input.applied,
+    artifactsDir: ARTIFACTS_DIR,
+    filePrefix: CP_PREFIX,
+  });
+  return {
+    ...cp,
+    modelRawPreview: cp.main ? cp.main.rawReply.slice(0, 400) : null,
+  };
+}
 describe("EI-P0 Use-what-we-have live scored gate (eval-db)", () => {
   let restoreRecording: (() => void) | null = null;
   const recorder = createLlmCallRecorder();
@@ -176,6 +223,17 @@ describe("EI-P0 Use-what-we-have live scored gate (eval-db)", () => {
         const meta = parseReplyMetadata(result.reply);
         const scored = scoreWeatherLive({ spoken, meta });
         const pass = scored.hardFailures.length === 0;
+        const cp = captureEiMainTurnCheckpoints({
+          recorder,
+          utterance,
+          caseId: "weather-tel-aviv",
+          finalReply: String(result.reply ?? ""),
+          applied: {
+            weather: Boolean(meta.weather),
+            webLookup: Boolean(meta.webLookup),
+            hardFailures: scored.hardFailures,
+          },
+        });
         rows.push({
           id: "weather-tel-aviv",
           utterance,
@@ -186,10 +244,19 @@ describe("EI-P0 Use-what-we-have live scored gate (eval-db)", () => {
           evidence: {
             weather: meta.weather ?? null,
             webLookup: meta.webLookup ?? null,
-            modelRawPreview: recorder.calls.at(-1)?.rawReply?.slice(0, 400),
+            mainCallIndex: cp.main?.callIndex ?? null,
+            modelRawPreview: cp.modelRawPreview,
+            selectionDiagnostic: cp.selectionDiagnostic,
+            auxiliaryCalls: cp.auxiliaryCalls,
           },
+          checkpoints: cp.checkpoints,
         });
         expect(scored.hardFailures, spoken).toEqual([]);
+        expect(
+          cp.main,
+          cp.selectionDiagnostic ?? "main conversational LLM call required",
+        ).toBeTruthy();
+        expectLiveTurnCheckpointsCaptured(cp.checkpoints, "weather-tel-aviv");
       });
     },
     TIMEOUT,
@@ -219,6 +286,17 @@ describe("EI-P0 Use-what-we-have live scored gate (eval-db)", () => {
           scored.observations.push("no_auto_esd_persist");
         }
         const pass = scored.hardFailures.length === 0;
+        const cp = captureEiMainTurnCheckpoints({
+          recorder,
+          utterance,
+          caseId: "web-lookup-japan-capital",
+          finalReply: String(result.reply ?? ""),
+          applied: {
+            webLookup: Boolean(meta.webLookup),
+            filingDelta: filingsAfter.length - filingsBefore.length,
+            hardFailures: scored.hardFailures,
+          },
+        });
         rows.push({
           id: "web-lookup-japan-capital",
           utterance,
@@ -231,10 +309,22 @@ describe("EI-P0 Use-what-we-have live scored gate (eval-db)", () => {
             places: meta.places ?? null,
             webLookup: meta.webLookup ?? null,
             filingDelta: filingsAfter.length - filingsBefore.length,
-            modelRawPreview: recorder.calls.at(-1)?.rawReply?.slice(0, 400),
+            mainCallIndex: cp.main?.callIndex ?? null,
+            modelRawPreview: cp.modelRawPreview,
+            selectionDiagnostic: cp.selectionDiagnostic,
+            auxiliaryCalls: cp.auxiliaryCalls,
           },
+          checkpoints: cp.checkpoints,
         });
         expect(scored.hardFailures, spoken).toEqual([]);
+        expect(
+          cp.main,
+          cp.selectionDiagnostic ?? "main conversational LLM call required",
+        ).toBeTruthy();
+        expectLiveTurnCheckpointsCaptured(
+          cp.checkpoints,
+          "web-lookup-japan-capital",
+        );
         // Soft: when verified, Tokyo should appear (not a hard invent gate).
         if (
           scored.observations.includes("grounded_spoken") &&
@@ -273,6 +363,7 @@ describe("EI-P0 Use-what-we-have live scored gate (eval-db)", () => {
         const utterance = `מה מזג האוויר ב${OFFICE_LABEL}?`;
         let spoken = "";
         let meta = parseReplyMetadata("{}");
+        let finalReply = "";
         try {
           const result = await sendChatMessage({
             userId: account.userId,
@@ -280,8 +371,9 @@ describe("EI-P0 Use-what-we-have live scored gate (eval-db)", () => {
             digitalEmployeeId: lucyId,
             message: utterance,
           });
-          spoken = spokenAll(result.reply);
-          meta = parseReplyMetadata(result.reply);
+          finalReply = String(result.reply ?? "");
+          spoken = spokenAll(finalReply);
+          meta = parseReplyMetadata(finalReply);
         } finally {
           probe.restore();
         }
@@ -307,6 +399,19 @@ describe("EI-P0 Use-what-we-have live scored gate (eval-db)", () => {
           weatherCacheHitOk: cacheHitOk,
         });
         const pass = scored.hardFailures.length === 0;
+        const cp = captureEiMainTurnCheckpoints({
+          recorder,
+          utterance,
+          caseId: "esd-place-office-weather",
+          finalReply,
+          applied: {
+            openMeteoHitSavedCoords: hit,
+            weatherCacheHitOk: cacheHitOk,
+            filingCountBefore: filingsBefore.length,
+            filingCountAfter: filingsAfter.length,
+            hardFailures: scored.hardFailures,
+          },
+        });
         rows.push({
           id: "esd-place-office-weather",
           utterance,
@@ -323,10 +428,22 @@ describe("EI-P0 Use-what-we-have live scored gate (eval-db)", () => {
               .slice(0, 3),
             filingCountBefore: filingsBefore.length,
             filingCountAfter: filingsAfter.length,
-            modelRawPreview: recorder.calls.at(-1)?.rawReply?.slice(0, 400),
+            mainCallIndex: cp.main?.callIndex ?? null,
+            modelRawPreview: cp.modelRawPreview,
+            selectionDiagnostic: cp.selectionDiagnostic,
+            auxiliaryCalls: cp.auxiliaryCalls,
           },
+          checkpoints: cp.checkpoints,
         });
         expect(scored.hardFailures, spoken).toEqual([]);
+        expect(
+          cp.main,
+          cp.selectionDiagnostic ?? "main conversational LLM call required",
+        ).toBeTruthy();
+        expectLiveTurnCheckpointsCaptured(
+          cp.checkpoints,
+          "esd-place-office-weather",
+        );
       });
     },
     TIMEOUT,

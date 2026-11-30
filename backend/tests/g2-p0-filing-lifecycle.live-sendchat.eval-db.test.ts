@@ -3,6 +3,9 @@
  *
  * Production path: wireLucy from LLM.config.json + live OpenAI.
  *
+ * CP1–CP3: selectMainConversationalLlmCall (never tip/composer aux / at(-1));
+ * fail-closed when no main. PARTIAL CP1: this-turn liveFacts+instructions+utterance.
+ *
  * Run (cwd backend):
  *   npm run test:eval-db -- tests/g2-p0-filing-lifecycle.live-sendchat.eval-db.test.ts
  */
@@ -18,9 +21,11 @@ import { setInitiativePreference } from "../src/services/pie-interaction-state.j
 import * as whatsappSend from "../src/services/whatsapp-send.js";
 import {
   assertEvalDbAndGtfsUntouched,
+  captureMainLiveTurnCheckpoints,
   cleanupHarnessAccount,
   createHarnessAccount,
   createLlmCallRecorder,
+  expectLiveTurnCheckpointsCaptured,
   injectProductEnvKey,
   installRecordingLlm,
   listLiveFilings,
@@ -28,6 +33,7 @@ import {
   spokenAll,
   wireLucy,
   type HarnessAccount,
+  type LiveTurnCheckpointBundle,
   type RecordedLlmCall,
 } from "./helpers/eval-live-provider-harness.js";
 
@@ -38,6 +44,9 @@ const REPORT = resolve(
   process.cwd(),
   "scripts/.tmp-g2-p0-filing-lifecycle-live.json",
 );
+const ARTIFACTS_DIR = resolve(process.cwd(), "scripts");
+const CP_PREFIX = ".tmp-g2-p0-filing-lifecycle-cp";
+const SUITE_ID = "g2-p0-filing-lifecycle";
 
 type FilingRow = { id: string; itemName: string; itemInfo: string };
 
@@ -56,6 +65,7 @@ type TurnReport = {
   p2002Hint: boolean;
   classification: string[];
   notes: string[];
+  checkpoints: LiveTurnCheckpointBundle | null;
 };
 
 function filingEntries(meta: ReturnType<typeof parseReplyMetadata>) {
@@ -197,7 +207,7 @@ describe("G2 P0 filing lifecycle Live sendChatMessage (eval-db)", () => {
 
   async function runTurn(id: string, utterance: string): Promise<TurnReport> {
     resetPieArbitrationStateForTests();
-    const callFrom = recorder.calls.length;
+    const callFrom = recorder.callCount;
     const filingsBefore = await listLiveFilings(account.employeeId);
     let p2002Hint = false;
     let result: { reply: string };
@@ -220,6 +230,31 @@ describe("G2 P0 filing lifecycle Live sendChatMessage (eval-db)", () => {
     const filingMeta = filingEntries(meta);
     const calls = recorder.calls.filter((c) => c.callIndex > callFrom);
     const spoken = spokenAll(result.reply);
+    const cp = captureMainLiveTurnCheckpoints({
+      suiteId: SUITE_ID,
+      caseId: id,
+      calls,
+      utterance,
+      finalReply: String(result.reply ?? ""),
+      applied: {
+        filingAddsInMeta: filingMeta.filter((r) => r.action === "add").length,
+        filingUpdatesInMeta: filingMeta.filter((r) => r.action === "update")
+          .length,
+        filingRemovesInMeta: filingMeta.filter((r) => r.action === "remove")
+          .length,
+        newFilingCount: newFilings.length,
+        liveFactsHadPrivatePref: factsContain(calls, PRIVATE_PREF),
+        spokenHadPrivatePref: spoken.includes(PRIVATE_PREF),
+      },
+      artifactsDir: ARTIFACTS_DIR,
+      filePrefix: CP_PREFIX,
+    });
+    expect(
+      cp.main,
+      cp.selectionDiagnostic ??
+        `${id}: main conversational LLM call required (not tip/composer aux)`,
+    ).toBeTruthy();
+    expectLiveTurnCheckpointsCaptured(cp.checkpoints, id);
     const report: TurnReport = {
       id,
       utterance,
@@ -237,6 +272,7 @@ describe("G2 P0 filing lifecycle Live sendChatMessage (eval-db)", () => {
       p2002Hint,
       classification: [],
       notes: [],
+      checkpoints: cp.checkpoints,
     };
     turns.push(report);
     return report;

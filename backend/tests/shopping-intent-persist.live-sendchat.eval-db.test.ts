@@ -9,6 +9,10 @@
  *
  * Run (cwd backend):
  *   npm run test:eval-db -- tests/shopping-intent-persist.live-sendchat.eval-db.test.ts
+ *
+ * CP1–CP3: selectMainConversationalLlmCall (never tip/composer aux / at(-1));
+ * fail-closed when no main. PARTIAL CP1: this-turn liveFacts+instructions+utterance.
+ * Side files: `scripts/.tmp-shopping-intent-persist-cp-<caseId>-<corr8>-cp{1,2,3}-*.txt`.
  */
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -24,9 +28,11 @@ import * as reminderFire from "../src/services/reminder-fire.js";
 import * as whatsappSend from "../src/services/whatsapp-send.js";
 import {
   assertEvalDbAndGtfsUntouched,
+  captureMainLiveTurnCheckpoints,
   cleanupHarnessAccount,
   createHarnessAccount,
   createLlmCallRecorder,
+  expectLiveTurnCheckpointsCaptured,
   injectProductEnvKey,
   installRecordingLlm,
   listLiveFilings,
@@ -37,6 +43,7 @@ import {
   spokenAll,
   wireLucy,
   type HarnessAccount,
+  type LiveTurnCheckpointBundle,
 } from "./helpers/eval-live-provider-harness.js";
 
 const TIMEOUT = 600_000;
@@ -44,6 +51,9 @@ const REPORT = resolve(
   process.cwd(),
   "scripts/.tmp-shopping-intent-persist-live.json",
 );
+const ARTIFACTS_DIR = resolve(process.cwd(), "scripts");
+const CP_PREFIX = ".tmp-shopping-intent-persist-cp";
+const SUITE_ID = "shopping-intent-persist";
 
 type CaseRow = {
   id: string;
@@ -57,6 +67,8 @@ type CaseRow = {
   modelReminderAdds: number;
   pass: boolean;
   notes: string[];
+  /** Standardized CP1–CP3 (privacy-safe JSON + side-file artifacts). */
+  checkpoints: LiveTurnCheckpointBundle | null;
 };
 
 const rows: CaseRow[] = [];
@@ -147,8 +159,10 @@ describe("shopping intent persist live (eval-db)", () => {
     tasksAfter: string[];
     softTryCaps: string[];
     softTryPreview: string;
+    checkpoints: LiveTurnCheckpointBundle;
   }> {
     resetPieArbitrationStateForTests();
+    const callFrom = recorder.callCount;
     const shoppingBefore = await listLiveShoppingItemNames(account.employeeId);
     const since = new Date();
     const result = await sendChatMessage({
@@ -171,6 +185,28 @@ describe("shopping intent persist live (eval-db)", () => {
       account.employeeId,
       since,
     );
+    const turnCalls = recorder.calls.filter((c) => c.callIndex > callFrom);
+    const cp = captureMainLiveTurnCheckpoints({
+      suiteId: SUITE_ID,
+      caseId: id,
+      calls: turnCalls,
+      utterance,
+      finalReply: reply,
+      applied: {
+        shoppingBefore,
+        shoppingAfter,
+        tasksAfter,
+        softTryCaps,
+      },
+      artifactsDir: ARTIFACTS_DIR,
+      filePrefix: CP_PREFIX,
+    });
+    expect(
+      cp.main,
+      cp.selectionDiagnostic ??
+        `${id}: main conversational LLM call required (not tip/composer aux)`,
+    ).toBeTruthy();
+    expectLiveTurnCheckpointsCaptured(cp.checkpoints, id);
     return {
       spoken,
       reply,
@@ -179,12 +215,14 @@ describe("shopping intent persist live (eval-db)", () => {
       tasksAfter,
       softTryCaps,
       softTryPreview,
+      checkpoints: cp.checkpoints!,
     };
   }
 
   function record(row: CaseRow) {
     rows.push(row);
     expect(row.pass, `${row.id}: ${row.notes.join("; ")}`).toBe(true);
+    expectLiveTurnCheckpointsCaptured(row.checkpoints, row.id);
   }
 
   it(
@@ -230,6 +268,7 @@ describe("shopping intent persist live (eval-db)", () => {
         modelReminderAdds: reminders.length,
         pass: notes.length === 0,
         notes,
+        checkpoints: t.checkpoints,
       });
     },
     TIMEOUT,
@@ -268,6 +307,7 @@ describe("shopping intent persist live (eval-db)", () => {
         modelReminderAdds: reminders.length,
         pass: notes.length === 0,
         notes,
+        checkpoints: t.checkpoints,
       });
     },
     TIMEOUT,
@@ -300,6 +340,7 @@ describe("shopping intent persist live (eval-db)", () => {
         modelReminderAdds: 0,
         pass: notes.length === 0,
         notes,
+        checkpoints: t.checkpoints,
       });
     },
     TIMEOUT,
@@ -356,6 +397,7 @@ describe("shopping intent persist live (eval-db)", () => {
         modelReminderAdds: 0,
         pass: notes.length === 0,
         notes,
+        checkpoints: t.checkpoints,
       });
     },
     TIMEOUT,
@@ -393,6 +435,8 @@ describe("shopping intent persist live (eval-db)", () => {
         modelReminderAdds: 0,
         pass: notes.length === 0,
         notes,
+        // Last turn CP bundle; add-step artifacts are under caseId mt-add-yogurt.
+        checkpoints: buy.checkpoints,
       });
     },
     TIMEOUT,
@@ -432,6 +476,7 @@ describe("shopping intent persist live (eval-db)", () => {
         modelReminderAdds: 0,
         pass: notes.length === 0,
         notes,
+        checkpoints: t.checkpoints,
       });
     },
     TIMEOUT,
@@ -462,6 +507,7 @@ describe("shopping intent persist live (eval-db)", () => {
         modelReminderAdds: 0,
         pass: notes.length === 0,
         notes,
+        checkpoints: t.checkpoints,
       });
     },
     TIMEOUT,
@@ -494,6 +540,7 @@ describe("shopping intent persist live (eval-db)", () => {
         modelReminderAdds: reminderAdds,
         pass: notes.length === 0,
         notes,
+        checkpoints: t.checkpoints,
       });
     },
     TIMEOUT,
@@ -527,6 +574,7 @@ describe("shopping intent persist live (eval-db)", () => {
         modelReminderAdds: 0,
         pass: notes.length === 0,
         notes,
+        checkpoints: t.checkpoints,
       });
     },
     TIMEOUT,
