@@ -12,6 +12,7 @@ import {
   parseMonitorState,
   pollWebMonitor,
 } from "./semantic-web-monitor.service.js";
+import type { EventCandidateExtractImpl } from "./uwm-event-candidate-extract.js";
 import {
   dualFireAt,
   isPastPreciseGrace,
@@ -43,11 +44,18 @@ export type UwmCreateBootstrapResult = {
 type SearchImpl = CachedWebSearchOptions["searchImpl"];
 
 let bootstrapSearchImplForTests: SearchImpl | undefined;
+let bootstrapEventExtractImplForTests: EventCandidateExtractImpl | undefined;
 
 export function setUwmCreateBootstrapSearchImplForTests(
   impl: SearchImpl | null,
 ): void {
   bootstrapSearchImplForTests = impl ?? undefined;
+}
+
+export function setUwmCreateBootstrapEventExtractImplForTests(
+  impl: EventCandidateExtractImpl | null,
+): void {
+  bootstrapEventExtractImplForTests = impl ?? undefined;
 }
 
 export function webMonitorHasTimeBeforeEvent(
@@ -182,6 +190,9 @@ export async function bootstrapWebMonitorCreateTurn(input: {
             // Test fixture path: never reuse cached search from other cases.
             skipExternalCache: true,
           }
+        : {}),
+      ...(bootstrapEventExtractImplForTests
+        ? { eventExtractImpl: bootstrapEventExtractImplForTests }
         : {}),
     });
     // Create-turn must not hang the apply path on slow/unresponsive search.

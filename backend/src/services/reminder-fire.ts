@@ -1399,9 +1399,12 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
         flightDefaultBody ||
         sportsDefaultBody ||
         webMonitorDefaultBody;
+      // UWM: engine-owned bodyHe carries verified absolute date/time — prefer
+      // it over compose so the model cannot omit or invent relative countdowns.
       const preferConditionDefault =
         Boolean(conditionDefaultBody) &&
-        (forceBusEtaPollFailNotify ||
+        (Boolean(webMonitorDefaultBody) ||
+          forceBusEtaPollFailNotify ||
           !resolved.body.trim() ||
           resolved.body.trim() === String(reminder.messageText ?? "").trim() ||
           resolved.outcome === "fail");

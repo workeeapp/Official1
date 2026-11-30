@@ -3,7 +3,7 @@
 **Role:** Short execution mirror of `docs/LUCY_MASTER_ROADMAP.md` §7.  
 **Update rule:** §6.2 — sync on every completed work unit.
 
-**Last synced:** 2026-11-30 — **CP1–CP3 gap-fix committed** (harness + all four target-suite wirings; existing local Live CP artifacts retained, not re-run). Soft Try stale-show / F1 DeliveryAttempt / Prospect first-value remain **deferred local WIP**.
+**Last synced:** 2026-12-01 — **Hapoel/UWM incident fix narrow-committed** (this commit) — model-driven generic event candidates + Backend validate + P1 timed-intent; offline **58/58** · eval-db hapoel-like **2/2** · Live **4/4**. Prior: **CP1–CP3 gap-fix committed** (`c9dcd51`). Soft Try / Tip Share owner-only familiarity remain local WIP; Soft Try stale-show / F1 / Prospect deferred.
 
 ---
 
@@ -12,12 +12,36 @@
 | Field | Value |
 |-------|--------|
 | **Branch** | `feat/reminder-recurrence` |
+| **This work unit (narrow-committed; not pushed)** | **Hapoel/UWM incident fix** — offline **58/58** · eval-db **2/2** · Live **4/4** (see section below) |
 | **Latest completed milestone (on origin before this closure)** | **H1b Tip-Contract** `6aadcb6`; Keep-Clock `0775a8a`; A+B `b63991e`; WA-Invite `9d66e15`; Orch `04c62b1` |
 | **This closure (G2 + G3)** | H1b genuine-silence Live; Soft Try / Tip Share Live unit **closed** (S1 PASS; S2/S3 INCONCLUSIVE retained) |
 | **CP1–CP3** | **CLOSED (gap-fix)** — harness `a4a4a25` + soft-try `ea48734` + shopping/g2/ei-p0 suite wirings (this commit); CP1 remains **PARTIAL** |
 | **Deferred local WIP (not committed)** | Soft Try stale-show; F1 reminder DeliveryAttempt sourceKey (+ compose skipReason / UWM timeout); Prospect cold first-value brief |
 | **Active gate** | Authorize **Unified System-Wide Audit & Verification** (mandatory; **not started**). **WA-Templates-P0** deferred (cloud + template-capable WA account) |
-| **Single next action** | Start System-Wide Audit when authorized; **do not** start broad gap implementation before Audit review; **do not** start Templates until infra prerequisites |
+| **Single next action** | Next authorized gap unit (push/deploy of Hapoel/UWM only if separately approved) |
+
+---
+
+## Hapoel / UWM incident fix — NARROW-COMMITTED (not pushed)
+
+**Status:** Implemented + validated + **narrow-committed** (2026-12-01). **Not pushed / not deployed**.
+
+**Architecture:** Model proposes structured event candidates from retrieval prose; Backend independently validates calendar/TZ/UTC and arms only on trusted `eventAt`. Hapoel multi-row listing = regression fixture only (no sports-specific production path).
+
+**Files (unit scope):** `uwm-event-candidate-extract.ts` (new); `semantic-web-monitor.service.ts`; `uwm-create-bootstrap.ts`; `reminder-fire.ts` (prefer engine UWM body — surgical hunk); `chat.service.ts` (WEB MONITOR P1 prompt — surgical hunk); `LLM.action.json` (description); tests `uwm-event-candidate-extract.offline.test.ts` + hapoel-like eval-db multi-row + `uwm-hapoel-incident-live.live-sendchat.eval-db.test.ts`.
+
+**Evidence:**
+| Layer | Suite | Result |
+|-------|-------|--------|
+| Offline | `uwm-event-at` + `uwm-wave1-reliability` + `uwm-event-candidate-extract` | **58/58** |
+| Eval-db | `uwm-wave1-hapoel-like-bootstrap` (single-prose + multi-row/model) | **2/2** |
+| Live | `uwm-hapoel-incident-live` (L1 multi-event · L2 P1 intent · L3 uncertain · R1 regex-gate) | **4/4** |
+
+**Product locks applied:** P1 solo `time_before_event` 2880; quiet background acquire; no relative countdown without verified `eventAt`; absolute local wall in engine body; missed → at most one honesty notify. Thin Backend objective-strip guard **not required** (Live L2).
+
+**Known Limitation — Regex-gate stale-single-summary:** If deterministic `extractEventAtFromRetrievalText` stamps any `eventAt`, model enrich is skipped. A stale single-prose “next event” summary can therefore win over multi-row truth. Multi-row Hapoel-like corpus left regex null (model ran). **Out of scope to fix in this unit.**
+
+**Not claimed:** Push/deploy; fixing the regex-gate limitation; unrelated WIP.
 
 ---
 

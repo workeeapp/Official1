@@ -33,7 +33,13 @@ import {
   extractEventAtFromRetrievalText,
   isValidIanaTimeZone,
 } from "./uwm-event-at.js";
+import {
+  extractValidatedEventCandidates,
+  validatedToRawCandidates,
+  type EventCandidateExtractImpl,
+} from "./uwm-event-candidate-extract.js";
 import { prisma } from "../database/prisma.js";
+import { formatWallDateTime } from "@workee/shared";
 import {
   computeNextPrecise,
   computePreciseFireAt,
@@ -50,6 +56,7 @@ import type {
   UwmNextPrecise,
   UwmPollNotify,
 } from "./uwm-types.js";
+import type { RawMonitorCandidate } from "./uwm-normalize.js";
 
 export type PageFetchResult = {
   ok: boolean;
@@ -84,6 +91,11 @@ export type PollWebMonitorInput = {
   /** Test seams */
   searchImpl?: CachedWebSearchOptions["searchImpl"];
   pageFetchImpl?: (url: string) => Promise<PageFetchResult>;
+  /**
+   * Model-driven structured event extract (multi-event pages).
+   * When omitted, production uses the default LLM extract; tests stub JSON.
+   */
+  eventExtractImpl?: EventCandidateExtractImpl | null;
   skipExternalCache?: boolean;
 };
 
@@ -207,17 +219,52 @@ function phaseFor(
   return `${objectiveId}:discovered`;
 }
 
+/** Absolute local wall for user-facing UWM bodies (engine-owned facts). */
+export function formatUwmEventWallForBody(
+  item: Pick<NormalizedMonitorItem, "eventAt" | "attributes">,
+): string | null {
+  const iso = item.eventAt;
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return null;
+  const zoneRaw = String(item.attributes?.eventAtTimeZone ?? "").trim();
+  const zone =
+    zoneRaw && zoneRaw !== "UTC" && isValidIanaTimeZone(zoneRaw)
+      ? zoneRaw
+      : String(item.attributes?.eventAtLocal ?? "").trim()
+        ? zoneRaw && isValidIanaTimeZone(zoneRaw)
+          ? zoneRaw
+          : null
+        : null;
+  if (zone) {
+    const wall = formatWallDateTime(new Date(ms), zone);
+    if (wall) return wall;
+  }
+  const localAttr = String(item.attributes?.eventAtLocal ?? "").trim();
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(localAttr)) {
+    return localAttr.replace("T", " ").slice(0, 16);
+  }
+  const utcWall = formatWallDateTime(new Date(ms), "UTC");
+  return utcWall ? `${utcWall} UTC` : iso;
+}
+
 function buildBodyHe(
   item: NormalizedMonitorItem,
   kind: string,
 ): string {
+  const wall = formatUwmEventWallForBody(item);
   if (kind === "detect_change") {
-    return `עדכון במעקב: ${item.title}${item.summary ? ` — ${item.summary}` : ""}`;
+    return `עדכון במעקב: ${item.title}${item.summary ? ` — ${item.summary}` : ""}${wall ? ` (${wall})` : ""}`;
   }
   if (kind === "time_before_event" && item.eventAt) {
-    return `תזכורת לפני אירוע: ${item.title} (${item.eventAt})`;
+    return wall
+      ? `תזכורת לפני אירוע: ${item.title} — ${wall}`
+      : `תזכורת לפני אירוע: ${item.title}`;
   }
-  return `נמצא פריט חדש במעקב: ${item.title}${item.url ? `\n${item.url}` : ""}`;
+  // discover_new: never invent relative countdown; include absolute wall only when verified.
+  return wall
+    ? `נמצא פריט חדש במעקב: ${item.title} — ${wall}${item.url ? `\n${item.url}` : ""}`
+    : `נמצא פריט חדש במעקב: ${item.title}${item.url ? `\n${item.url}` : ""}`;
 }
 
 function buildScheduleChangeBodyHe(
@@ -225,17 +272,67 @@ function buildScheduleChangeBodyHe(
   fromEventAt: string | null | undefined,
   toEventAt: string | null | undefined,
 ): string {
-  if (fromEventAt && toEventAt) {
-    return `עדכון מועד במעקב «${item.title}»: ${fromEventAt} → ${toEventAt}`;
+  const toWall =
+    toEventAt && item.eventAt === toEventAt
+      ? formatUwmEventWallForBody(item)
+      : toEventAt;
+  const fromWall = fromEventAt;
+  if (fromWall && toWall) {
+    return `עדכון מועד במעקב «${item.title}»: ${fromWall} → ${toWall}`;
   }
-  if (toEventAt) {
-    return `אומת מועד במעקב «${item.title}»: ${toEventAt}`;
+  if (toWall) {
+    return `אומת מועד במעקב «${item.title}»: ${toWall}`;
   }
   return `עדכון מועד במעקב «${item.title}»`;
 }
 
 function buildCancelledBodyHe(item: NormalizedMonitorItem): string {
   return `הפריט במעקב בוטל: ${item.title}${item.summary ? ` — ${item.summary}` : ""}`;
+}
+
+function buildMissedBodyHe(
+  item: NormalizedMonitorItem | undefined,
+  minutesBefore: number,
+): string {
+  const title = item?.title?.trim() || "האירוע במעקב";
+  const wall = item ? formatUwmEventWallForBody(item) : null;
+  if (wall) {
+    return `לא הצלחתי לשלוח את התזכורת (${minutesBefore} דקות לפני) ל«${title}» (${wall}) — המועד כבר קרוב מדי או עבר.`;
+  }
+  return `לא הצלחתי לשלוח את התזכורת (${minutesBefore} דקות לפני) ל«${title}» — המועד כבר קרוב מדי או עבר, ועדיין אין מועד מאומת לשליחה.`;
+}
+
+/**
+ * When prose regex cannot resolve eventAt, ask the model for structured
+ * candidates and Backend-validate. No-op when extract disabled or text thin.
+ */
+async function enrichCandidatesWithModelExtract(input: {
+  text: string;
+  sources: string[];
+  candidates: RawMonitorCandidate[];
+  intent: string;
+  canonicalQuery: string;
+  now: Date;
+  defaultTimeZone: string | null;
+  needsEventAt: boolean;
+  extractImpl?: EventCandidateExtractImpl | null;
+}): Promise<RawMonitorCandidate[]> {
+  if (!input.needsEventAt) return input.candidates;
+  if (input.candidates.some((c) => Boolean(c.eventAt))) return input.candidates;
+  const text = String(input.text ?? "").trim();
+  if (text.length < 20) return input.candidates;
+  const extracted = await extractValidatedEventCandidates({
+    text,
+    sources: input.sources,
+    intent: input.intent,
+    canonicalQuery: input.canonicalQuery,
+    now: input.now,
+    defaultTimeZone: input.defaultTimeZone,
+    extractImpl: input.extractImpl,
+  });
+  const raw = validatedToRawCandidates(extracted.selected);
+  if (raw.length === 0) return input.candidates;
+  return raw;
 }
 
 /**
@@ -372,7 +469,7 @@ export async function pollWebMonitor(
           sources: [src.url],
           defaultTimeZone,
         });
-    const fromPage = extractRawCandidates({
+    let fromPage = extractRawCandidates({
       text: pageText.includes("UWM_FIXTURE_ITEMS")
         ? pageText
         : `UWM_FIXTURE_ITEMS: ${JSON.stringify([
@@ -400,6 +497,20 @@ export async function pollWebMonitor(
           ])}`,
       sources: [src.url],
       defaultTimeZone,
+    });
+    const needsEventAt = spec.objectives.some(
+      (o) => o.kind === "time_before_event",
+    );
+    fromPage = await enrichCandidatesWithModelExtract({
+      text: pageText,
+      sources: [src.url],
+      candidates: fromPage,
+      intent: spec.intent,
+      canonicalQuery: spec.canonicalQuery,
+      now,
+      defaultTimeZone,
+      needsEventAt,
+      extractImpl: input.eventExtractImpl,
     });
     const normalized = normalizeCandidates({
       candidates: fromPage,
@@ -492,10 +603,23 @@ export async function pollWebMonitor(
       if (!text.trim() && sources.length === 0) {
         state.lastErrorClass = "empty";
       } else {
-        const candidates = extractRawCandidates({
+        let candidates = extractRawCandidates({
           text,
           sources,
           defaultTimeZone,
+        });
+        candidates = await enrichCandidatesWithModelExtract({
+          text,
+          sources,
+          candidates,
+          intent: spec.intent,
+          canonicalQuery: spec.canonicalQuery,
+          now,
+          defaultTimeZone,
+          needsEventAt: spec.objectives.some(
+            (o) => o.kind === "time_before_event",
+          ),
+          extractImpl: input.eventExtractImpl,
         });
         const normalized = normalizeCandidates({
           candidates,
@@ -702,6 +826,14 @@ export async function pollWebMonitor(
 
       // Reschedule + one-shot user notice on material eventAt change / first arm.
       // Already-sent pre-phases stay stamped (no re-fire); unmet phases re-arm via computeNextPrecise.
+      // P1: pure time_before_event watches keep first-arm acquisition quiet
+      // (background poll may learn eventAt; user notify is the T−N precise only).
+      const wantsDiscoverNotify = spec.objectives.some(
+        (o) => o.kind === "discover_new",
+      );
+      const wantsChangeNotify = spec.objectives.some(
+        (o) => o.kind === "detect_change",
+      );
       let scheduleChangeNotify: UwmPollNotify | null = null;
       if (prev && item.eventAt) {
         const prevAt = prev.eventAt ?? null;
@@ -734,7 +866,13 @@ export async function pollWebMonitor(
           }
           const changeFp = `wm:${item.itemId}:eventAt:${nextAt}`.slice(0, 64);
           const changePhase = `${item.itemId}:eventAt_changed`;
+          const allowFirstArmNotify =
+            firstArm && (wantsDiscoverNotify || wantsChangeNotify);
+          // Material move: notify once (honest schedule update) even on pure
+          // timed watches — the armed T−N target changed. First arm stays quiet.
+          const shouldUserNotify = materialMove || allowFirstArmNotify;
           if (
+            shouldUserNotify &&
             !input.suppressNotify &&
             !st.notified[changeFp] &&
             changeFp !== lastSha
@@ -748,6 +886,10 @@ export async function pollWebMonitor(
               item,
               phase: changePhase,
             };
+          } else if (firstArm || materialMove) {
+            // Stamp quietly so we do not later treat first arm as fresh notify.
+            st.notified[changeFp] = nowIso;
+            st.notified[changePhase] = nowIso;
           }
         }
       }
@@ -921,10 +1063,26 @@ export async function pollWebMonitor(
         if (!preciseAt) continue;
 
         if (isPastPreciseGrace({ now, eventAtIso: item.eventAt })) {
-          state.items[item.itemId]!.notified[missedPhase] = nowIso;
           if (state.nextPrecise?.itemId === item.itemId) {
             state.nextPrecise = null;
           }
+          // At most one honest explanation when T−N can no longer be fulfilled.
+          if (!st.notified[missedPhase] && !input.suppressNotify) {
+            const missFp = `wm:${item.itemId}:${missedPhase}`.slice(0, 64);
+            if (missFp !== lastSha) {
+              state.items[item.itemId]!.notified[missedPhase] = nowIso;
+              notify = {
+                shouldNotify: true,
+                fingerprint: missFp,
+                bodyHe: buildMissedBodyHe(item, mins),
+                item,
+                phase: missedPhase,
+                reason: "missed",
+              };
+              break;
+            }
+          }
+          state.items[item.itemId]!.notified[missedPhase] = nowIso;
           notify = {
             shouldNotify: false,
             fingerprint: "",
@@ -1007,9 +1165,38 @@ export async function pollWebMonitor(
     const p = state.nextPrecise;
     if (isPastPreciseGrace({ now, eventAtIso: p.eventAtIso })) {
       const st = state.items[p.itemId];
+      const missed = phaseMissed(p.objectiveId, p.minutesBefore);
       if (st) {
-        const missed = phaseMissed(p.objectiveId, p.minutesBefore);
-        if (!st.notified[missed] && !st.notified[phasePre(p.objectiveId, p.minutesBefore)]) {
+        if (
+          !st.notified[missed] &&
+          !st.notified[phasePre(p.objectiveId, p.minutesBefore)] &&
+          !input.suppressNotify &&
+          !notify.shouldNotify
+        ) {
+          const missFp = `wm:${p.itemId}:${missed}`.slice(0, 64);
+          const itemForBody: NormalizedMonitorItem = {
+            itemId: p.itemId,
+            title: matched.find((m) => m.itemId === p.itemId)?.title ?? "האירוע במעקב",
+            sourceUrls: [],
+            attributes: st.attributes ?? {},
+            contentFp: st.contentFp,
+            confidence: 0,
+            retrievedAt: nowIso,
+            verified: Boolean(st.eventAt),
+            evidenceGrade: st.evidenceGrade ?? "unverified",
+            provenance: st.provenance ?? [],
+            eventAt: st.eventAt ?? p.eventAtIso,
+          };
+          st.notified[missed] = nowIso;
+          notify = {
+            shouldNotify: true,
+            fingerprint: missFp,
+            bodyHe: buildMissedBodyHe(itemForBody, p.minutesBefore),
+            item: itemForBody,
+            phase: missed,
+            reason: "missed",
+          };
+        } else if (!st.notified[missed]) {
           st.notified[missed] = nowIso;
         }
       }
