@@ -14,6 +14,25 @@ Start here for ongoing development. Track guarantees, Studio gates, isolation ru
 
 Evidence artifacts (not status docs): `*-last-report.md` / `.json`. [`unit-test-summary.md`](unit-test-summary.md) is a historical snapshot only.
 
+## Product / roadmap cross-reference
+
+| Source | Use for |
+|--------|---------|
+| [`../LUCY_MASTER_ROADMAP.md`](../LUCY_MASTER_ROADMAP.md) §1.1 | Canonical **six** UPI responsibilities (architecture). A separate **seven-layer list** is a **diagnostic audit checklist only** — not an architecture. |
+| Same · §2 + [`.cursor/rules/product-roles.mdc`](../../.cursor/rules/product-roles.mdc) | Architectural principles and role ownership |
+| Same · §4 / §7 EI-Audit · EI-P0 | **External Intelligence** — central standalone product pillar and audit/testing track (UWM ≠ full EI; preserve multi-domain + cross-layer coverage) |
+| Same · §5 **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** | **Mandatory release gate before Pilot** — Level 1 + Level 2 + EI standalone track + evidence types A–D + CP1–CP3 on relevant Live; status **NOT COMPLETE** |
+| Same · §7 closed units | Focused Live/offline evidence (Act, Soft Try, Tips/H1b, G4/G5, NI, EI-P0, UWM/Hapoel, …) — **inputs** to the Comprehensive Validation gate, not substitutes for it |
+| [`../ONGOING.md`](../ONGOING.md) | Current gate / next action |
+
+**Unified System-Wide Audit** (roadmap §7; **report accepted as baseline**; controlled gap closure continues one unit at a time) **seeds** the unified coverage matrix (inventory · strong/partial/missing · cross-capability).
+
+**Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** (roadmap §5; **NOT COMPLETE**) is the **mandatory release gate** before any Pilot approval and the **sole owner** of validation evidence, sufficiency, and validation exit criteria. Existing track/suite PASS, System-Wide Audit baseline, TQ alone, or UWM success do **not** close it. Required: Level 1 (per capability/layer) · Level 2 (cross-layer UPI) · standalone EI track · evidence types **A Context / B Model Judgment / C End-to-End / D Deterministic** · Live CP1–CP3 where model judgment is claimed · Strong/Partial/Missing/Inconclusive honesty · inventory→matrix→map→gaps **before** suite expansion.
+
+**שלב 6 — Pilot Readiness** (roadmap §5) is a **product/operational checklist** that **consumes** the Gate’s result (cohort, deploy/channel, Templates/24h ops, support posture, pilot metrics). It is **not** a second validation suite and **cannot override** a failed or incomplete Gate.
+
+Prior focused audits and this QA folder are **inputs only**. Do not invent parallel coverage plan files outside the roadmap + `docs/qa/*` SoT. Do not start broad Comprehensive Validation test expansion until the roadmap’s ordered inventory/matrix steps are authorized.
+
 ## Test tracks (Q3)
 
 Every backend test file belongs to exactly one track, by file suffix:

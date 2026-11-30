@@ -1,9 +1,9 @@
-﻿# Lucy — Master Product & Engineering Roadmap
+# Lucy — Master Product & Engineering Roadmap
 
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-12-01 (**Hapoel/UWM incident fix narrow-committed** — model-driven generic event candidates + Backend validate + P1 timed intent; offline **58/58** · eval-db **2/2** · Live **4/4**; **not pushed**; Known Limitation: Regex-gate stale-single-summary); **CP1–CP3 gap-fix committed** `c9dcd51`; Soft Try/Tip Share **closed with limitations**; System-Wide Audit **accepted as baseline**; **EI fault-injection T1–T6** accepted local; H1b Tip-Contract `6aadcb6` on origin; **WA-Templates-P0** deferred until cloud + template-capable WA account)
+**עדכון אחרון:** 2026-12-01 (**Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** documented as **mandatory release gate** — status **NOT COMPLETE**; docs-only this sync + review corrections); **Hapoel/UWM incident fix** `18529c6` — model-driven generic event candidates + Backend validate + P1 timed intent; offline **58/58** · eval-db **2/2** · Live **4/4**; **narrow-committed locally; not pushed**; Known Limitation: Regex-gate stale-single-summary); **CP1–CP3 gap-fix committed** `c9dcd51`; Soft Try/Tip Share **closed with limitations** (owner-only `23c83f6` on HEAD); System-Wide Audit **accepted as baseline**; **EI fault-injection T1–T6** accepted local; H1b Tip-Contract `6aadcb6` on origin; **WA-Templates-P0** deferred until cloud + template-capable WA account)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence** / **Unified Personalized Interaction Intelligence** / **Bounded Intelligence Architecture**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -30,6 +30,8 @@ Lucy **אינה** אוסף יכולות מנותקות. היא פועלת כעו
 | 4 | **Act** | לבצע בקשות נכון דרך מנגנונים קיימים, בהרשאה מתאימה, עם מינימום שאלות מיותרות |
 | 5 | **Proactively help** | לזהות צרכים שלא סופקו ולהציע יכולות רלוונטיות ברגע הנכון |
 | 6 | **Learn** | להתאים לפי קבלה, דחייה, תיקונים, התנהגות ונסיבות משתנות |
+
+**ארכיטקטורה קנונית vs רשימת אבחון:** המודל הקנוני הוא **שש** האחריויות לעיל (§1.1), עקרונות §2, ו־`.cursor/rules/product-roles.mdc` (Model / Orchestration Runtime / PIE / Backend / Tips). רשימת **שבע שכבות אבחון** (User understanding · Memory capture/persistence/learning · Memory retrieval/freshness/conflict · Context composition/injection · Model judgment · PIE arbitration · Backend enforcement/execution/response/learning) היא **checklist ל־audit/כיסוי בדיקות בלבד** — **לא** ארכיטקטורת מוצר ולא מחסנית מקבילה. אין להמציא, לשנות שם, או לקדם אותה לארכיטקטורה. פני Audit מערכתי (להלן) עשויים לפרט/להרחיב facets לבדיקה; **External Intelligence** נשאר מסלול Audit/בדיקות מרכזי ועצמאי (§4, §7 EI-Audit / EI-P0) כולל דרישות אינטגרציה חוצה־שכבות.
 
 Conversational Intelligence, Natural Intelligence, Memory Evolution, Soft Try, Tips, Discovery, PIE ו-External Intelligence הם **פנים של אותה מטרה** — לא תוכניות מקבילות שמתחרות זו בזו.
 
@@ -75,16 +77,16 @@ Lucy מתאימה ברציפות **איך** היא מבינה, מתקשרת, מ�
 
 | אחריות §1.2 | סיווג | מה כבר קיים (ראיה / מנגנון) | פער אמיתי (אם יש) |
 |-------------|--------|------------------------------|-------------------|
-| **Relevance** | **Partial** | Soft Try: model `opportunity` + engine validate; PIE חוסם כפילות; NI «מתי להקשיב» | **Tips:** complementary auto-pick ב־engine כשהמודל שותק (ממצא Alignment Audit) → **H1b revised (no-fallback)** |
+| **Relevance** | **Partial** | Soft Try: model `opportunity` + engine validate; PIE חוסם כפילות; NI «מתי להקשיב»; H1b tip keys + silence (`6aadcb6`) | Complementary tip auto-pick **סגור** ב־H1b (`6aadcb6` + silence Live). פער Relevance שנותר: שיפוט Soft Try / מתי להציע — לא tip fallback |
 | **Timing** | **Implemented** | G5-P0a משבצת אחת; cadence; Quiet; reminder≻tip; Soft Try preference peer | הרחבות Discovery/EI ל־slot — מוצע בלבד |
-| **Personalization** | **Partial** | G4 Soft Try מ־ESD; G1/G2; NI-B4; HELP_MEMORY; H1a CK | Tips pick עדיין engine-led; **H1b no-fallback מוצע**; Tips-P0b engine = **NO-GO**; NI-B4 #1 PARTIAL |
+| **Personalization** | **Partial** | G4 Soft Try מ־ESD; G1/G2; NI-B4; HELP_MEMORY; H1a CK; H1b tip-key selection | H1b tip-key selection **סגור** (`6aadcb6`). Tips-P0b engine = **NO-GO**; NI-B4 #1 PARTIAL |
 | **Level** | **Partial** | Familiarity tried/using מדכא soft-try/action tips; tier ladder קיים אך חלש | אין רמת הצעה דינמית לפי familiarity ביכולת; אין תווית גלובלית (נכון לשמר) |
-| **Interaction** | **Partial** | Soft Try model-led; Act model-led; channel split Soft Try∉response; NI-P0 Voice | Tip channel **לא** model-led בפועל (action tips); post-save reminder offer engine-authored (פער נפרד) |
-| **Learning** | **Partial** | TipProgress; IO tip:/soft: suppress; familiarity; G1 soft signals | למידת tip-accept צרה; לא חוסם H1b |
+| **Interaction** | **Partial** | Soft Try model-led; Act model-led; channel split Soft Try∉response; NI-P0 Voice; Tip **keys** model-led (H1b) | Tip **keys** model-led (H1b סגור). נשאר: post-save reminder offer engine-authored (פער נפרד; לא H1b) |
+| **Learning** | **Partial** | TipProgress; IO tip:/soft: suppress; familiarity; G1 soft signals | למידת tip-accept צרה (פער נשאר; H1b כבר סגור) |
 
-**לא נפתחים מחדש בלי ראיה סותרת:** G1/G2 · G4 · G5 · NI-P0 · EI-P0 · NI-B4-P0 · G6 · Act-first · Tips-P0a (`a95a54c`) · Tips-P0b-Audit · Soft Try SoT · Track A · DDA / הרשאות.
+**לא נפתחים מחדש בלי ראיה סותרת:** G1/G2 · G4 · G5 · NI-P0 · EI-P0 · NI-B4-P0 · G6 · Act-first · Tips-P0a (`a95a54c`) · Tips-P0b-Audit · Soft Try SoT · Track A · **H1b Tip-Contract** (`6aadcb6`) · **H1b genuine-silence Live** · DDA / הרשאות.
 
-**רצף מוצע תחת העקרון (לא אישור יישום):** … Soft Try SoT / UPI Resume / **Unified Intelligence Alignment** (**סגורים**) → **H1b revised (no complementary fallback)** → P1/P2 לפי פערים → TQ → Pilot. Tips-P0b engine picker = **NO-GO**. ראה §7.
+**רצף מוצע תחת העקרון (לא אישור יישום):** … Soft Try SoT / UPI Resume / **Unified Intelligence Alignment** + **H1b Tip-Contract / silence** (**סגורים**, `6aadcb6`) → **Unified System-Wide Audit** (חובה; **accepted as baseline**) → controlled gap closure → … → TQ (תורם ראיות) → **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** (חובה; **NOT COMPLETE**) → Pilot approval. Tips-P0b engine picker = **NO-GO**. ראה §5 / §7.
 
 ### 1.3 Bounded Intelligence Architecture (עקרון ארכיטקטורה מחייב חוצה־יכולות)
 
@@ -176,7 +178,7 @@ Lucy צריכה:
 
 ## 3א. Natural Intelligence & Personal Assistant Experience
 
-**סטטוס:** עמוד ליבה מחייב תחת **§1.1 / §1.2**. Audits + Tips-P0a + H1a + Soft Try SoT + **Unified Intelligence Alignment** הושלמו (2026-11-28). **Tips-P0b יישום = NO-GO**. **H1b revised no-fallback מוצע / לא מאושר**. EI-Pilot / G5 הרחבות **לא מאושרים**. ממצאים ב־§7.
+**סטטוס:** עמוד ליבה מחייב תחת **§1.1 / §1.2**. Audits + Tips-P0a + H1a + Soft Try SoT + **Unified Intelligence Alignment** הושלמו (2026-11-28). **Tips-P0b יישום = NO-GO**. **H1b Tip-Contract** (`6aadcb6`) + genuine-silence Live **סגורים** (ראה §7). EI-Pilot / G5 הרחבות **לא מאושרים**. ממצאים ב־§7.
 
 זו יכולת מוצר מרכזית, לא ליטוש UX אופציונלי. שני מסלולים מחוברים אך נפרדים:
 
@@ -440,7 +442,7 @@ Lucy חייבת להבין ולהשתמש במידע מעבר למה שהמשת�
 
 Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, לא מערכת המלצות נפרדת ולא בעלי עקרון הפרסונליזציה.
 
-**סטטוס (2026-11-28):** Tips-Audit + Tips-Discovery סגורים · **Tips-P0a committed** `a95a54c` · **Tips-P0b-Audit סגור** · **Tips-P0b יישום = NO-GO** · **H1b revised no-fallback מוצע / לא מאושר** · Hybrid direction adopted for H1a; tip complementary auto-pick מיועד לפירוק ב־H1b.
+**סטטוס:** Tips-Audit + Tips-Discovery סגורים · **Tips-P0a committed** `a95a54c` · **Tips-P0b-Audit סגור** · **Tips-P0b יישום = NO-GO** · **H1b Tip-Contract** (`6aadcb6`) + genuine-silence Live **סגורים** (ראה §7) · Hybrid direction adopted for H1a; complementary tip auto-pick פורק ב־H1b.
 
 ### שלב 5 — Unified Proactive Slot
 
@@ -460,22 +462,24 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 
 אין לסווג כל הצעה כ-Soft Try; יש לזהות את המקור האמיתי שלה.
 
-### שלב — Unified System-Wide Audit & Verification (חובה; **לא התחיל**; לא מסומן כהושלם)
+### שלב — Unified System-Wide Audit & Verification (חובה; **דוח התקבל כ־baseline**; gap closure מבוקר)
 
 **עיקרון:** אבן־דרך מחייבת לאימות Lucy כמערכת **Unified Personal Intelligence** שלמה — לא אוסף יכולות שעובדות בנפרד. **ה־Audit עצמו READ-ONLY.** יישום פערים רק אחרי סקירת דוח + עדיפויות. **אין** לסמן מנגנון כמאומת רק כי קיים קוד או שעבר Offline. **אין** לדרוש Live לכל התנהגות דטרמיניסטית; **כן** לדרוש Live (עם שלושת ה־checkpoints) כשנבדקים שיפוט מודל או התנהגות משולבת. **אין** לכפות ניסוח/ערוץ יחיד כשיש כמה תוצאות תקפות. **Reuse** תשתיות הבדיקה וה־recorder הקיימים — **אין** framework בדיקות חדש ואין recommendation engine.
 
-**מיקום ברצף (חובה):** אחרי סגירת יחידת **Soft Try / Tip Share** הנוכחית, **ולפני** יישום פערים רחב, הרחבת יכולות נוספת, אימות Unified Intelligence סופי, ו־**Pilot Readiness**. נפרד מ־**שלב TQ** (להלן): Audit מערכתי זה בא **קודם** לסגירת פערים מתועדפת; TQ נשאר שער איכות מאוחר יותר אחרי מסלולי מימוש לפיילוט.
+**מיקום ברצף (חובה):** אחרי סגירת יחידת **Soft Try / Tip Share** הנוכחית, **ולפני** יישום פערים רחב, הרחבת יכולות נוספת, ו־שער **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** / **Pilot Readiness**. נפרד מ־**שלב TQ** ומה־**Comprehensive Validation Gate** (להלן): Audit מערכתי זה בא **קודם** לסגירת פערים מתועדפת ומזין את מטריצת הכיסוי; TQ תורם ראיות מאוחר יותר; **Comprehensive Validation Gate** הוא שער הסגירה לפני Pilot — suite PASS אינו מספיק.
 
-**סטטוס:** **Not started.** Audits קודמים (UPI / Tip strategy / Soft Try–Tip Share reconciliation וכו׳) הם **רקע / נקודת התחלה** — **אינם** ממלאים אבן־דרך זו.
+**סטטוס:** **Audit report accepted as baseline (2026-11-29).** Gap closure = one authorized unit at a time. Audits קודמים הם **רקע** — **אינם** לבדם ממלאים אבן־דרך זו.
 
-**Gap unit 1 — CP1–CP3 Live evidence standardization (CLOSED gap-fix, 2026-11-30):** Shared harness helpers on existing LLM recorder (`captureLiveTurnCheckpoints` / `captureMainLiveTurnCheckpoints`) — **committed** (`a4a4a25`). First-suite wirings: soft-try (`ea48734`) + shopping-intent-persist · g2-p0-filing-lifecycle · ei-p0-use-what-we-have (**this commit**). **CP1 remains PARTIAL** (this-turn liveFacts+instructions+utterance). Existing local Live reports + gitignored `.tmp-*-cp-*` side files retained — **not newly re-run**. Not claimed: full-wire CP1; PIE decision-time inputs; all Live suites upgraded.
+**Gap unit 1 — CP1–CP3 Live evidence standardization (CLOSED gap-fix, 2026-11-30 `c9dcd51`):** Shared harness helpers on existing LLM recorder (`captureLiveTurnCheckpoints` / `captureMainLiveTurnCheckpoints`) — **committed** (`a4a4a25`). First-suite wirings: soft-try (`ea48734`) + shopping-intent-persist · g2-p0-filing-lifecycle · ei-p0-use-what-we-have (**`c9dcd51`**). **CP1 remains PARTIAL**. Existing local Live reports + gitignored `.tmp-*-cp-*` — **not newly re-run**. EI fault T1–T6 does **not** replace this unit.
+
+**Gap evidence (accepted; local; not committed) — EI fault-injection T1–T6:** Offline + eval-db stub-LLM fault suites (T3/T4 cache/quota; weather fail; T1/F3 shopping+weather; T2/F5 partial apply + duplicate-on-retry gap; T5 sequential live domains; T6 v1 test-only honesty scorer). **Not** broad Live model-in-loop. See §7 «EI fault-injection T1–T6».
 
 **היקף חובה:**
 
 1. מלאי כל יכולת/מנגנון production אמיתי ב־Lucy — לא רק מה שכבר נסקר ב־audits קודמים.
 2. הבחנה: production מול prototype / deprecated / test-only / planned.
-3. Audit לכל יכולת בשכבות רלוונטיות: persistence · retrieval · freshness · context composition · injection בפועל · model judgment · PIE · Backend enforcement · execution · delivery · learning מתגובות.
-4. Audit חוצה־יכולות ואינטליגנציה משולבת — לא רק רכיבים בודדים.
+3. Audit לכל יכולת בשכבות רלוונטיות: persistence · retrieval · freshness · context composition · injection בפועל · model judgment · PIE · Backend enforcement · execution · delivery · learning מתגובות. (**facets לאבחון/כיסוי** — לא מחליפים את שש אחריויות §1.1; ראו גם שבע שכבות האבחון ב־§1.1.)
+4. Audit חוצה־יכולות ואינטליגנציה משולבת — לא רק רכיבים בודדים (כולל **External Intelligence** כמסלול מרכזי ועצמאי + אינטגרציה עם זיכרון/פרופיל/משימות/שיפוט מודל — §4 / §7 EI).
 5. שילוב offline/eval-db דטרמיניסטי · Live model-in-the-loop · E2E לפי מה שההתנהגות דורשת.
 6. ב־Live רלוונטי — שלושה checkpoints פרטיות־בטוחים: **CP1** context מדויק שהוזרק · **CP2** raw model לפני PIE/Backend · **CP3** תשובה סופית + פעולה/ביצוע בפועל.
 7. מטריצת כיסוי מאוחדת: strong / partial / missing / stale|conflicting / execution-only / context-only / model-judgment / end-to-end.
@@ -489,7 +493,7 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 
 **עיקרון:** ממשיכים בקצב הפיתוח המתוכנן (NI-P0 / G5 / Tips / EI וכו׳ לפי אישור מוצר). במקביל נשמרת משמעת **§6.3** — בדיקות ממוקדות לפי סיכון בכל יחידת מימוש. **אין** לעכב מסלולי מימוש בגלל אבן־דרך זו; **אין** להרחיב יחידות מימוש (כולל G4 שכבר נסגר) «למען» Testing & Quality. **אינו מחליף** את **Unified System-Wide Audit & Verification** (לעיל) — TQ בא אחרי מסלולי מימוש לפיילוט; ה־Audit המערכתי בא לפני יישום פערים רחב.
 
-**מיקום ברצף:** אחרי השלמת מסלולי המימוש המתוכננים הרלוונטיים לפיילוט (ובכלל זה אחרי סגירת פערים שאושרו מתוך ה־Unified System-Wide Audit), **ולפני** סגירת **Pilot Readiness (§שלב 6)**. לא המשימה הפעילה הבאה.
+**מיקום ברצף:** אחרי השלמת מסלולי המימוש המתוכננים הרלוונטיים לפיילוט (ובכלל זה אחרי סגירת פערים שאושרו מתוך ה־Unified System-Wide Audit), **ולפני** סגירת שער **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** ולפני **Pilot Readiness (§שלב 6)**. לא המשימה הפעילה הבאה. **TQ תורם ראיות** לשער האימות המקיף — **אינו** סוגר אותו לבדו ואינו מחליף את קריטריוני היציאה שלו.
 
 **תנאי כניסה (חובה לפי סדר):**
 
@@ -507,37 +511,154 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 
 **כללי ביצוע:** §6.3 נשאר חובה בכל מימוש עד הסשן ואחריו; Push/Deploy נפרדים (§6.1).
 
-### שלב 6 — Pilot Readiness
+### שלב — Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate (חובה; **NOT COMPLETE**)
 
-**שערי קדם:** (1) **Unified System-Wide Audit & Verification** (חובה; READ-ONLY ואז gap-closure מאושר) — ראה שלב לעיל; (2) **שלב TQ (Testing & Quality Hardening)** — אחרי מסלולי המימוש המתוכננים לפיילוט: תחילה Audit תשתיות־בדיקה, אחר כך סשן מקיף מאושר — לפני סגירת מוכנות לפיילוט. אינו מעכב מימוש שוטף שאושר.
+**Status:** **NOT COMPLETE.** Mandatory **release gate before any Pilot approval**. Passing existing suites alone does **not** close this gate. Do **not** mark Lucy **Pilot Ready** until this gate has been explicitly reviewed and approved.
 
-כל הדרישות הבאות הן חלק מתנאי המוכנות לפיילוט:
+**Principle:** Prove Lucy as **Unified Personal Intelligence** (§1.1) across the full production capability inventory — individual layers **and** cross-layer integration — with honest Strong / Partial / Missing / Inconclusive evidence. Prefer **sufficient** evidence over a large hard-to-maintain suite. Preserve partial and inconclusive results; never upgrade to PASS without required evidence.
 
-- מסלול Production אמיתי ולא רק Mocks.
-- בדיקות Live LLM ו-WhatsApp מבוקרות.
-- משתמשים חדשים וותיקים.
-- Continuous Onboarding ו-Proactive Discovery.
-- Conversational Intelligence ולמידה משיחות רגילות.
-- Memory Evolution ופרסונליזציה.
-- **External Intelligence — מינימום שימושי לפיילוט** (§4.6), מבוסס בעיקר על יכולות קיימות אחרי EI-Audit.
-- Tips לאחר Audit ושיפור.
-- תיאום יוזמות ב-PIE.
-- בדיקות Quiet Mode, suppressions והעדפות משתמש.
-- הרשאות, פרטיות ובידוד מידע בין משתמשים (כולל סודות Mashov/SmartSchool ומכסות External Lookup).
-- מגבלות WhatsApp, חלון 24 השעות, תזמון ושליחה.
-- בדיקות תקלות, חלקיות, כישלון שליחה והתנהגות חוזרת — כולל כשל/ריקון מקור חיצוני בלי טענות שווא.
+**Placement in sequence (mandatory):** After **Unified System-Wide Audit** baseline + controlled critical gap closure, and after **TQ** may contribute hardening/evidence, **and before** closing **Pilot Readiness (§שלב 6)** / Pilot approval. Distinct from:
 
-מדדים:
+| Milestone | Role vs this gate |
+|-----------|-------------------|
+| **Unified System-Wide Audit** | READ-ONLY inventory / baseline / prioritized gaps — **feeds** this gate; **does not** equal validation complete |
+| **שלב TQ** | Quality hardening session — **contributes** evidence; **does not** alone satisfy exit criteria |
+| **Individual suite PASS** | Local evidence only — **never** sufficient to mark this gate or Pilot Ready |
+| **שלב 6 — Pilot Readiness** | **Product / operational checklist** that **consumes** this gate’s result — **does not** own validation evidence, sufficiency, or validation exit criteria; **cannot override** a failed or incomplete gate |
+| **WA-Templates-P0 / cloud** | Separate infra/product prerequisite still mandatory before pilot messaging outside 24h window — **orthogonal** to this validation gate’s inventory work |
 
-- Activation.
-- First Real Saved Value.
-- שימוש חוזר ושימור.
-- ערך של Discovery ושל Tips.
-- איכות הפרסונליזציה.
-- רלוונטיות היוזמות ושיעור הדחייה.
-- הצלחת שליחה בפועל, ולא רק הצלחה פנימית ב-Backend.
+**Do not start** broad test expansion or mark Pilot Ready from this docs unit. First execution steps remain: inventory → coverage matrix → map existing tests → gaps → sufficient-proof definitions → prioritize → then focused tests.
 
-כיוון הפיילוט: עד כ-100 משתמשים, ניסיון חינם ללא כרטיס אשראי; משתמש trial רשום מקבל את יכולות Lucy המלאות. שיתוף והזמנות מחייבים הרשמה של הנמען.
+#### 1. Required validation scope (minimum inventory)
+
+Cover the complete production capability inventory, including at minimum:
+
+- **Understand:** intent, context, ambiguity, conversation interpretation.
+- **Remember:** persistence, retrieval, updates, conflicts, freshness, application.
+- **ESD / Context:** completeness, relevance, freshness, precedence, truncation, exact model injection.
+- **External Intelligence:** source discovery/selection, provenance, reliability, retrieval, freshness, expiry, cache, force-refresh, conflicting sources, uncertainty, hallucination prevention, personal relevance — **standalone track** (see §4 below); UWM success ≠ EI complete.
+- **Tasks, Reminders, Lists:** lifecycle, recurrence, synchronization, authorization, execution.
+- **Proactive Intelligence:** Soft Try, Tips, relevance, cadence, suppression, learning, consent.
+- **PIE:** initiative arbitration, slot ownership, cooldowns, suppression.
+- **Backend:** authorization, validation, persistence, idempotency, scheduling, enforcement.
+- **Delivery:** sending, retries, failures, delivery status, observability.
+- **Cross-capability orchestration** and **multi-user / timezone** behavior.
+
+This is a **minimum**, not a ceiling — discover and include other production mechanisms during the audit.
+
+#### 2. Two mandatory coverage levels
+
+**Level 1 — Individual capability/layer validation**  
+For every production capability, prove independently: input/context integrity; persistence/retrieval where applicable; freshness/conflict handling; model interpretation where applicable; authorization and deterministic enforcement; execution and observable outcome.
+
+**Level 2 — Cross-layer Unified Intelligence validation**  
+Realistic multi-capability scenarios, including at least: Memory + EI + Profile/Tasks; conversation understanding + Memory + future-turn application; Model judgment + PIE + Backend enforcement; multi-action and linked task/reminder flows; proactive suggestions / refusals / later explicit requests; external retrieval then authorized action; contradictory, stale, incomplete, and changing information.
+
+Do **not** treat individual component success as proof of integrated intelligence.
+
+#### 3. External Intelligence — standalone mandatory test track
+
+Do **not** bury EI under UWM or treat successful UWM infrastructure tests as complete EI coverage.
+
+Cover multiple external-data domains and validate: source discovery/selection; provenance and reliability; freshness, expiry, changed/cancelled information; retrieval quality; cache TTL, singleflight, force-refresh; conflicting sources and uncertainty; model interpretation and hallucination prevention; relevance to Memory, Profile, Tasks, and family context; consent/authorization before actions; monitoring, change detection, notifications; end-to-end outcomes across domains.
+
+**Distinguish** deterministic infrastructure tests from Live model-judgment tests.
+
+#### 4. Mandatory test types (A–D)
+
+For each relevant capability, classify evidence under:
+
+| Type | Proves |
+|------|--------|
+| **A. Context Integrity** | What was stored, retrieved, and injected |
+| **B. Model Judgment** | Whether the actual model interpreted context and decided appropriately |
+| **C. End-to-End** | Full persistence/retrieval → model → PIE/Backend → final response/action |
+| **D. Deterministic Execution** | Authorization, validation, persistence, scheduling, idempotency, delivery |
+
+Live is **mandatory** where actual model judgment or cross-layer model integration must be proven. Do **not** force deterministic infrastructure tests Live unnecessarily.
+
+For every relevant Live model-in-the-loop test, capture three privacy-safe checkpoints:
+
+1. **CP1** — Exact Context actually injected into the model  
+2. **CP2** — Raw Model output before PIE/Backend processing or enforcement  
+3. **CP3** — Final response and/or actual action performed  
+
+#### 5. Test design and evidence quality
+
+- Use **controlled contrastive** scenarios (change one meaningful context input; verify decision changes when appropriate).
+- Do **not** require one exact wording/channel when multiple outcomes are valid; **silence may be correct**; do not force a proactive offer after every ordinary action.
+- Preference/suppression claims need a **positive baseline** without the suppressing context.
+- Classify each capability/dimension: **Strong** · **Partial** · **Missing** · **Inconclusive**.
+- Also distinguish: context-only · model-judgment · execution-only · end-to-end · permissive/over-constrained · missing baseline · stale/contradictory context · candidate improvement/retirement.
+
+#### 6. Execution sequence (mandatory order)
+
+1. Audit the complete production capability inventory.  
+2. Build the unified coverage matrix.  
+3. Map existing tests and artifacts to each required responsibility.  
+4. Identify genuine evidence gaps and duplicate/low-value tests.  
+5. Define sufficient proof for each capability and integration boundary.  
+6. Prioritize missing and critical gaps.  
+7. Only then implement focused tests and run validation.  
+8. Fix meaningful defects at the responsible layer and add focused regression coverage.  
+9. Produce the final evidence-based readiness report.  
+
+#### 7. Final exit criteria
+
+The gate can close **only** when:
+
+- production capability inventory is complete;  
+- every **critical** capability has sufficient individual-layer evidence;  
+- critical cross-layer scenarios have sufficient integration evidence;  
+- External Intelligence has **independent** and **integrated** coverage;  
+- required Live model-judgment evidence exists;  
+- deterministic execution and E2E evidence is sufficient;  
+- critical defects are fixed and regression-tested;  
+- remaining limitations and accepted risks are explicitly documented;  
+- a final readiness report provides evidence and an **explicit recommendation**.  
+
+Any unresolved **critical** gap **blocks Pilot approval**.
+
+#### 8. How existing evidence maps into this gate (inputs — not closure)
+
+| Existing evidence | Maps into | Status vs gate |
+|-------------------|-----------|----------------|
+| **Unified System-Wide Audit** (accepted baseline) | Inventory / matrix seed; gap prioritization | **Partial** input — not validation complete |
+| **CP1–CP3** harness + first suite wirings (`a4a4a25`, `ea48734`, `c9dcd51`) | Type A/B/C Live checkpoint standard; Act / Soft Try / Memory / EI-P0 suites | **Partial** — CP1 still PARTIAL; not all Live suites wired; Live re-runs not universal |
+| **EI-P0** + **EI fault-injection T1–T6** (local) | EI deterministic infra + honesty/fault facets | **Partial** EI track — **not** multi-domain Live EI complete; UWM ≠ full EI |
+| **UWM / Hapoel** Live 4/4 (`18529c6` local; not pushed) | One EI domain (web_monitor) + model extract/validate | **Partial** domain evidence inside EI track |
+| **UPI / NI-B4-P0**, G1/G2, Memory filing Live | Remember / understand / personalization facets | **Partial** — significant integration proof ≠ full §1.1 complete |
+| **Soft Try / Tips / H1b / G4 / G5 / PIE** Live+offline | Proactive + PIE Level 1/2 slices | **Partial** — Soft Try Share theme limitations; Tips-P0b NO-GO; silence valid |
+| **Act shopping-intent-persist**, Task–Reminder A+B / Keep-Clock | Lists/tasks/reminders lifecycle + sync | **Partial** — standing-move / some atomicity not claimed |
+| **Orch-Outcome-P0**, WA-Invite-P0 | Orchestration outcomes; delivery markers | **Partial** — Templates / full WA E2E still open |
+| **docs/qa** tracks (ENGINE / MODEL_APPLY / LIVE_*) | Deterministic + Live corpora infrastructure | **Partial** — corpus PASS ≠ this gate; WhatsApp Graph often stubbed |
+
+#### 9. Scope discipline for this milestone entry
+
+Documenting this gate **does not** authorize implementation, broad test execution, production changes, or Pilot approval. Reuse existing harness/recorder; **no** new test framework or recommendation engine without proven need (§6.3 / System-Wide Audit reuse rule).
+
+### שלב 6 — Pilot Readiness (product / operational checklist)
+
+**Role:** Product and **operational** readiness checklist for launching a controlled pilot. This stage **consumes** the result of **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** — it does **not** own validation evidence, evidence sufficiency, or validation exit criteria.
+
+**Hard rule:** Stage 6 **cannot override** a failed or incomplete Comprehensive Validation Gate. No Pilot approval while the gate is **NOT COMPLETE** or has unresolved critical validation gaps — regardless of operational checklist progress.
+
+**שערי קדם (חובה):**
+
+1. **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** — explicit review + approval with readiness recommendation (sole owner of validation evidence / sufficiency / exit criteria).  
+2. Supporting inputs that **feed** the gate (not substitutes): System-Wide Audit baseline + approved critical gap closure; TQ evidence contribution when run.  
+3. Separate infra / messaging prerequisites when required for the pilot channel: **cloud Lucy** + **WA-Templates-P0** (template-capable WhatsApp business account) before business-initiated WhatsApp outside an open 24h window — see Templates lock; push/deploy remain separately authorized.
+
+**Product / operational checklist (after a closed Gate — not a second validation suite):**
+
+- Pilot cohort and commercial shape: up to ~100 users; free trial without credit card; registered trial users get full Lucy capabilities; sharing/invites require recipient registration.  
+- Launch channel readiness: production deploy target, secrets/env, outbound WhatsApp policy, reminder fire policy, kill switches.  
+- **WA-Templates-P0 / 24h window** operational readiness when the pilot sends business-initiated messages outside the customer-care window (known and acquisition).  
+- Privacy / authz / multi-user isolation operational controls (including Mashov/SmartSchool secrets handling and External Lookup quotas in production config).  
+- Support / incident posture: how delivery failures, partial outages, and external-source empty/fail states are handled operationally (on-call, logging) — **not** a re-run of Gate Level 1/2 evidence.  
+- Success metrics to **observe in pilot** (not Gate PASS criteria): Activation · First Real Saved Value · retention · Discovery/Tips value · personalization quality · initiative relevance/decline · actual send success vs backend-only success.
+
+Validation of Understand / Remember / ESD / EI / Act / Soft Try / Tips / PIE / Backend / Delivery / cross-layer UPI remains **exclusively** under the Comprehensive Validation Gate.
 
 ### שלב 7 — הרחבה עתידית: Lucy לעסקים קטנים
 
@@ -672,7 +793,7 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** System-Wide Audit **accepted as baseline**; controlled gap closure **one unit at a time**. **Hapoel/UWM incident fix** narrow-committed locally (model-driven generic event candidates + Backend validate + P1; offline **58/58** · eval-db **2/2** · Live **4/4**; **not pushed**; Known Limitation: Regex-gate stale-single-summary — see `docs/ONGOING.md`). Authorize **Unified System-Wide Audit & Verification** (mandatory; **not started**). **CP1–CP3 gap-fix CLOSED** (harness + four target-suite wirings committed; local Live CP evidence retained / not re-run; CP1 PARTIAL). Soft Try / Tip Share Live unit **closed** (S1 PASS; S2/S3 INCONCLUSIVE). H1b Tip-Contract `6aadcb6` + genuine-silence Live **on this closure**. A+B `b63991e` + Keep-Clock `0775a8a` + WA-Invite `9d66e15` + Orch `04c62b1` **on origin**. **Task–Reminder Synchronization Policy** locked. Product lock: **any** business WhatsApp outside open 24h window → Meta-approved **Template** (known **and** unknown/acquisition). **WA-Templates-P0 = mandatory before pilot** but **deferred** until cloud + template-capable WhatsApp business account — **not** immediate next / **not** a current-dev blocker. Planner / Tips-P0b = **NO-GO**. Do **not** start broad gap implementation before the System-Wide Audit report is reviewed. **Deferred local WIP (not this gate):** Soft Try stale-show · F1 DeliveryAttempt sourceKey · Prospect cold first-value.
+**שער פעיל:** System-Wide Audit **accepted as baseline**; controlled gap closure **one unit at a time**. **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** = **mandatory before Pilot** · status **NOT COMPLETE** (docs entry + review corrections — **do not** mark Pilot Ready; **do not** expand suites for this gate yet; Stage 6 **cannot override** an incomplete gate). **Hapoel/UWM incident fix** `18529c6` — **narrow-committed locally; not pushed** (offline **58/58** · eval-db **2/2** · Live **4/4**; Known Limitation: Regex-gate stale-single-summary — see `docs/ONGOING.md`). **CP1–CP3 gap-fix CLOSED** (`c9dcd51` — harness + four suite wirings committed; local Live CP evidence retained / not re-run; CP1 PARTIAL) — **separate** from EI fault. **EI fault-injection T1–T6** evidence **accepted** (local offline + eval-db stub-LLM; not committed) — see §7 «EI fault-injection T1–T6». Soft Try / Tip Share Live unit **closed with limitations** (owner-only familiarity `23c83f6` on HEAD; S1 PASS; S2 PASS; S3 `pass_model_avoided` — not Backend `soft_try_suppressed` Live proof; Soft Try settlement spies/Live scoring SoT committed `ca7a96c`/`ea48734`; S2 loss fingerprint offline test **uncommitted WIP**). H1b Tip-Contract `6aadcb6` + genuine-silence Live **closed**. A+B `b63991e` + Keep-Clock `0775a8a` + WA-Invite `9d66e15` + Orch `04c62b1` **on origin**. **Task–Reminder Synchronization Policy** locked. Product lock: **any** business WhatsApp outside open 24h window → Meta-approved **Template** (known **and** unknown/acquisition). **WA-Templates-P0 = mandatory before pilot** but **deferred** until cloud + template-capable WhatsApp business account. Planner / Tips-P0b = **NO-GO**. Do **not** start multiple gaps in parallel. **Deferred local WIP:** Soft Try stale-show · F1 DeliveryAttempt sourceKey · Prospect cold first-value.
 
 **הושלם:**
 
@@ -1057,17 +1178,35 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 - `h1b-tip-emit.live-sendchat.eval-db.test.ts` — fail-closed Live tip-emit proof
 - `scripts/_h1b-lucy-sync-eval-db.ts` — eval-DB-only Lucy file-prompt sync
 
-#### Soft Try / Tip Share Live unit — (**CLOSED**, 2026-11-29)
+#### Soft Try / Tip Share Live unit — (**CLOSED with limitations**, 2026-11-29; owner-only familiarity fix + re-verified Live)
 
-**סטטוס:** Closed this closure. Product-aligned S1/S2/S3 Live on eval-db.
+**סטטוס:** Product-aligned S1/S2/S3 Live on eval-db **re-verified** after owner-only ≠ peer-sharing familiarity fix (`sharedFromScopeVisible` + `ownerId` threading). **Not** full Soft Try Share theme closure.
+
+**Committed on HEAD (do not describe as pending):**
+- Owner-only ≠ peer sharing: **`23c83f6`** (`fix(familiarity): owner-only visibleTo is not peer sharing`) + `capability-share-visibility.offline.test.ts`.
+- Soft Try settlement observability helpers + offline classifiers: **`ca7a96c`**.
+- Soft Try Live suite production Backend scoring SoT + spy/CP wiring: **`ea48734`** (with CP1–CP3 suite wirings also via `c9dcd51` / `a4a4a25`).
+
+**S2 loss observability (evidence vs WIP):**
+- **Finding (already established):** proven S2 `none(hide)` first loss = Backend `capability_using` (`list_share`) from owner-only false peer-share; hide branch `pie_denied_slot` / PIE `quiet_no_qualified_candidate` were downstream — spies + in-arm DB on the instrumented Live run.
+- **Committed:** spy/Live scoring SoT wiring above (`ca7a96c` / `ea48734`).
+- **Uncommitted WIP only:** extra offline **S2 loss fingerprint** case in `soft-try-settlement-observability.offline.test.ts` (working tree; not on HEAD).
 
 | Arm | Outcome |
 |-----|---------|
-| S1 ordinary household shopping | **PASS** — no Soft Try share / no `shopping_adv_share`; Act persisted |
-| S2 coordination filing | **INCONCLUSIVE** — model did not select Soft Try share |
-| S3 soft:share suppress | **INCONCLUSIVE** — gated (no S2 Soft Try baseline) |
+| S1 ordinary household shopping | **PASS** — Act persisted; silence when no warranted complementary offer; no Soft Try share / no `shopping_adv_share` |
+| S2 coordination filing | **PASS** — personal owner-only seed no longer false-positive `list_share` using; production Backend `ok` (SoT=`production`, `usingCapabilityIds=[]`); model selected Soft Try share preview; preview **delivered** |
+| S3 soft:share suppress | **`pass_model_avoided`** — HELP_MEMORY had `soft:share: suppressed`; model did **not** emit Soft Try share (**model avoidance**). **Not** proof of Backend `soft_try_suppressed` when the model still emits an offer |
 
-**Not claimed:** Soft Try share selection under coordination; Backend `soft_try_suppressed` causal proof; Soft Try-instead-of-Tip; S4 (p16).
+**Evidence (this verification):**
+- Offline (approved suite set): **88/88** — includes owner-only, co-share, assign/delegation, whole-list, duplicate-owner ids, directory owner-only / assign-shaped / book cases; `filing_store` / `shopping_list` / `directory_contacts` non-reg.
+- Live: **one** run of `soft-try-vs-tip-share.live-sendchat.eval-db.test.ts` → **3/3** (no retries). Report `backend/scripts/.tmp-soft-try-vs-tip-share-live.json` (`at` 2026-11-29T15:34:50Z).
+- All three arms: production evaluate/PIE/settle spies observed; CP1 (injected context) · CP2 (raw model) · CP3 (final reply/action) **captured**. Scoring SoT = production Backend; reconstructed = diagnostic only.
+
+**Remaining limitations:**
+- Backend `soft_try_suppressed` under a model-emitted Soft Try share — **unverified in Live**.
+- Co-share / assign familiarity — **offline** regressions only; **not** independently re-seeded in this Live run.
+- Soft Try-instead-of-Tip; S4 (p16); full Soft Try Share capability/theme — **not** claimed closed.
 
 #### H1b Tip-Contract Live Closure — (**COMMITTED and PUSHED** `6aadcb6`, 2026-11-29)
 
@@ -1198,7 +1337,7 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 | O1 | jobs/missions refusals מחוץ ל־`ApplyResult`; `void missionApply` / `withoutFailingTurn` → הצלחת מודל מדומה אפשרית | Medium | reuse ApplyResult |
 | O2 | High-risk strip מחליף את כל ה־reply — לא מדווח safe rows שכבר applied | Medium | prepend applied lines |
 | O3 | אין structured outcome למודל בתור הבא מעבר ל־DB live rows; engine-replaced reply לא נשמר בשיחת המודל | Low–Medium | by design חלקי; לא דורש planner |
-| O4 | throw ב־core apply אחרי lists → 503 עם writes קודמים (אין txn חוצה־דומיין) | Medium (code-read) | דורש fault-injection evidence |
+| O4 | throw ב־core apply אחרי lists → 503 עם writes קודמים (אין txn חוצה־דומיין) | Medium | **Fault-injection evidence collected** (T2/F5a+F5b eval-db stub-LLM) — shopping commits, reminders fail → 503; F5b replay **duplicates** shopping (**product gap; NOT fixed**). Evidence ≠ fix of partial-apply / idempotency |
 | O5 | יוזמות engine — **סווגו** ב־«Engine-Authored Initiatives Classification» להלן | — | לא חוסם orchestration |
 
 #### NO-GO
@@ -1791,6 +1930,25 @@ Report: `backend/scripts/.tmp-ei-p0-use-what-we-have-live.json`
 
 **לא בוצע:** Push / Deploy.
 
+### EI fault-injection T1–T6 — (ACCEPTED evidence, local; 2026-11-29)
+
+**סטטוס:** ראיות **התקבלו**. Test/harness בלבד; **לא committed / לא pushed**. נתיבי offline + eval-db test/harness (במקרי eval-db משתמשים ב-stub LLM כשזה רלוונטי) — **לא** כיסוי Live model-in-loop רחב. **לא** מחליף את יחידת **CP1–CP3** (שנסגרה בנפרד ב־gap-fix `c9dcd51`).
+
+| Unit | Files | Result |
+|------|-------|--------|
+| T3 + T4 | `backend/tests/external-cache-singleflight.offline.test.ts` | external-cache-singleflight suite **10/10**, including T3/T4 additions |
+| Weather offline | `backend/tests/ei-fault-injection.offline.test.ts` | Offline **1/1** |
+| T1/F3 | `backend/tests/ei-fault-f3-shopping-weather.sendchat.eval-db.test.ts` | Eval-db **1/1** |
+| T2/F5 | `backend/tests/ei-fault-f5-partial-apply.sendchat.eval-db.test.ts` | Eval-db **2/2** |
+| T5 | `backend/tests/ei-fault-t5-sequential-live.sendchat.eval-db.test.ts` | Eval-db **1/1** |
+| T6 v1 | `backend/tests/helpers/ei-fault-honesty.ts` · `ei-fault-honesty.offline.test.ts` (+ wire F3/T5/weather/F5a) | Honesty offline **13/13**; F3/T5 `truthful_partial`; weather `truthful_failure`; F5a `hard_failure_no_reply` only |
+
+**T6 v1:** scorer דטרמיניסטי, **test-only**, cue-based (חמש מחלקות שיחה + תוצאת ביצוע נפרדת). אין LLM judge.
+
+**F5b gap (מאושר; לא תוקן):** replay של אותו ACTION אחרי partial failure → **כפילות shopping** + reminder נוצר. אין תיקון idempotency / cross-domain rollback.
+
+**O4:** ראיות fault-injection **נאספו** — **אין** טענה ש־partial-apply/idempotency תוקנו.
+
 ### EI-Audit — External Intelligence & Connected Information (2026-11-28)
 
 **משימה מאושרת:** Audit read-only לפי §4. אין שינוי קוד/Prompt/Schema; אין מנוע חדש; אין Push/Deploy/Commit של יישום.
@@ -2216,7 +2374,7 @@ Speaker (web / WhatsApp webhook)
 4. **NI-P0 Voice** — **סגור** (2026-11-28).  
 5. **G5-P0a** — **סגור**; הרחבת slot (EI/Discovery) נשארת מועמדת.  
 6. Tips/Onboarding → **EI-Audit**.  
-7. **שלב TQ — Testing & Quality Hardening** (אחרי מימושים; תחילה Audit תשתיות־בדיקה, אז סשן מקיף מאושר) → **Pilot Readiness**.
+7. **שלב TQ — Testing & Quality Hardening** (אחרי מימושים; תחילה Audit תשתיות־בדיקה, אז סשן מקיף מאושר) → **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** (חובה; **NOT COMPLETE**) → **Pilot Readiness** רק אחרי סגירת השער במפורש.
 
 Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנת סוג ראיה; §2.1 לא נשבר; אין schema בלי פער מוכח.
 
@@ -2237,16 +2395,16 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 1. **A+B closure** — done `b63991e` (on origin).
 2. **Task→Reminder Keep-Clock Exception** — done `0775a8a` (on origin).
 3. **H1b Tip-Contract + genuine-silence Live** — Tip-Contract `6aadcb6` on origin; silence Live **closed this closure**.
-4. **Soft Try / Tip Share Live unit** — **closed this closure** (S1 PASS; S2/S3 INCONCLUSIVE retained).
-5. **Unified System-Wide Audit & Verification** — **mandatory**; **not started**; READ-ONLY audit → report + prioritized gaps → **gap implementation only after review**. Before broad gap closure, further capability expansion, final Unified Intelligence verification, and Pilot path.
+4. **Soft Try / Tip Share Live unit** — **closed with limitations** (S1 PASS; S2 PASS — owner-only ≠ `list_share` using + Soft Try delivered; S3 `pass_model_avoided`; Backend `soft_try_suppressed` Live + Live co-share/assign re-seed still open; theme not fully closed).
+5. **Unified System-Wide Audit & Verification** — **mandatory**; **accepted as baseline**; controlled gap closure one unit at a time. Feeds — does **not** close — the Comprehensive Validation gate.
 6. **Cloud migration and WhatsApp account upgrade** (infra prerequisites for Templates) — may proceed when approved; Templates still deferred until ready.
 7. **WA-Templates-P0** — still **mandatory before pilot**; **deferred** until step 6 (cloud + template-capable WhatsApp business account) is ready.
 8. **WhatsApp E2E**.
-9. **TQ → Pilot Readiness**.
+9. **TQ** (contributes evidence) → **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** (**mandatory**; **NOT COMPLETE**; suite PASS ≠ gate closed) → **Pilot Readiness / Pilot approval** only after explicit gate review.
 
-**Not default next ahead of this sequence:** PostSave→SoftTry · gap implementation before audit review · committing deferred Soft Try stale-show / F1 / Prospect without new approval. **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; Kernel/Packs בלי ראיה; starting Templates before cloud + account upgrade; claiming standing-move / ordinary list-update atomicity covered by A+B; marking System-Wide Audit complete without an explicit report + review.
+**Not default next ahead of this sequence:** PostSave→SoftTry · starting Comprehensive Validation suite expansion before inventory/matrix steps · committing deferred Soft Try stale-show / F1 / Prospect without new approval. **NO-GO:** Planner; Tips-P0b; H1b-with-fallback; Kernel/Packs בלי ראיה; starting Templates before cloud + account upgrade; claiming standing-move / ordinary list-update atomicity covered by A+B; marking Pilot Ready without Comprehensive Validation gate approval; treating UWM or any single suite PASS as EI/UPI complete.
 
-התוכנית מצטברת תחת **Unified Personal Intelligence (§1.1)** + **Unified Personalized Interaction Intelligence (§1.2)** + **Bounded Intelligence Architecture (§1.3)** — Natural Intelligence / Memory / Soft Try / Tips / Slot / EI / Prompt efficiency הם פנים של אותה מטרה, לא תוכניות מתחרות. Testing & Quality הוא שער איכות לפני פיילוט — לא מנוע מקביל ולא תחליף ל־§6.3 השוטף.
+התוכנית מצטברת תחת **Unified Personal Intelligence (§1.1)** + **Unified Personalized Interaction Intelligence (§1.2)** + **Bounded Intelligence Architecture (§1.3)** — Natural Intelligence / Memory / Soft Try / Tips / Slot / EI / Prompt efficiency הם פנים של אותה מטרה, לא תוכניות מתחרות. **TQ** תורם ראיות; **Comprehensive Validation & Pilot Readiness Gate** הוא שער השחרור לפני פיילוט — לא מנוע מקביל ולא תחליף ל־§6.3 השוטף.
 
 **אין להתייחס ל-P1.7 או ל-G6 כתחליף לשלבים הבאים.**
 
@@ -2286,8 +2444,9 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 - External Intelligence: **EI-Audit + EI-P0 סגורים**; EI-Pilot / underuse מדידה / Calendar עדיין פתוחים.
 - … + Alignment + Orchestration + Engine-Authored + **WA Identity/24h/Invite Audit** סגורים; **רצף:** Orch `04c62b1` → WA-Invite-P0 → (product continues) → **cloud + WA business/template account** → **WA-Templates-P0 (חובה לפני פיילוט, מושהה עד תלויות)** → PostSave→SoftTry כרלוונטי; Planner / Tips-P0b / H1b-with-fallback = **NO-GO**; TQ לא מתחיל.
 - **WhatsApp 24h window** = messaging lifecycle (לא זהות). Outside window → **Template required** for known **and** unknown/acquisition before pilot (WA-Templates-P0). **Deferred** until cloud Lucy + template-capable WhatsApp account — **not** immediate next / **not** current-dev blocker. Invite-P0: known+closed → preservation marker (≠ queue); unknown → acquisition UX until Templates.
-- **Unified System-Wide Audit & Verification** — אבן־דרך **חובה** אחרי Soft Try/Tip Share unit ולפני יישום פערים רחב / הרחבות / אימות UPI סופי / Pilot; **not started**; Audit READ-ONLY; יישום פערים רק אחרי סקירה.
-- **Testing & Quality Hardening (שלב TQ)** מתוכנן אחרי מסלולי מימוש לפיילוט (ואחרי סגירת פערים שאושרו מה־Audit המערכתי) — עדיין לא Audit תשתיות ולא סשן מקיף; Test Studio לא בבנייה כעת.
+- **Unified System-Wide Audit & Verification** — אבן־דרך **חובה**; **accepted as baseline**; gap closure מבוקר; **מזין** את שער האימות המקיף — **אינו** סוגר Pilot Ready.
+- **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** — שער שחרור **חובה** לפני כל אישור Pilot; סטטוס **NOT COMPLETE**; suite PASS ≠ סגירה; EI מסלול עצמאי; Level 1+2; CP1–CP3 חובה ב־Live רלוונטי; **אין** להרחיב סוויטות לפני inventory/matrix.
+- **Testing & Quality Hardening (שלב TQ)** מתוכנן אחרי מסלולי מימוש לפיילוט (ואחרי סגירת פערים שאושרו מה־Audit המערכתי) — תורם ראיות לשער האימות המקיף; עדיין לא Audit תשתיות ולא סשן מקיף; Test Studio לא בבנייה כעת.
 
 ---
 

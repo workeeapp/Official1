@@ -2,6 +2,24 @@
 
 Source-of-truth corpora stay committed under `docs/qa/`. Studio drafts under `docs/qa/studio/drafts/` are **not** CI until explicit promote (`confirmPromote: true`).
 
+## Pilot release gate (roadmap §5)
+
+**Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** is a **mandatory** Lucy release gate. Status: **NOT COMPLETE**.
+
+| Rule | Meaning for this contract |
+|------|---------------------------|
+| Suite PASS ≠ gate closed | ENGINE / MODEL_APPLY / LIVE_* / eval-db green runs are evidence **inputs**, not Pilot Ready |
+| Gate owns validation | This gate alone owns validation evidence, sufficiency, and validation exit criteria |
+| Stage 6 | Roadmap **שלב 6 Pilot Readiness** is a product/ops checklist that **consumes** the Gate; it **cannot override** a failed or incomplete Gate |
+| Evidence types | **A** Context Integrity · **B** Model Judgment · **C** End-to-End · **D** Deterministic Execution — classify every relevant claim |
+| Live checkpoints | Relevant model-in-the-loop claims need privacy-safe **CP1** injected context · **CP2** raw model · **CP3** final response/action |
+| EI track | External Intelligence is **standalone**; UWM / single-domain infra PASS ≠ full EI coverage |
+| Levels | **Level 1** per capability/layer · **Level 2** cross-layer Unified Intelligence — component success ≠ integrated proof |
+| Honesty labels | Strong · Partial · Missing · Inconclusive — never upgrade without required evidence |
+| Sequence | Inventory → coverage matrix → map existing tests → gaps → sufficient proof → prioritize → **then** focused tests (no premature suite maximization) |
+
+Canonical detail: [`../LUCY_MASTER_ROADMAP.md`](../LUCY_MASTER_ROADMAP.md) §5 · entry [`README.md`](README.md) · mirror [`../ONGOING.md`](../ONGOING.md).
+
 ## Track contract
 
 | Track | Real model? | Executes apply? | Persistent DB write? | External side effects | What it proves | What it does not prove |

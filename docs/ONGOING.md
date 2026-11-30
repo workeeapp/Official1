@@ -1,9 +1,9 @@
-﻿# Lucy — ONGOING execution state
+# Lucy — ONGOING execution state
 
 **Role:** Short execution mirror of `docs/LUCY_MASTER_ROADMAP.md` §7.  
 **Update rule:** §6.2 — sync on every completed work unit.
 
-**Last synced:** 2026-12-01 — **Hapoel/UWM incident fix narrow-committed** (this commit) — model-driven generic event candidates + Backend validate + P1 timed-intent; offline **58/58** · eval-db hapoel-like **2/2** · Live **4/4**. Prior: **CP1–CP3 gap-fix committed** (`c9dcd51`). Soft Try / Tip Share owner-only familiarity remain local WIP; Soft Try stale-show / F1 / Prospect deferred.
+**Last synced:** 2026-12-01 — **Docs corrections:** Comprehensive Validation gate retained; Hapoel/UWM restored to **`18529c6` narrow-committed / not pushed**; Stage 6 reframed as ops checklist consuming Gate; Soft Try accuracy (`23c83f6` + committed spies vs uncommitted fingerprint). Gate status **NOT COMPLETE**. Soft Try stale-show / F1 / Prospect deferred.
 
 ---
 
@@ -11,24 +11,42 @@
 
 | Field | Value |
 |-------|--------|
-| **Branch** | `feat/reminder-recurrence` |
-| **This work unit (narrow-committed; not pushed)** | **Hapoel/UWM incident fix** — offline **58/58** · eval-db **2/2** · Live **4/4** (see section below) |
-| **Latest completed milestone (on origin before this closure)** | **H1b Tip-Contract** `6aadcb6`; Keep-Clock `0775a8a`; A+B `b63991e`; WA-Invite `9d66e15`; Orch `04c62b1` |
-| **This closure (G2 + G3)** | H1b genuine-silence Live; Soft Try / Tip Share Live unit **closed** (S1 PASS; S2/S3 INCONCLUSIVE retained) |
-| **CP1–CP3** | **CLOSED (gap-fix)** — harness `a4a4a25` + soft-try `ea48734` + shopping/g2/ei-p0 suite wirings (this commit); CP1 remains **PARTIAL** |
-| **Deferred local WIP (not committed)** | Soft Try stale-show; F1 reminder DeliveryAttempt sourceKey (+ compose skipReason / UWM timeout); Prospect cold first-value brief |
-| **Active gate** | Authorize **Unified System-Wide Audit & Verification** (mandatory; **not started**). **WA-Templates-P0** deferred (cloud + template-capable WA account) |
-| **Single next action** | Next authorized gap unit (push/deploy of Hapoel/UWM only if separately approved) |
+| **Branch** | `feat/reminder-recurrence` (**ahead of origin**; includes `c9dcd51` + `18529c6`) |
+| **Latest completed milestone (on origin)** | **H1b Tip-Contract** `6aadcb6`; Keep-Clock `0775a8a`; A+B `b63991e`; WA-Invite `9d66e15`; Orch `04c62b1` |
+| **Latest local (not pushed)** | **Hapoel/UWM** `18529c6`; CP1–CP3 gap-fix `c9dcd51`; Soft Try owner-only `23c83f6` (earlier on HEAD ancestry) |
+| **Audit** | Unified System-Wide Audit **accepted as baseline** (report reviewed); gap closure started |
+| **Pilot release gate** | **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** — **NOT COMPLETE**. Suite PASS ≠ Pilot Ready. Stage 6 **cannot override** incomplete Gate |
+| **This work unit (local docs)** | Gate docs + review corrections — **no** test expansion / production change |
+| **CP1–CP3** | **CLOSED** — harness `a4a4a25` + soft-try `ea48734` + shopping/g2/ei-p0 `c9dcd51`; CP1 remains **PARTIAL**; local Live artifacts not re-run |
+| **Additional closed local evidence (not committed)** | **EI fault-injection T1–T6** (offline + eval-db stub-LLM) |
+| **Soft Try S2 observability WIP (uncommitted)** | Offline S2 loss **fingerprint** case in `soft-try-settlement-observability.offline.test.ts` only — spies/Live scoring SoT already `ca7a96c` / `ea48734` |
+| **Deferred local WIP (not this unit)** | Soft Try stale-show; F1 reminder DeliveryAttempt sourceKey; Prospect cold first-value brief; prior uncommitted docs/WIP |
+| **Active gate** | Controlled gap closure (one unit at a time). Comprehensive Validation gate **documented / NOT COMPLETE**. Soft Try Share theme **not** fully closed. **WA-Templates-P0** deferred (cloud + template-capable WA account) |
+| **Single next action** | **Next authorized gap unit** (or separately approved **push** of already-committed local commits — **not** a Hapoel re-commit). **Do not** start Comprehensive Validation suite expansion until inventory/matrix steps are authorized |
 
 ---
 
-## Hapoel / UWM incident fix — NARROW-COMMITTED (not pushed)
+## Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate
 
-**Status:** Implemented + validated + **narrow-committed** (2026-12-01). **Not pushed / not deployed**.
+**Status:** **NOT COMPLETE** (2026-12-01 docs entry). Mandatory **before any Pilot approval**.
+
+**Canonical:** `docs/LUCY_MASTER_ROADMAP.md` §5 (after TQ, before Pilot Readiness) · `docs/qa/README.md` · `docs/qa/test-layer-contract.md`.
+
+**Does not close because:** existing offline/eval-db/Live suites pass; System-Wide Audit baseline alone; TQ alone; UWM alone.
+
+**First authorized work (when approved — not this unit):** (1) production capability inventory · (2) unified coverage matrix · (3) map existing tests · (4) gaps · (5) sufficient-proof definitions · (6) prioritize — **then** focused tests.
+
+**Evidence already mapped as inputs (Partial, not gate closure):** CP1–CP3 · EI-P0 / EI fault T1–T6 · UWM/Hapoel · UPI/NI-B4 · Soft Try/Tips/H1b/G4/G5/PIE · Act + Task–Reminder · Orch/WA-Invite · `docs/qa` tracks. See roadmap gate §8 mapping table.
+
+---
+
+## Hapoel / UWM incident fix — NARROW-COMMITTED `18529c6` (not pushed)
+
+**Status:** Implemented + validated + **narrow-committed locally** as **`18529c6`** (2026-12-01). **Not pushed / not deployed.** Push and deploy require **separate explicit approval** — not part of Active next as a re-commit.
 
 **Architecture:** Model proposes structured event candidates from retrieval prose; Backend independently validates calendar/TZ/UTC and arms only on trusted `eventAt`. Hapoel multi-row listing = regression fixture only (no sports-specific production path).
 
-**Files (unit scope):** `uwm-event-candidate-extract.ts` (new); `semantic-web-monitor.service.ts`; `uwm-create-bootstrap.ts`; `reminder-fire.ts` (prefer engine UWM body — surgical hunk); `chat.service.ts` (WEB MONITOR P1 prompt — surgical hunk); `LLM.action.json` (description); tests `uwm-event-candidate-extract.offline.test.ts` + hapoel-like eval-db multi-row + `uwm-hapoel-incident-live.live-sendchat.eval-db.test.ts`.
+**Files (unit scope in `18529c6`):** `uwm-event-candidate-extract.ts` (new); `semantic-web-monitor.service.ts`; `uwm-create-bootstrap.ts`; `reminder-fire.ts` (prefer engine UWM body — surgical hunk); `chat.service.ts` (WEB MONITOR P1 prompt — surgical hunk); `LLM.action.json` (description); tests `uwm-event-candidate-extract.offline.test.ts` + hapoel-like eval-db multi-row + `uwm-hapoel-incident-live.live-sendchat.eval-db.test.ts`; docs snippets in that commit.
 
 **Evidence:**
 | Layer | Suite | Result |
@@ -41,43 +59,82 @@
 
 **Known Limitation — Regex-gate stale-single-summary:** If deterministic `extractEventAtFromRetrievalText` stamps any `eventAt`, model enrich is skipped. A stale single-prose “next event” summary can therefore win over multi-row truth. Multi-row Hapoel-like corpus left regex null (model ran). **Out of scope to fix in this unit.**
 
-**Not claimed:** Push/deploy; fixing the regex-gate limitation; unrelated WIP.
+**Not claimed:** Push/deploy; fixing the regex-gate limitation; unrelated post-commit WIP on `chat.service.ts` / `reminder-fire.ts`; complete EI track under the Comprehensive Validation gate.
 
 ---
 
-## CP1–CP3 Live evidence standardization — CLOSED (gap-fix, 2026-11-30)
+## CP1–CP3 Live evidence standardization — CLOSED (gap-fix `c9dcd51`)
 
-**Status:** **Committed** (not pushed this unit). Harness + offline helpers on origin (`a4a4a25`); `soft-try-vs-tip-share` wiring on origin (`ea48734`); this commit adds `shopping-intent-persist` · `g2-p0-filing-lifecycle` · `ei-p0-use-what-we-have` wirings.
+**Status:** **Committed** (not pushed this unit). Harness + offline helpers (`a4a4a25`); soft-try wiring (`ea48734`); shopping · g2 · ei-p0 wirings (`c9dcd51`). Offline helpers **14/14** (re-verified this closure). Existing local Live reports + `.tmp-*-cp-*` side files for all four first suites — **not newly re-run**.
 
 **What:** Shared `captureLiveTurnCheckpoints` / `captureMainLiveTurnCheckpoints` on existing `createLlmCallRecorder` — CP1 liveFacts+instructions+utterance (**PARTIAL**), CP2 raw reply, CP3 final reply+applied; correlatable `correlationId`; privacy-safe JSON + gitignored side files under `backend/scripts/.tmp-*-cp-*`.
 
-**Live evidence:** Existing local reports/side files for all four first suites (soft-try, shopping, g2, ei-p0) — **not newly re-run** this closure. Offline helpers committed with harness (not re-run here).
+**Upgraded first:** `shopping-intent-persist` (Act) · `soft-try-vs-tip-share` (proactive) · `g2-p0-filing-lifecycle` (Memory) · `ei-p0-use-what-we-have` (EI).
 
-**Not claimed:** Full-wire CP1; PIE decision-time inputs; upgrading every Live suite; Live re-run this unit; push/deploy.
+**Gate mapping:** Standard for Types A/B/C under Comprehensive Validation — **Partial** coverage until more suites + stronger CP1.
 
----
-
-## Unified System-Wide Audit & Verification — mandatory (NOT STARTED)
-
-**Status:** Documented in roadmap as required phase. **Not started. Not completed.**
-
-**Placement:** After Soft Try / Tip Share unit closure; **before** broad gap implementation, further capability expansion, final Unified Intelligence verification, and Pilot Readiness. Distinct from later **TQ** hardening.
-
-**Audit = READ-ONLY.** Gap implementation only after report + prioritization review. Reuse existing harness/recorder; no new test framework / recommendation engine. Prior focused audits are background only — they do **not** satisfy this milestone.
+**Not claimed:** Full-wire CP1; PIE decision-time inputs; all Live suites upgraded; Live re-run this unit; push/deploy.
 
 ---
 
-## Soft Try / Tip Share Live unit — CLOSED (this closure)
+## EI fault-injection T1–T6 — ACCEPTED (local; not committed)
 
-**Status:** Closed with documented honesty (2026-11-29). Live harness committed. Report evidence: `backend/scripts/.tmp-soft-try-vs-tip-share-live.json` (local artifact; not SoT).
+**Status:** Evidence **accepted** (2026-11-29). Test/harness-only; **not committed / not pushed**. offline + eval-db test/harness paths (eval-db cases use stub LLM where applicable) — **not** broad Live model-in-loop coverage.
+
+| Unit | Files | Result (reported) |
+|------|-------|-------------------|
+| **T3 + T4** | `backend/tests/external-cache-singleflight.offline.test.ts` | external-cache-singleflight suite **10/10**, including T3/T4 additions |
+| **Weather offline** | `backend/tests/ei-fault-injection.offline.test.ts` | Offline **1/1** (`resolveWeatherMessages` forecast throw → catch Hebrew) |
+| **T1/F3** | `backend/tests/ei-fault-f3-shopping-weather.sendchat.eval-db.test.ts` | Eval-db **1/1** (shopping persist + weather fail; no auto-ESD) |
+| **T2/F5** | `backend/tests/ei-fault-f5-partial-apply.sendchat.eval-db.test.ts` | Eval-db **2/2** (F5a 503 partial DB; F5b retry) |
+| **T5** | `backend/tests/ei-fault-t5-sequential-live.sendchat.eval-db.test.ts` | Eval-db **1/1** (weather OK → web empty; ordered trace; final reply) |
+| **T6 v1** | `backend/tests/helpers/ei-fault-honesty.ts` · `backend/tests/ei-fault-honesty.offline.test.ts` (+ wire into F3/T5/weather/F5a) | Offline honesty **13/13**; wired F3/T5 → `truthful_partial`; weather → `truthful_failure`; F5a → `hard_failure_no_reply` only |
+
+**T6 v1:** Deterministic, **test-only**, cue-based conversational honesty scoring (five classes + separate execution outcome). **No** LLM judge; **no** production runtime import.
+
+**F5b product gap (confirmed; NOT fixed):** Replaying the same multi-domain ACTION after partial failure **duplicated** the shopping item (count **2**) while creating the previously failed reminder (count **1**). Documented gap only — **no** idempotency / cross-domain rollback / ApplyResult product fix in this workstream.
+
+**O4:** Fault-injection **evidence collected** (F5a/F5b). This does **not** mean partial-apply / idempotency behavior is fixed.
+
+**Gate mapping:** Deterministic EI infra / honesty facets — **Partial** EI track input; **not** Live multi-domain EI complete.
+
+**Not claimed:** Live model-in-loop for these suites; product/txn/retry changes. (CP1–CP3 suite-wiring gap-fix is separately **CLOSED** — does not fix F5b/idempotency.)
+
+---
+
+## Unified System-Wide Audit & Verification — ACCEPTED BASELINE
+
+**Status:** Audit report **accepted** as baseline (2026-11-29). Milestone deliverable = report + review; gap implementation now proceeds **one authorized unit at a time**.
+
+**Placement:** After Soft Try / Tip Share unit closure; **before** broad multi-gap closure, further capability expansion, **Comprehensive Validation Gate**, and Pilot Readiness. Distinct from later **TQ** and from the Comprehensive Validation release gate.
+
+**Audit = READ-ONLY.** Reuse existing harness/recorder; no new test framework / recommendation engine. Prior focused audits are background only — they do **not** alone satisfy Comprehensive Validation or Pilot Ready.
+
+---
+
+## Soft Try / Tip Share Live unit — CLOSED WITH LIMITATIONS
+
+**Status:** Re-verified after **owner-only ≠ peer-sharing** familiarity fix. Product Soft Try Share **theme not fully closed**.
+
+**Committed on HEAD:**
+- Owner-only fix **`23c83f6`**
+- Settlement observability helper/classifiers **`ca7a96c`**
+- Live suite production Backend SoT + spies/CP wiring **`ea48734`**
+
+**S2 loss observability:** Finding already established (Backend `capability_using` / `list_share` → PIE deny → `pie_denied_slot`). Committed spies/Live SoT as above. **Uncommitted WIP only:** offline S2 loss fingerprint case in `soft-try-settlement-observability.offline.test.ts`.
 
 | Arm | Product outcome |
 |-----|-----------------|
-| S1 ordinary household shopping | **PASS** — no Soft Try share / no `shopping_adv_share`; Act persisted |
-| S2 coordination filing | **INCONCLUSIVE** — filing injected; model did not select Soft Try share |
-| S3 soft:share suppress | **INCONCLUSIVE** — correctly gated (no S2 Soft Try baseline) |
+| S1 ordinary household shopping | **PASS** — Act persisted; silence when no warranted complementary offer; no Soft Try share / no `shopping_adv_share` |
+| S2 coordination filing | **PASS** — owner-only personal visibility no longer false-positive `list_share` using; production Backend `ok` (scoring SoT=`production`); model selected Soft Try share preview; preview **delivered** |
+| S3 soft:share suppress | **`pass_model_avoided`** — HELP_MEMORY `soft:share: suppressed`; model did **not** emit Soft Try share (**model avoidance**). **Not** Backend `soft_try_suppressed` Live proof when the model still emits an offer |
 
-**Not claimed:** Soft Try share selection under coordination; Backend `soft_try_suppressed` causal proof; Soft Try-instead-of-Tip; S4 (remains p16).
+**Evidence:**
+- Offline approved suites **88/88** (owner-only · co-share · assign · whole-list · duplicate ids · directory cases · filing_store/shopping_list/directory_contacts non-reg).
+- Live **one** run · **3/3** · no retries — `tests/soft-try-vs-tip-share.live-sendchat.eval-db.test.ts`; report `backend/scripts/.tmp-soft-try-vs-tip-share-live.json` (`at` 2026-11-29T15:34:50Z).
+- All arms: production evaluate/PIE/settle spies observed; CP1–CP3 captured. Production Backend = scoring SoT; reconstructed = diagnostic only.
+
+**Remaining limitations:** Backend `soft_try_suppressed` under model-emitted Soft Try — **unverified in Live**. Co-share/assign familiarity — **offline only** (not Live re-seeded). Soft Try-instead-of-Tip; S4 (p16); full Soft Try Share theme — **not** claimed.
 
 ---
 
@@ -180,20 +237,21 @@ Known+closed → marker + notice; unknown-only invite; body preserved. **No Temp
 1. **A+B closure** — done `b63991e`  
 2. **Keep-Clock Exception** — done `0775a8a`  
 3. **H1b Tip-Contract** — done `6aadcb6`; **genuine-silence Live** — done (this closure)  
-4. **Soft Try / Tip Share Live unit** — closed (this closure; S1 PASS; S2/S3 INCONCLUSIVE)  
-5. **Unified System-Wide Audit & Verification** — **mandatory; not started** (READ-ONLY → review → gap closure only after approval)  
+4. **Soft Try / Tip Share Live unit** — closed with limitations (S1 PASS; S2 PASS after owner-only fix; S3 `pass_model_avoided`; Backend suppress Live + Live co-share/assign open; theme not fully closed)  
+5. **Unified System-Wide Audit & Verification** — **accepted as baseline**; gap closure continues one unit at a time  
 6. **Cloud migration and WhatsApp account upgrade**  
 7. **WA-Templates-P0** — mandatory before pilot; **deferred** until step 6  
 8. **WhatsApp E2E**  
-9. **TQ → Pilot Readiness**  
+9. **TQ** (evidence contribution) → **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** (**NOT COMPLETE**; sole validation owner) → **שלב 6 Pilot Readiness** (ops checklist consuming Gate; **cannot override** incomplete Gate) only after explicit gate approval  
 
 **Deferred (not sequence-blocking):** Soft Try stale-show · F1 DeliveryAttempt sourceKey · Prospect cold first-value.  
-**Not default next ahead of this sequence:** PostSave→SoftTry · gap implementation before System-Wide Audit review.  
-**NO-GO:** Planner · Tips-P0b · H1b-with-fallback · Templates inside Invite-P0 · starting Templates before cloud + account upgrade · marking System-Wide Audit complete without report+review  
+**Not default next ahead of this sequence:** PostSave→SoftTry · Comprehensive Validation suite expansion before inventory/matrix authorization · treating Hapoel as still pending commit (`18529c6` already local).  
+**NO-GO:** Planner · Tips-P0b · H1b-with-fallback · Templates inside Invite-P0 · starting Templates before cloud + account upgrade · marking Pilot Ready without Comprehensive Validation gate approval · treating UWM/suite PASS as full EI or UPI proof · Stage 6 overriding an incomplete Gate  
 
 ---
 
 ## Pointers
 
-- Roadmap §7 · Unified System-Wide Audit & Verification · Soft Try/Tip Share · H1b silence · Keep-Clock · Overdue/Stale A+B · WA-Templates-P0 (deferred)  
+- Roadmap §5 / §7 · **Comprehensive Validation & Pilot Readiness Gate** · Unified System-Wide Audit · Soft Try/Tip Share · H1b silence · Keep-Clock · Overdue/Stale A+B · WA-Templates-P0 (deferred)  
+- `docs/qa/README.md` · `docs/qa/test-layer-contract.md`  
 - `.cursor/rules/lucy-master-roadmap.mdc`
