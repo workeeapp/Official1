@@ -3,7 +3,7 @@
 **Role:** Short execution mirror of `docs/LUCY_MASTER_ROADMAP.md` §7.  
 **Update rule:** §6.2 — sync on every completed work unit.
 
-**Last synced:** 2026-12-01 — **Docs corrections:** Comprehensive Validation gate retained; Hapoel/UWM restored to **`18529c6` narrow-committed / not pushed**; Stage 6 reframed as ops checklist consuming Gate; Soft Try accuracy (`23c83f6` + committed spies vs uncommitted fingerprint). Gate status **NOT COMPLETE**. Soft Try stale-show / F1 / Prospect deferred.
+**Last synced:** 2026-12-04 — **F5b cross-domain compensate COMMITTED locally (not pushed):** lists→reminders/directory same-ACTION compensate; offline **6/6** · eval-db **4/4** (F5a/F5b + directory + reminder-progress). Retry after compensate → **one** shopping + **one** reminder (no duplicate). Gate status **NOT COMPLETE**. Soft Try stale-show / F1 / Prospect still deferred WIP.
 
 ---
 
@@ -16,13 +16,13 @@
 | **Latest local (not pushed)** | **Hapoel/UWM** `18529c6`; CP1–CP3 gap-fix `c9dcd51`; Soft Try owner-only `23c83f6` (earlier on HEAD ancestry) |
 | **Audit** | Unified System-Wide Audit **accepted as baseline** (report reviewed); gap closure started |
 | **Pilot release gate** | **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** — **NOT COMPLETE**. Suite PASS ≠ Pilot Ready. Stage 6 **cannot override** incomplete Gate |
-| **This work unit (local docs)** | Gate docs + review corrections — **no** test expansion / production change |
+| **This work unit (local)** | **F5b cross-domain compensate** — product fix already in WIP; evidence re-verified; committed locally; not pushed |
 | **CP1–CP3** | **CLOSED** — harness `a4a4a25` + soft-try `ea48734` + shopping/g2/ei-p0 `c9dcd51`; CP1 remains **PARTIAL**; local Live artifacts not re-run |
-| **Additional closed local evidence (not committed)** | **EI fault-injection T1–T6** (offline + eval-db stub-LLM) |
+| **Additional closed local evidence** | **EI fault-injection T1–T6** (local; not committed); **F5b cross-domain compensate** (committed locally, not pushed) |
 | **Soft Try S2 observability WIP (uncommitted)** | Offline S2 loss **fingerprint** case in `soft-try-settlement-observability.offline.test.ts` only — spies/Live scoring SoT already `ca7a96c` / `ea48734` |
 | **Deferred local WIP (not this unit)** | Soft Try stale-show; F1 reminder DeliveryAttempt sourceKey; Prospect cold first-value brief; prior uncommitted docs/WIP |
 | **Active gate** | Controlled gap closure (one unit at a time). Comprehensive Validation gate **documented / NOT COMPLETE**. Soft Try Share theme **not** fully closed. **WA-Templates-P0** deferred (cloud + template-capable WA account) |
-| **Single next action** | **Next authorized gap unit** (or separately approved **push** of already-committed local commits — **not** a Hapoel re-commit). **Do not** start Comprehensive Validation suite expansion until inventory/matrix steps are authorized |
+| **Single next action** | **Next authorized gap unit** (F5b committed locally; push separate). **Do not** start Comprehensive Validation suite expansion until inventory/matrix steps are authorized |
 
 ---
 
@@ -86,19 +86,25 @@
 | **T3 + T4** | `backend/tests/external-cache-singleflight.offline.test.ts` | external-cache-singleflight suite **10/10**, including T3/T4 additions |
 | **Weather offline** | `backend/tests/ei-fault-injection.offline.test.ts` | Offline **1/1** (`resolveWeatherMessages` forecast throw → catch Hebrew) |
 | **T1/F3** | `backend/tests/ei-fault-f3-shopping-weather.sendchat.eval-db.test.ts` | Eval-db **1/1** (shopping persist + weather fail; no auto-ESD) |
-| **T2/F5** | `backend/tests/ei-fault-f5-partial-apply.sendchat.eval-db.test.ts` | Eval-db **2/2** (F5a 503 partial DB; F5b retry) |
+| **T2/F5** | `backend/tests/ei-fault-f5-partial-apply.sendchat.eval-db.test.ts` | Eval-db **2/2** (F5a compensate; F5b retry no-dup) |
 | **T5** | `backend/tests/ei-fault-t5-sequential-live.sendchat.eval-db.test.ts` | Eval-db **1/1** (weather OK → web empty; ordered trace; final reply) |
 | **T6 v1** | `backend/tests/helpers/ei-fault-honesty.ts` · `backend/tests/ei-fault-honesty.offline.test.ts` (+ wire into F3/T5/weather/F5a) | Offline honesty **13/13**; wired F3/T5 → `truthful_partial`; weather → `truthful_failure`; F5a → `hard_failure_no_reply` only |
 
 **T6 v1:** Deterministic, **test-only**, cue-based conversational honesty scoring (five classes + separate execution outcome). **No** LLM judge; **no** production runtime import.
 
-**F5b product gap (confirmed; NOT fixed):** Replaying the same multi-domain ACTION after partial failure **duplicated** the shopping item (count **2**) while creating the previously failed reminder (count **1**). Documented gap only — **no** idempotency / cross-domain rollback / ApplyResult product fix in this workstream.
+### F5b cross-domain compensate — COMMITTED locally (not pushed) — 2026-12-04
 
-**O4:** Fault-injection **evidence collected** (F5a/F5b). This does **not** mean partial-apply / idempotency behavior is fixed.
+**Status:** Product fix **implemented + verified** in working tree. **Not pushed / not deployed.**
 
-**Gate mapping:** Deterministic EI infra / honesty facets — **Partial** EI track input; **not** Live multi-domain EI complete.
+**Behavior:** When a later core domain (`reminders` | `directory`) throws after earlier same-ACTION list/reminder creates, engine soft-deletes eligible created rows (exact id allowlist; no itemKey dedupe; no filing/shell/nested), returns honest ApplyResult (`cross_domain_created_then_compensated` / `later_domain_failed`), and HTTP 200. Retry of the same ACTION then yields **one** shopping item + **one** reminder.
 
-**Not claimed:** Live model-in-loop for these suites; product/txn/retry changes. (CP1–CP3 suite-wiring gap-fix is separately **CLOSED** — does not fix F5b/idempotency.)
+**Files:** `backend/src/services/cross-domain-compensate.ts` (new); wire in `chat.service.ts`; offline `cross-domain-compensate-candidates.offline.test.ts` + `cross-domain-compensate-per-id.offline.test.ts`; eval-db `ei-fault-f5-partial-apply.sendchat.eval-db.test.ts` + `cross-domain-compensate-directory.sendchat.eval-db.test.ts` + `cross-domain-compensate-reminder-progress.sendchat.eval-db.test.ts`.
+
+**Evidence (this closure):** Offline **6/6** · eval-db **4/4** (F5a + F5b retry + directory later-fail + reminder-progress). F5b assert: after compensate → shoppingCountMatching **0**; after retry → shopping **1** + reminder **1**.
+
+**O4 update:** Partial-apply cross-domain **compensate path fixed** for lists→reminders/directory. Full cross-domain txn / general idempotency still **not** claimed.
+
+**Not claimed:** Live model-in-loop for F5b; filing compensate; shell/nested compensate; push/deploy.
 
 ---
 

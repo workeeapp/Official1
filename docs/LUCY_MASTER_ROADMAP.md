@@ -3,7 +3,7 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-12-01 (**Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** documented as **mandatory release gate** — status **NOT COMPLETE**; docs-only this sync + review corrections); **Hapoel/UWM incident fix** `18529c6` — model-driven generic event candidates + Backend validate + P1 timed intent; offline **58/58** · eval-db **2/2** · Live **4/4**; **narrow-committed locally; not pushed**; Known Limitation: Regex-gate stale-single-summary); **CP1–CP3 gap-fix committed** `c9dcd51`; Soft Try/Tip Share **closed with limitations** (owner-only `23c83f6` on HEAD); System-Wide Audit **accepted as baseline**; **EI fault-injection T1–T6** accepted local; H1b Tip-Contract `6aadcb6` on origin; **WA-Templates-P0** deferred until cloud + template-capable WA account)  
+**עדכון אחרון:** 2026-12-04 (**F5b cross-domain compensate COMMITTED local** — soft-delete eligible same-ACTION creates on later reminders/directory fail; retry → 1 shopping + 1 reminder; offline **6/6** · eval-db **4/4**; **not pushed**); Comprehensive Validation Gate **NOT COMPLETE**; Hapoel/UWM `18529c6` narrow-committed / not pushed; CP1–CP3 `c9dcd51`; Soft Try/Tip Share closed with limitations; EI fault T1–T6 accepted local; H1b Tip-Contract `6aadcb6` on origin; **WA-Templates-P0** deferred until cloud + template-capable WA account)  
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence** / **Unified Personalized Interaction Intelligence** / **Bounded Intelligence Architecture**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -472,7 +472,7 @@ Tips הם כלי בתוך Continuous Onboarding **ויישום של §1.2**, ל�
 
 **Gap unit 1 — CP1–CP3 Live evidence standardization (CLOSED gap-fix, 2026-11-30 `c9dcd51`):** Shared harness helpers on existing LLM recorder (`captureLiveTurnCheckpoints` / `captureMainLiveTurnCheckpoints`) — **committed** (`a4a4a25`). First-suite wirings: soft-try (`ea48734`) + shopping-intent-persist · g2-p0-filing-lifecycle · ei-p0-use-what-we-have (**`c9dcd51`**). **CP1 remains PARTIAL**. Existing local Live reports + gitignored `.tmp-*-cp-*` — **not newly re-run**. EI fault T1–T6 does **not** replace this unit.
 
-**Gap evidence (accepted; local; not committed) — EI fault-injection T1–T6:** Offline + eval-db stub-LLM fault suites (T3/T4 cache/quota; weather fail; T1/F3 shopping+weather; T2/F5 partial apply + duplicate-on-retry gap; T5 sequential live domains; T6 v1 test-only honesty scorer). **Not** broad Live model-in-loop. See §7 «EI fault-injection T1–T6».
+**Gap evidence (accepted; local; not committed) — EI fault-injection T1–T6:** Offline + eval-db stub-LLM fault suites (T3/T4 cache/quota; weather fail; T1/F3 shopping+weather; T2/F5 partial apply — F5b compensate **committed locally**; T5 sequential live domains; T6 v1 test-only honesty scorer). **Not** broad Live model-in-loop. See §7 «EI fault-injection T1–T6».
 
 **היקף חובה:**
 
@@ -1337,7 +1337,7 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 | O1 | jobs/missions refusals מחוץ ל־`ApplyResult`; `void missionApply` / `withoutFailingTurn` → הצלחת מודל מדומה אפשרית | Medium | reuse ApplyResult |
 | O2 | High-risk strip מחליף את כל ה־reply — לא מדווח safe rows שכבר applied | Medium | prepend applied lines |
 | O3 | אין structured outcome למודל בתור הבא מעבר ל־DB live rows; engine-replaced reply לא נשמר בשיחת המודל | Low–Medium | by design חלקי; לא דורש planner |
-| O4 | throw ב־core apply אחרי lists → 503 עם writes קודמים (אין txn חוצה־דומיין) | Medium | **Fault-injection evidence collected** (T2/F5a+F5b eval-db stub-LLM) — shopping commits, reminders fail → 503; F5b replay **duplicates** shopping (**product gap; NOT fixed**). Evidence ≠ fix of partial-apply / idempotency |
+| O4 | throw ב־core apply אחרי lists → writes קודמים בלי txn חוצה־דומיין | Medium | **F5b COMMITTED (local 2026-12-04; not pushed)** — same-ACTION compensate soft-deletes eligible creates; retry → **1** shopping + **1** reminder (offline 6/6 · eval-db 4/4). Full cross-domain txn / general idempotency **not** claimed |
 | O5 | יוזמות engine — **סווגו** ב־«Engine-Authored Initiatives Classification» להלן | — | לא חוסם orchestration |
 
 #### NO-GO
@@ -1945,9 +1945,9 @@ Report: `backend/scripts/.tmp-ei-p0-use-what-we-have-live.json`
 
 **T6 v1:** scorer דטרמיניסטי, **test-only**, cue-based (חמש מחלקות שיחה + תוצאת ביצוע נפרדת). אין LLM judge.
 
-**F5b gap (מאושר; לא תוקן):** replay של אותו ACTION אחרי partial failure → **כפילות shopping** + reminder נוצר. אין תיקון idempotency / cross-domain rollback.
+**F5b (COMMITTED local 2026-12-04; not pushed):** `cross-domain-compensate.ts` + chat wire — soft-delete eligible same-ACTION creates when later `reminders`/`directory` throws; retry → **1** shopping + **1** reminder (no duplicate). Offline **6/6** · eval-db **4/4**. Full cross-domain txn / general idempotency **not** claimed.
 
-**O4:** ראיות fault-injection **נאספו** — **אין** טענה ש־partial-apply/idempotency תוקנו.
+**O4:** F5b compensate path **fixed locally**; general txn/idempotency **not** claimed.
 
 ### EI-Audit — External Intelligence & Connected Information (2026-11-28)
 

@@ -150,6 +150,13 @@ function reportableMissLines(result: ApplyResult): string[] {
         }
       } else if (miss.reason === "missed" || miss.reason === "skipped") {
         push(LIST_FIND_MISS);
+      } else if (miss.reason === "cross_domain_created_then_compensated") {
+        // Created then rolled back — not "never created"; avoid full-success claim.
+        push(PARTIAL_MISS_LINE);
+      } else if (miss.reason === "cross_domain_compensate_failed") {
+        push(PARTIAL_MISS_LINE);
+      } else if (miss.reason === "later_domain_failed") {
+        push(PARTIAL_MISS_LINE);
       } else if (miss.op === "add" || miss.reason.includes("add")) {
         push(LIST_ADD_MISS);
       } else {

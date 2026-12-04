@@ -3711,6 +3711,11 @@ export async function applyReminders(input: {
   foreignClockAuthorized?: boolean;
   /** Optional clock for create-turn UWM bootstrap (tests / deterministic arm). */
   now?: Date;
+  /**
+   * F5b: invoked immediately after each successful new reminder.create (!existing).
+   * Exact created row id only — never update/reuse/occurrence/nested clocks.
+   */
+  onCreatedAdd?: (id: string) => void;
 }): Promise<{
   removed: string[];
   missed: string[];
@@ -4529,6 +4534,14 @@ export async function applyReminders(input: {
               ...authStamp,
             },
           });
+      // F5b progress: only brand-new creates (not update/reuse).
+      if (!existing && typeof input.onCreatedAdd === "function" && row?.id) {
+        try {
+          input.onCreatedAdd(String(row.id));
+        } catch {
+          // Progress hook must never fail the apply path.
+        }
+      }
       const linkedWorkerItemId =
         "workerItemId" in row && typeof row.workerItemId === "string"
           ? row.workerItemId

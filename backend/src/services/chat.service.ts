@@ -413,6 +413,13 @@ import {
   ORDINARY_MUTATION_EMPTY_ACK,
 } from "./apply-result-reply.js";
 import {
+  applyCrossDomainCompensateAccounting,
+  compensateCreatedListItemAdds,
+  compensateCreatedReminderAdds,
+  selectCrossDomainListCompensateCandidates,
+  type LaterCoreDomain,
+} from "./cross-domain-compensate.js";
+import {
   applySideFailureOverrides,
   sideFailureLines,
 } from "./apply-failure-overrides.js";
@@ -4382,73 +4389,259 @@ export async function sendChatMessage(input: {
         !(row.weekdays && row.weekdays.length > 0) &&
         !row.recurrence?.freq,
     );
-    const reminderResult = await applyReminders({
-      userId: input.userId,
-      actor: employee,
-      employees: humansForPlan,
-      reminders: reminderWrites,
-      contacts: speakerContacts,
-      alreadyCancelledReminderIds: cancelledReminderIds,
-      highRiskAuthorized: Boolean(authorizedHighRiskConfirmId),
-      foreignClockAuthorized,
-    });
-    // Merge nested clocks into reminder apply accounting (join already written).
-    reminderResult.saved.push(...nestedResult.saved);
-    reminderResult.skipped.push(
-      ...nestedResult.skipped.map((row) => ({
-        item: row.item,
-        reason: asReminderSkipReason(row.reason),
-        ...(typeof row.dest === "string" && row.dest.trim()
-          ? { dest: row.dest.trim() }
-          : {}),
-      })),
-    );
-    attachmentOutcome = mergeAttachmentOutcomes(
-      attachmentOutcome,
-      reminderResult.attachmentOutcome,
-    );
-    // Clock cancel soft-deletes the linked worker להזכיר — count it as a list
-    // remove so reply correction does not claim «לא מצאתי את הפריט ברשימה».
-    const knownMutationIds = new Set(listMutations.map((row) => row.itemId));
-    for (const task of reminderResult.removedWorkerTasks) {
-      if (knownMutationIds.has(task.id)) {
-        continue;
-      }
-      knownMutationIds.add(task.id);
-      listMutations.push({
-        action: "remove",
-        itemId: task.id,
-        employeeId: task.employeeId,
-        listType: "tasks",
-        itemKey: task.itemKey,
-        itemLabel: task.itemLabel,
-        fromReminderCascade: true,
+    // F5b: capture ordinary same-ACTION list adds before later core domains.
+    const listCompensateCandidates =
+      selectCrossDomainListCompensateCandidates(listMutations);
+    const createdReminderAddIds: string[] = [];
+    let remindersCompleted = false;
+    let laterDomainFailed: LaterCoreDomain | null = null;
+    let laterDomainError: unknown = null;
+    let reminderResult: Awaited<ReturnType<typeof applyReminders>> = {
+      removed: [],
+      missed: [],
+      removedWorkerTasks: [],
+      saved: [],
+      skipped: [],
+      changes: [],
+      attachmentOutcome: emptyAttachmentOutcome(),
+    };
+    let directoryResult: Awaited<ReturnType<typeof applyDirectoryActions>> = {
+      saved: [],
+      removed: [],
+      alreadyExisting: [],
+      shareNotices: [],
+      attachmentOutcome: emptyAttachmentOutcome(),
+    };
+    try {
+      reminderResult = await applyReminders({
+        userId: input.userId,
+        actor: employee,
+        employees: humansForPlan,
+        reminders: reminderWrites,
+        contacts: speakerContacts,
+        alreadyCancelledReminderIds: cancelledReminderIds,
+        highRiskAuthorized: Boolean(authorizedHighRiskConfirmId),
+        foreignClockAuthorized,
+        onCreatedAdd: (id) => {
+          const trimmed = String(id ?? "").trim();
+          if (trimmed) {
+            createdReminderAddIds.push(trimmed);
+          }
+        },
       });
-    }
-    const directoryResult = guestSpeaker
-      ? {
-          saved: [],
-          removed: [],
-          alreadyExisting: [],
-          shareNotices: [],
-          attachmentOutcome: emptyAttachmentOutcome(),
+      remindersCompleted = true;
+      // Merge nested clocks into reminder apply accounting (join already written).
+      reminderResult.saved.push(...nestedResult.saved);
+      reminderResult.skipped.push(
+        ...nestedResult.skipped.map((row) => ({
+          item: row.item,
+          reason: asReminderSkipReason(row.reason),
+          ...(typeof row.dest === "string" && row.dest.trim()
+            ? { dest: row.dest.trim() }
+            : {}),
+        })),
+      );
+      attachmentOutcome = mergeAttachmentOutcomes(
+        attachmentOutcome,
+        reminderResult.attachmentOutcome,
+      );
+      // Clock cancel soft-deletes the linked worker להזכיר — count it as a list
+      // remove so reply correction does not claim «לא מצאתי את הפריט ברשימה».
+      const knownMutationIds = new Set(listMutations.map((row) => row.itemId));
+      for (const task of reminderResult.removedWorkerTasks) {
+        if (knownMutationIds.has(task.id)) {
+          continue;
         }
-      : await applyDirectoryActions({
-          userId: input.userId,
-          ownerEmployeeId: employee.id,
-          actions: metadata.directory ?? [],
-          employees: humansForPlan,
-          // F2: phone writes only after Gate/V (or Class V execute) this turn.
-          authorizePhoneFields:
-            Boolean(authorizedHighRiskConfirmId) ||
-            (metadata.directory ?? []).some((row) =>
-              Boolean(row.phone?.trim()),
-            ),
+        knownMutationIds.add(task.id);
+        listMutations.push({
+          action: "remove",
+          itemId: task.id,
+          employeeId: task.employeeId,
+          listType: "tasks",
+          itemKey: task.itemKey,
+          itemLabel: task.itemLabel,
+          fromReminderCascade: true,
         });
-    attachmentOutcome = mergeAttachmentOutcomes(
-      attachmentOutcome,
-      directoryResult.attachmentOutcome,
-    );
+      }
+      directoryResult = guestSpeaker
+        ? {
+            saved: [],
+            removed: [],
+            alreadyExisting: [],
+            shareNotices: [],
+            attachmentOutcome: emptyAttachmentOutcome(),
+          }
+        : await applyDirectoryActions({
+            userId: input.userId,
+            ownerEmployeeId: employee.id,
+            actions: metadata.directory ?? [],
+            employees: humansForPlan,
+            // F2: phone writes only after Gate/V (or Class V execute) this turn.
+            authorizePhoneFields:
+              Boolean(authorizedHighRiskConfirmId) ||
+              (metadata.directory ?? []).some((row) =>
+                Boolean(row.phone?.trim()),
+              ),
+          });
+      attachmentOutcome = mergeAttachmentOutcomes(
+        attachmentOutcome,
+        directoryResult.attachmentOutcome,
+      );
+    } catch (error) {
+      laterDomainFailed = remindersCompleted ? "directory" : "reminders";
+      laterDomainError = error;
+      // Nested clocks already merged only when reminders completed; if reminders
+      // threw, still surface nested atomic successes in accounting.
+      if (!remindersCompleted) {
+        reminderResult.saved.push(...nestedResult.saved);
+        reminderResult.skipped.push(
+          ...nestedResult.skipped.map((row) => ({
+            item: row.item,
+            reason: asReminderSkipReason(row.reason),
+            ...(typeof row.dest === "string" && row.dest.trim()
+              ? { dest: row.dest.trim() }
+              : {}),
+          })),
+        );
+      }
+    }
+    if (laterDomainFailed) {
+      const errMsg =
+        laterDomainError instanceof Error
+          ? laterDomainError.message
+          : "unknown";
+      recordWhatsAppEvent(
+        "cross_domain_later_failed",
+        `domain=${laterDomainFailed} err=${errMsg.slice(0, 180)}`,
+      );
+      const reminderOutcomes = await compensateCreatedReminderAdds({
+        userId: input.userId,
+        reminderIds: createdReminderAddIds,
+      });
+      const listOutcomes = await compensateCreatedListItemAdds(
+        listCompensateCandidates.map((row) => row.itemId),
+      );
+      for (const row of [...reminderOutcomes, ...listOutcomes]) {
+        recordWhatsAppEvent(
+          "cross_domain_compensate",
+          `id=${row.id.slice(0, 8)} ok=${row.ok}${row.error ? ` err=${row.error.slice(0, 80)}` : ""}`,
+        );
+      }
+      const compensatedListIds = new Set(
+        listOutcomes.filter((row) => row.ok).map((row) => row.id),
+      );
+      for (let i = listMutations.length - 1; i >= 0; i -= 1) {
+        const row = listMutations[i];
+        if (row && compensatedListIds.has(row.itemId) && row.action === "add") {
+          listMutations.splice(i, 1);
+        }
+      }
+      const compensatedReminderIds = new Set(
+        reminderOutcomes.filter((row) => row.ok).map((row) => row.id),
+      );
+      reminderResult.saved = reminderResult.saved.filter(
+        (row) => !compensatedReminderIds.has(row.id),
+      );
+      if (nestedRemindMisses.length > 0) {
+        for (const miss of nestedRemindMisses) {
+          const labels =
+            Array.isArray(miss.remindLabels) && miss.remindLabels.length > 0
+              ? miss.remindLabels
+              : [miss.itemLabel];
+          const skipReason = asReminderSkipReason(miss.reminderSkipReason);
+          for (const label of labels) {
+            reminderResult.skipped.push({
+              item: label,
+              reason: skipReason,
+            });
+          }
+        }
+      }
+      const applyResultRequestedForBuild = {
+        ...applyResultRequested,
+        lists: accountingListsForApplyResult(
+          applyResultRequested.lists,
+          metadata.lists ?? [],
+        ),
+      };
+      let failApplyResult: ApplyResult = buildApplyResult({
+        requested: applyResultRequestedForBuild,
+        intentMisses: intentMissesForResult,
+        dumpGuardDrops: dumpGuardDropsForResult,
+        stripMisses: [
+          ...stripMissesForResult,
+          ...highRiskMissesForResult,
+          ...digitalTargetMisses,
+        ],
+        unclassifiedStripDrops: unclassifiedStripDropsForResult,
+        listMutations,
+        filingMutations,
+        shareMisses,
+        nestedRemindMisses,
+        listOpResults,
+        reminderResult: {
+          saved: reminderResult.saved,
+          removed: reminderResult.removed,
+          missed: reminderResult.missed,
+          skipped: reminderResult.skipped,
+          changes: reminderResult.changes,
+        },
+        directoryResult: {
+          saved: directoryResult.saved.map((row) => ({
+            id: row.id,
+            name: row.name,
+          })),
+          removed: directoryResult.removed,
+        },
+      });
+      const reminderLabelsById = new Map<string, string>();
+      for (const row of reminderOutcomes) {
+        if (row.label) {
+          reminderLabelsById.set(row.id, row.label);
+        }
+      }
+      failApplyResult = applyCrossDomainCompensateAccounting({
+        result: failApplyResult,
+        laterDomain: laterDomainFailed,
+        listCandidates: listCompensateCandidates,
+        listOutcomes,
+        reminderOutcomes,
+        reminderLabelsById,
+      });
+      const decided = decideReplyFromApplyResult({
+        applyResult: failApplyResult,
+        modelDraft: turn.reply,
+        addressGender: employee.addressGender,
+      });
+      let failReply = decided.keepDraft
+        ? turn.reply
+        : replaceSpokenForExecutionOverride(turn.reply, decided.spoken);
+      if (!parseLlmReply(failReply).response.trim()) {
+        failReply = setEngineResponse(
+          failReply,
+          "לא הצלחתי להשלים את כל הפעולות.",
+        );
+      }
+      const failParsed = parseLlmReply(failReply);
+      const turnMessageIds = await syncTurnReplies({
+        conversationId: conversation.id,
+        assistantSpeaker,
+        saved: messageIds,
+        bubbles: failParsed.responseBubbles,
+        attachments: [],
+      });
+      return {
+        reply: failReply,
+        raw: turn.raw,
+        request: openaiRequest,
+        notifications: [],
+        answeredBy: digital.name,
+        timing: { llmMs, afterLlmMs: Date.now() - afterLlmStarted },
+        messageIds: turnMessageIds,
+        outboundAttachmentIds: [],
+        outboundAttachments: [],
+      };
+    }
     // Result-A: internal ApplyResult only — does not change user-facing reply.
     // Explicit reminder skips for failed NEW task+nested txn (no clocks applied).
     // One skip per remind in the package — never a single blanket task label only.
