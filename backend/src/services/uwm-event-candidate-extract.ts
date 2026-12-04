@@ -1,11 +1,12 @@
 /**
  * Model-driven UWM event candidate extraction (generic, domain-agnostic).
  *
- * Hosted web_search / page fetch return prose; when deterministic
- * extractEventAtFromRetrievalText cannot resolve a single eventAt (common on
- * multi-event listings), a thin model pass returns structured candidates.
- * Backend independently validates calendar/timezone/UTC and never trusts the
- * model as proof. Feeds the existing RawMonitorCandidate → normalize pipeline.
+ * When a trusted event clock is required, the Model interprets retrieved
+ * prose and proposes structured candidates. Deterministic regex may supply
+ * optional hints only — never semantic authority and never a reason to skip
+ * this pass. Backend independently validates calendar/timezone/UTC, grounds
+ * evidence in the corpus, and never trusts the model as proof. Feeds the
+ * existing RawMonitorCandidate → normalize pipeline.
  */
 import OpenAI from "openai";
 import { getEnv } from "../config/env.js";
@@ -75,6 +76,8 @@ export type EventCandidateExtractImpl = (input: {
   canonicalQuery: string;
   nowIso: string;
   defaultTimeZone: string | null;
+  /** Optional deterministic parse hint — Model must still verify against text. */
+  regexHintEventAt?: string | null;
 }) => Promise<string>;
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -177,9 +180,106 @@ export function parseModelEventCandidateProposals(
   return out;
 }
 
+/** Collapse punctuation/whitespace for evidence ↔ corpus grounding. */
+export function normalizeEvidenceCorpusText(value: string): string {
+  return String(value ?? "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}:/.-]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Lexical grounding only: evidence text must appear in the retrieved corpus
+ * (full normalized substring, or every significant token).
+ *
+ * Limitation — this does **not** prove the snippet semantically asserts the
+ * proposed event. Unrelated co-occurrence of similar tokens can still pass.
+ * `evidenceSupportsProposedClock` adds a date/time-token check; full semantic
+ * support remains Model-proposed + Backend fail-closed on ambiguity.
+ */
+export function isEvidenceGroundedInCorpus(
+  evidence: string | null | undefined,
+  corpus: string | null | undefined,
+): boolean {
+  const rawEv = String(evidence ?? "").trim();
+  const rawCorp = String(corpus ?? "").trim();
+  if (rawEv.length < 4 || rawCorp.length < 4) return false;
+  const ev = normalizeEvidenceCorpusText(rawEv);
+  const corp = normalizeEvidenceCorpusText(rawCorp);
+  if (!ev || !corp) return false;
+  if (corp.includes(ev)) return true;
+  const tokens = ev.split(" ").filter((t) => t.length >= 4 || /\d/.test(t));
+  if (tokens.length === 0) return false;
+  return tokens.every((t) => corp.includes(t));
+}
+
+/**
+ * Require the evidence to carry the proposed civil date (and time when known)
+ * so grounding is not satisfied by unrelated words elsewhere in the page.
+ */
+export function evidenceSupportsProposedClock(input: {
+  evidence: string;
+  localDate?: string | null;
+  localTime?: string | null;
+  absoluteEventAt?: string | null;
+}): boolean {
+  const ev = normalizeEvidenceCorpusText(input.evidence);
+  if (!ev) return false;
+  const abs = String(input.absoluteEventAt ?? "").trim();
+  if (abs) {
+    const ms = Date.parse(abs);
+    if (!Number.isFinite(ms)) return false;
+    const d = new Date(ms);
+    const y = String(d.getUTCFullYear());
+    const month = pad2(d.getUTCMonth() + 1);
+    const day = pad2(d.getUTCDate());
+    const hour = pad2(d.getUTCHours());
+    const minute = pad2(d.getUTCMinutes());
+    const hasDate =
+      ev.includes(`${y}-${month}-${day}`) ||
+      ev.includes(`${day}/${month}/${y}`) ||
+      ev.includes(`${day}.${month}.${y}`) ||
+      (ev.includes(y) && ev.includes(`${day}/${month}`));
+    const hasTime = ev.includes(`${hour}:${minute}`) || ev.includes("t" + `${hour}:${minute}`);
+    return hasDate && hasTime;
+  }
+  const date = String(input.localDate ?? "").trim();
+  const time = String(input.localTime ?? "").trim();
+  const dm = date.match(DATE_RE);
+  if (!dm) return false;
+  const y = dm[1]!;
+  const month = dm[2]!;
+  const day = dm[3]!;
+  const dayNum = String(Number(day));
+  const monthNum = String(Number(month));
+  const hasDate =
+    ev.includes(`${y}-${month}-${day}`) ||
+    ev.includes(`${day}/${month}/${y}`) ||
+    ev.includes(`${dayNum}/${monthNum}/${y}`) ||
+    ev.includes(`${day}.${month}.${y}`) ||
+    (ev.includes(y) &&
+      (ev.includes(`${dayNum}/${monthNum}`) ||
+        ev.includes(` ${dayNum} `) ||
+        ev.startsWith(`${dayNum} `)));
+  if (!hasDate) return false;
+  if (!time) return true;
+  const tm = time.match(TIME_RE);
+  if (!tm) return false;
+  const hour = pad2(Number(tm[1]));
+  const minute = pad2(Number(tm[2]));
+  const hourNum = String(Number(tm[1]));
+  return (
+    ev.includes(`${hour}:${minute}`) ||
+    ev.includes(`${hourNum}:${minute}`) ||
+    ev.includes(`בשעה ${hourNum}:${minute}`) ||
+    ev.includes(`בשעה ${hour}:${minute}`)
+  );
+}
+
 /**
  * Backend validation: calendar + timezone + UTC. Model proposal is never
- * automatic proof.
+ * automatic proof. Ambiguity and ungrounded evidence always reject.
  */
 export function validateModelEventCandidate(input: {
   proposal: ModelEventCandidateProposal;
@@ -190,8 +290,34 @@ export function validateModelEventCandidate(input: {
   corpus?: string;
 }): ValidatedEventCandidate | RejectedEventCandidate {
   const p = input.proposal;
-  if (p.ambiguity && String(p.ambiguity).trim().length > 0 && !p.absoluteEventAt && !p.localDate) {
+  if (p.ambiguity && String(p.ambiguity).trim().length > 0) {
     return { proposal: p, validation: "rejected", reason: "ambiguous" };
+  }
+  const evidence = String(p.evidenceSnippet ?? "").trim();
+  if (!evidence) {
+    return { proposal: p, validation: "rejected", reason: "missing_evidence" };
+  }
+  const corpus = String(input.corpus ?? "").trim();
+  if (corpus.length >= 8 && !isEvidenceGroundedInCorpus(evidence, corpus)) {
+    return {
+      proposal: p,
+      validation: "rejected",
+      reason: "ungrounded_evidence",
+    };
+  }
+  if (
+    !evidenceSupportsProposedClock({
+      evidence,
+      localDate: p.localDate,
+      localTime: p.localTime,
+      absoluteEventAt: p.absoluteEventAt,
+    })
+  ) {
+    return {
+      proposal: p,
+      validation: "rejected",
+      reason: "evidence_clock_mismatch",
+    };
   }
 
   let eventAtIso: string | null = null;
@@ -330,8 +456,12 @@ export function validateModelEventCandidate(input: {
 }
 
 /**
- * Choose the intent-matching upcoming event. Prefers model selection when it
- * is upcoming+valid; else earliest upcoming. Never returns a past event.
+ * Choose a uniquely identified upcoming event. Never picks arbitrarily among
+ * multiple equally plausible upcoming candidates.
+ * - Exactly one selectedForIntent among upcoming → that pick.
+ * - Multiple selectedForIntent → fail-closed null.
+ * - None selected → only if exactly one upcoming remains; else null.
+ * Never returns a past event.
  */
 export function selectIntentMatchingCandidate(
   accepted: ValidatedEventCandidate[],
@@ -342,8 +472,11 @@ export function selectIntentMatchingCandidate(
       (a, b) => Date.parse(a.eventAtIso) - Date.parse(b.eventAtIso),
     );
   if (upcoming.length === 0) return null;
-  const modelPick = upcoming.find((a) => a.selectedForIntent);
-  return modelPick ?? upcoming[0]!;
+  const modelPicks = upcoming.filter((a) => a.selectedForIntent);
+  if (modelPicks.length === 1) return modelPicks[0]!;
+  if (modelPicks.length > 1) return null;
+  if (upcoming.length === 1) return upcoming[0]!;
+  return null;
 }
 
 function buildExtractPrompt(input: {
@@ -353,22 +486,30 @@ function buildExtractPrompt(input: {
   canonicalQuery: string;
   nowIso: string;
   defaultTimeZone: string | null;
+  regexHintEventAt?: string | null;
 }): string {
+  const hint = String(input.regexHintEventAt ?? "").trim();
   return [
     "Extract structured event candidates from the retrieval text for an open-domain monitor.",
     "Domain-agnostic: sports, concerts, conferences, flights, ticket sales, deadlines, or any dated event.",
+    "You are the semantic authority for this text — do not defer to any deterministic hint.",
     "Return ONLY JSON: {\"candidates\":[{...}]}",
     "Each candidate fields: title (string), localDate (YYYY-MM-DD|null), localTime (HH:mm|null),",
     "timeZone (IANA|null), absoluteEventAt (ISO with Z/offset|null), url (string|null),",
-    "evidenceSnippet (short quote from the text), temporalStatus (upcoming|past|unknown),",
+    "evidenceSnippet (short quote copied from the text), temporalStatus (upcoming|past|unknown),",
     "selectedForIntent (boolean — true for the single best match to the user intent),",
     "confidence (0-1), ambiguity (string|null when unclear).",
     "Rules:",
     "- Do NOT invent dates or times absent from the text.",
+    "- evidenceSnippet MUST be a short quote that appears in the retrieval text.",
     "- Multi-event pages: list distinct dated rows; mark past vs upcoming using nowIso.",
     "- selectedForIntent: exactly one upcoming match for the intent when possible; else all false.",
     "- Prefer absoluteEventAt only when the source states an explicit offset/Z.",
     "- Otherwise localDate+localTime+timeZone (use defaultTimeZone only when the text is clearly in that locale and no conflicting foreign zone).",
+    "- If the text is ambiguous or conflicting, set ambiguity and do not invent a single certain pick.",
+    hint
+      ? `- optionalDeterministicHintEventAt: ${hint} (verify against full text; ignore if stale, incomplete, or conflicts with other dated rows).`
+      : "- optionalDeterministicHintEventAt: none",
     `- nowIso: ${input.nowIso}`,
     `- defaultTimeZone: ${input.defaultTimeZone ?? "null"}`,
     `- intent: ${input.intent || "(none)"}`,
@@ -386,6 +527,7 @@ async function defaultExtractImpl(input: {
   canonicalQuery: string;
   nowIso: string;
   defaultTimeZone: string | null;
+  regexHintEventAt?: string | null;
 }): Promise<string> {
   const apiKey = getEnv().OPENAI_API_KEY;
   if (!apiKey) return '{"candidates":[]}';
@@ -418,6 +560,8 @@ export async function extractValidatedEventCandidates(input: {
   now: Date;
   defaultTimeZone?: string | null;
   extractImpl?: EventCandidateExtractImpl | null;
+  /** Optional regex/deterministic hint — never trusted for arming. */
+  regexHintEventAt?: string | null;
 }): Promise<EventCandidateExtractResult> {
   const text = String(input.text ?? "").trim();
   if (text.length < 8) {
@@ -436,6 +580,7 @@ export async function extractValidatedEventCandidates(input: {
     canonicalQuery: input.canonicalQuery,
     nowIso: input.now.toISOString(),
     defaultTimeZone: input.defaultTimeZone ?? null,
+    regexHintEventAt: input.regexHintEventAt ?? null,
   });
   const proposals = parseModelEventCandidateProposals(rawModelText);
   const accepted: ValidatedEventCandidate[] = [];
@@ -459,18 +604,22 @@ export async function extractValidatedEventCandidates(input: {
   };
 }
 
-/** Convert selected validated candidate into RawMonitorCandidate list for normalize. */
+/**
+ * Convert validated candidates into RawMonitorCandidate rows for normalize.
+ * Requires a unique selected pick to emit any rows (fail-closed). Additional
+ * Backend-accepted upcoming extras may be persisted alongside the selection
+ * (series / multi-event pages) — they are independently validated clocks, not
+ * an arbitrary substitute for selection.
+ */
 export function validatedToRawCandidates(
   selected: ValidatedEventCandidate | null,
   extras: ValidatedEventCandidate[] = [],
 ): RawMonitorCandidate[] {
-  const rows = selected
-    ? [selected, ...extras.filter((e) => e.eventAtIso !== selected.eventAtIso)]
-    : extras;
-  // For precise arming we only need the selected upcoming item as primary;
-  // still return selected alone to avoid multi-item discover fan-out.
-  if (selected) return [selected.candidate];
-  return rows.map((r) => r.candidate);
+  if (!selected) return [];
+  const extraCand = extras
+    .filter((e) => e.eventAtIso !== selected.eventAtIso)
+    .map((e) => e.candidate);
+  return [selected.candidate, ...extraCand];
 }
 
 export function __testOnly_buildExtractPrompt(

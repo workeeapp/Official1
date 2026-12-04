@@ -302,9 +302,33 @@ function buildMissedBodyHe(
   return `לא הצלחתי לשלוח את התזכורת (${minutesBefore} דקות לפני) ל«${title}» — המועד כבר קרוב מדי או עבר, ועדיין אין מועד מאומת לשליחה.`;
 }
 
+/** Clear regex/prose eventAt so unvalidated clocks cannot arm T−N. */
+function stripUntrustedEventAt(
+  candidates: RawMonitorCandidate[],
+): RawMonitorCandidate[] {
+  return candidates.map((c) => {
+    if (!c.eventAt && !c.attributes?.eventAtLocal && !c.attributes?.eventAtSnippet) {
+      return c;
+    }
+    const attrs = { ...(c.attributes ?? {}) };
+    delete attrs.eventAtLocal;
+    delete attrs.eventAtTimeZone;
+    delete attrs.eventAtTimeZoneSource;
+    delete attrs.eventAtSnippet;
+    delete attrs.eventAtExtractedFrom;
+    return {
+      ...c,
+      eventAt: null,
+      attributes: Object.keys(attrs).length > 0 ? attrs : undefined,
+    };
+  });
+}
+
 /**
- * When prose regex cannot resolve eventAt, ask the model for structured
- * candidates and Backend-validate. No-op when extract disabled or text thin.
+ * When a trusted event clock is required, Model interprets retrieved prose
+ * even if regex already stamped an eventAt. Regex is an optional hint only.
+ * No Backend-validated Model pick → fail-closed (strip regex eventAt).
+ * No-op when clock not required or text thin.
  */
 async function enrichCandidatesWithModelExtract(input: {
   text: string;
@@ -318,9 +342,10 @@ async function enrichCandidatesWithModelExtract(input: {
   extractImpl?: EventCandidateExtractImpl | null;
 }): Promise<RawMonitorCandidate[]> {
   if (!input.needsEventAt) return input.candidates;
-  if (input.candidates.some((c) => Boolean(c.eventAt))) return input.candidates;
   const text = String(input.text ?? "").trim();
-  if (text.length < 20) return input.candidates;
+  if (text.length < 20) return stripUntrustedEventAt(input.candidates);
+  const regexHintEventAt =
+    input.candidates.find((c) => Boolean(c.eventAt))?.eventAt ?? null;
   const extracted = await extractValidatedEventCandidates({
     text,
     sources: input.sources,
@@ -329,9 +354,15 @@ async function enrichCandidatesWithModelExtract(input: {
     now: input.now,
     defaultTimeZone: input.defaultTimeZone,
     extractImpl: input.extractImpl,
+    regexHintEventAt,
   });
-  const raw = validatedToRawCandidates(extracted.selected);
-  if (raw.length === 0) return input.candidates;
+  const extras = extracted.accepted.filter(
+    (a) =>
+      a.temporalStatus === "upcoming" &&
+      a.eventAtIso !== extracted.selected?.eventAtIso,
+  );
+  const raw = validatedToRawCandidates(extracted.selected, extras);
+  if (raw.length === 0) return stripUntrustedEventAt(input.candidates);
   return raw;
 }
 

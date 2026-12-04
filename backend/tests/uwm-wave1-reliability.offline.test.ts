@@ -53,6 +53,38 @@ function fixtureSearch(items: unknown[], sources: string[]) {
   });
 }
 
+/** Prose + Model stub — timed watches must not rely on fixture/regex eventAt alone. */
+function proseSearch(text: string, sources: string[]) {
+  return async () => ({
+    text,
+    sources,
+    usage: null,
+    raw: null,
+  });
+}
+
+function modelCandidates(
+  rows: Array<{
+    title: string;
+    localDate: string;
+    localTime: string;
+    timeZone: string;
+    url: string;
+    evidenceSnippet: string;
+    temporalStatus?: "upcoming" | "past";
+    selectedForIntent?: boolean;
+  }>,
+) {
+  return async () =>
+    JSON.stringify({
+      candidates: rows.map((r) => ({
+        ...r,
+        temporalStatus: r.temporalStatus ?? "upcoming",
+        selectedForIntent: r.selectedForIntent ?? false,
+      })),
+    });
+}
+
 describe("Wave 1 eventAt extract (generic locale)", () => {
   it("Hapoel-like Hebrew date+time + .il source → absolute UTC", () => {
     const text =
@@ -115,6 +147,8 @@ describe("Wave 1 poll reliability", () => {
   it("arms nextPrecise from verified eventAt before remind window", async () => {
     const now = new Date("2026-11-20T12:00:00Z");
     const eventAt = "2026-11-28T17:00:00.000Z";
+    const url = "https://www.example.co.il/next";
+    const prose = `Next item scheduled 2026-11-28 17:00 UTC\n${url}`;
     const r = await pollWebMonitor({
       reminderId: "w1-arm",
       userId: "u",
@@ -122,22 +156,21 @@ describe("Wave 1 poll reliability", () => {
       monitorState: { version: 1, items: {}, boundSources: [], sourcePlan: emptyPlan },
       watchOnce: false,
       skipExternalCache: true,
-      defaultTimeZone: null,
+      defaultTimeZone: "UTC",
       suppressNotify: true,
       now,
-      searchImpl: fixtureSearch(
-        [
-          {
-            title: "Next item",
-            url: "https://www.example.co.il/next",
-            sourceUrls: ["https://www.example.co.il/next"],
-            summary: "scheduled",
-            eventAt,
-            retrievalOk: true,
-          },
-        ],
-        ["https://www.example.co.il/next"],
-      ),
+      searchImpl: proseSearch(prose, [url]),
+      eventExtractImpl: modelCandidates([
+        {
+          title: "Next item",
+          localDate: "2026-11-28",
+          localTime: "17:00",
+          timeZone: "UTC",
+          url,
+          evidenceSnippet: "2026-11-28 17:00",
+          selectedForIntent: true,
+        },
+      ]),
     });
     expect(r.notify.shouldNotify).toBe(false);
     expect(r.nextPrecise?.eventAtIso).toBe(eventAt);
@@ -154,6 +187,19 @@ describe("Wave 1 poll reliability", () => {
     const eventAt = "2026-11-28T17:00:00.000Z";
     const preciseFire = new Date("2026-11-26T17:00:00.000Z");
     const now = new Date("2026-11-26T18:00:00.000Z");
+    const url = "https://www.example.co.il/a";
+    const prose = `Item scheduled 2026-11-28 17:00 UTC\n${url}`;
+    const extract = modelCandidates([
+      {
+        title: "Item",
+        localDate: "2026-11-28",
+        localTime: "17:00",
+        timeZone: "UTC",
+        url,
+        evidenceSnippet: "2026-11-28 17:00",
+        selectedForIntent: true,
+      },
+    ]);
     expect(
       isWithinPreciseCatchUp({
         now,
@@ -172,21 +218,11 @@ describe("Wave 1 poll reliability", () => {
       monitorState: { version: 1, items: {}, boundSources: [], sourcePlan: emptyPlan },
       watchOnce: false,
       skipExternalCache: true,
-      defaultTimeZone: null,
+      defaultTimeZone: "UTC",
       suppressNotify: true,
       now: new Date("2026-11-20T12:00:00Z"),
-      searchImpl: fixtureSearch(
-        [
-          {
-            title: "Item",
-            url: "https://www.example.co.il/a",
-            sourceUrls: ["https://www.example.co.il/a"],
-            eventAt,
-            retrievalOk: true,
-          },
-        ],
-        ["https://www.example.co.il/a"],
-      ),
+      searchImpl: proseSearch(prose, [url]),
+      eventExtractImpl: extract,
     });
     const catchUp = await pollWebMonitor({
       reminderId: "w1-cu",
@@ -199,21 +235,11 @@ describe("Wave 1 poll reliability", () => {
       monitorState: seeded.monitorState,
       watchOnce: false,
       skipExternalCache: true,
-      defaultTimeZone: null,
+      defaultTimeZone: "UTC",
       preciseOnly: true,
       now,
-      searchImpl: fixtureSearch(
-        [
-          {
-            title: "Item",
-            url: "https://www.example.co.il/a",
-            sourceUrls: ["https://www.example.co.il/a"],
-            eventAt,
-            retrievalOk: true,
-          },
-        ],
-        ["https://www.example.co.il/a"],
-      ),
+      searchImpl: proseSearch(prose, [url]),
+      eventExtractImpl: extract,
     });
     expect(catchUp.notify.shouldNotify).toBe(true);
     expect(catchUp.notify.phase).toBe(phasePre("t2d", 2880));
@@ -287,6 +313,30 @@ describe("Wave 1 poll reliability", () => {
 
   it("series: after first pre-notify, nextPrecise moves to next item", async () => {
     const now = new Date("2026-11-20T12:00:00Z");
+    const urlA = "https://www.example.co.il/a";
+    const urlB = "https://www.example.co.il/b";
+    const prose =
+      `Item A at 2026-11-21 18:00 UTC\n${urlA}\nItem B at 2026-11-22 18:00 UTC\n${urlB}`;
+    const both = [
+      {
+        title: "Item A",
+        localDate: "2026-11-21",
+        localTime: "18:00",
+        timeZone: "UTC",
+        url: urlA,
+        evidenceSnippet: "2026-11-21 18:00",
+        selectedForIntent: true,
+      },
+      {
+        title: "Item B",
+        localDate: "2026-11-22",
+        localTime: "18:00",
+        timeZone: "UTC",
+        url: urlB,
+        evidenceSnippet: "2026-11-22 18:00",
+        selectedForIntent: false,
+      },
+    ] as const;
     const r = await pollWebMonitor({
       reminderId: "w1-series",
       userId: "u",
@@ -298,30 +348,14 @@ describe("Wave 1 poll reliability", () => {
       monitorState: { version: 1, items: {}, boundSources: [], sourcePlan: emptyPlan },
       watchOnce: false,
       skipExternalCache: true,
-      defaultTimeZone: null,
+      defaultTimeZone: "UTC",
       suppressNotify: true,
       now,
-      searchImpl: fixtureSearch(
-        [
-          {
-            title: "Item A",
-            url: "https://www.example.co.il/a",
-            sourceUrls: ["https://www.example.co.il/a"],
-            eventAt: "2026-11-21T18:00:00.000Z",
-            retrievalOk: true,
-          },
-          {
-            title: "Item B",
-            url: "https://www.example.co.il/b",
-            sourceUrls: ["https://www.example.co.il/b"],
-            eventAt: "2026-11-22T18:00:00.000Z",
-            retrievalOk: true,
-          },
-        ],
-        ["https://www.example.co.il/a", "https://www.example.co.il/b"],
-      ),
+      searchImpl: proseSearch(prose, [urlA, urlB]),
+      eventExtractImpl: modelCandidates([...both]),
     });
     expect(r.nextPrecise?.eventAtIso).toBe("2026-11-21T18:00:00.000Z");
+    // After A is notified, re-select B uniquely for the next arm.
     const after = await pollWebMonitor({
       reminderId: "w1-series",
       userId: "u",
@@ -333,28 +367,14 @@ describe("Wave 1 poll reliability", () => {
       monitorState: r.monitorState,
       watchOnce: false,
       skipExternalCache: true,
-      defaultTimeZone: null,
+      defaultTimeZone: "UTC",
       preciseOnly: true,
       now: new Date("2026-11-21T17:00:00.000Z"),
-      searchImpl: fixtureSearch(
-        [
-          {
-            title: "Item A",
-            url: "https://www.example.co.il/a",
-            sourceUrls: ["https://www.example.co.il/a"],
-            eventAt: "2026-11-21T18:00:00.000Z",
-            retrievalOk: true,
-          },
-          {
-            title: "Item B",
-            url: "https://www.example.co.il/b",
-            sourceUrls: ["https://www.example.co.il/b"],
-            eventAt: "2026-11-22T18:00:00.000Z",
-            retrievalOk: true,
-          },
-        ],
-        ["https://www.example.co.il/a", "https://www.example.co.il/b"],
-      ),
+      searchImpl: proseSearch(prose, [urlA, urlB]),
+      eventExtractImpl: modelCandidates([
+        { ...both[0], selectedForIntent: false },
+        { ...both[1], selectedForIntent: true },
+      ]),
     });
     expect(after.notify.shouldNotify).toBe(true);
     expect(after.nextPrecise?.eventAtIso).toBe("2026-11-22T18:00:00.000Z");
