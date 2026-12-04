@@ -3,7 +3,7 @@
 **Role:** Short execution mirror of `docs/LUCY_MASTER_ROADMAP.md` §7.  
 **Update rule:** §6.2 — sync on every completed work unit.
 
-**Last synced:** 2026-12-04 — **F5b cross-domain compensate COMMITTED locally (not pushed):** lists→reminders/directory same-ACTION compensate; offline **6/6** · eval-db **4/4** (F5a/F5b + directory + reminder-progress). Retry after compensate → **one** shopping + **one** reminder (no duplicate). Gate status **NOT COMPLETE**. Soft Try stale-show / F1 / Prospect still deferred WIP.
+**Last synced:** 2026-12-04 — **P2 Places + Weather Live PASS 3/3** (W-select / P-select / W-vs-P; CP1–CP3 captured; CP1 remains **PARTIAL**; report `.tmp-ei-p2-places-weather-live.json`). **EI-Freshness-P0c** already **committed** `48c2101` (Weather+Market Live; Flights Live deferred — not failed). Gate still **NOT COMPLETE**. Master Roadmap sequence **unchanged**. Soft Try stale-show / F1 / Prospect still deferred WIP.
 
 ---
 
@@ -11,18 +11,18 @@
 
 | Field | Value |
 |-------|--------|
-| **Branch** | `feat/reminder-recurrence` (**ahead of origin**; includes `c9dcd51` + `18529c6`) |
+| **Branch** | `feat/reminder-recurrence` (**ahead of origin**; includes `c9dcd51` + `18529c6` + `48c2101`) |
 | **Latest completed milestone (on origin)** | **H1b Tip-Contract** `6aadcb6`; Keep-Clock `0775a8a`; A+B `b63991e`; WA-Invite `9d66e15`; Orch `04c62b1` |
-| **Latest local (not pushed)** | **Hapoel/UWM** `18529c6`; CP1–CP3 gap-fix `c9dcd51`; Soft Try owner-only `23c83f6` (earlier on HEAD ancestry) |
+| **Latest local (not pushed)** | **P2 Places+Weather** suite (this commit); **P0c** `48c2101`; **Hapoel/UWM** `18529c6`; CP1–CP3 gap-fix `c9dcd51`; Soft Try owner-only `23c83f6` |
 | **Audit** | Unified System-Wide Audit **accepted as baseline** (report reviewed); gap closure started |
 | **Pilot release gate** | **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** — **NOT COMPLETE**. Suite PASS ≠ Pilot Ready. Stage 6 **cannot override** incomplete Gate |
-| **This work unit (local)** | **F5b cross-domain compensate** — product fix already in WIP; evidence re-verified; committed locally; not pushed |
-| **CP1–CP3** | **CLOSED** — harness `a4a4a25` + soft-try `ea48734` + shopping/g2/ei-p0 `c9dcd51`; CP1 remains **PARTIAL**; local Live artifacts not re-run |
-| **Additional closed local evidence** | **EI fault-injection T1–T6** (local; not committed); **F5b cross-domain compensate** (committed locally, not pushed) |
+| **This work unit (local)** | **P2 Places + Weather Live** — domain-selection **3/3 PASS**; CP1–CP3; limitations below |
+| **CP1–CP3** | **CLOSED** — harness `a4a4a25` + soft-try `ea48734` + shopping/g2/ei-p0 `c9dcd51`; CP1 remains **PARTIAL**; P2 artifacts `.tmp-ei-p2-pw-cp-*` retained locally |
+| **Additional closed local evidence** | **EI fault-injection T1–T6** (local; not committed); **F5b** `2319e15`; **P0c** `48c2101`; **Hapoel** `18529c6` |
 | **Soft Try S2 observability WIP (uncommitted)** | Offline S2 loss **fingerprint** case in `soft-try-settlement-observability.offline.test.ts` only — spies/Live scoring SoT already `ca7a96c` / `ea48734` |
 | **Deferred local WIP (not this unit)** | Soft Try stale-show; F1 reminder DeliveryAttempt sourceKey; Prospect cold first-value brief; prior uncommitted docs/WIP |
 | **Active gate** | Controlled gap closure (one unit at a time). Comprehensive Validation gate **documented / NOT COMPLETE**. Soft Try Share theme **not** fully closed. **WA-Templates-P0** deferred (cloud + template-capable WA account) |
-| **Single next action** | **Next authorized gap unit** (F5b committed locally; push separate). **Do not** start Comprehensive Validation suite expansion until inventory/matrix steps are authorized |
+| **Single next action** | **P3 Memory contrastive** — or optional Act non-reg Live / Flights P0c Live — awaiting approval. **Do not** start full EI-Pilot / Templates / Soft Try stale-show without new approval |
 
 ---
 
@@ -32,11 +32,13 @@
 
 **Canonical:** `docs/LUCY_MASTER_ROADMAP.md` §5 (after TQ, before Pilot Readiness) · `docs/qa/README.md` · `docs/qa/test-layer-contract.md`.
 
-**Does not close because:** existing offline/eval-db/Live suites pass; System-Wide Audit baseline alone; TQ alone; UWM alone.
+**Does not close because:** existing offline/eval-db/Live suites pass; System-Wide Audit baseline alone; TQ alone; UWM alone; P2 Places+Weather alone (focused selection only).
 
-**First authorized work (when approved — not this unit):** (1) production capability inventory · (2) unified coverage matrix · (3) map existing tests · (4) gaps · (5) sufficient-proof definitions · (6) prioritize — **then** focused tests.
+**P0c:** **committed** `48c2101` (Weather+Market Live PASS; Flights Live **deferred**, not failed). Stale “P0c uncommitted” status corrected.
 
-**Evidence already mapped as inputs (Partial, not gate closure):** CP1–CP3 · EI-P0 / EI fault T1–T6 · UWM/Hapoel · UPI/NI-B4 · Soft Try/Tips/H1b/G4/G5/PIE · Act + Task–Reminder · Orch/WA-Invite · `docs/qa` tracks. See roadmap gate §8 mapping table.
+**P2 Places + Weather (this unit):** Live `ei-p2-places-weather.live-sendchat.eval-db.test.ts` **3/3 PASS**; CP1–CP3 each arm; report `.tmp-ei-p2-places-weather-live.json`. **Limitations:** not full EI-Pilot / Market / Jewish / same-thread multi-turn contrast; not uncertainty/conflict/forceRefresh; Act non-reg omitted; not WhatsApp Graph E2E; not Flights; weather tip compose may add auxiliary LLM on W-select. Master Roadmap **sequence unchanged**.
+
+**Evidence already mapped as inputs (Partial, not gate closure):** CP1–CP3 · EI-P0 / EI fault T1–T6 · EI-Freshness-P0/P0b/P0c · **P2 Places+Weather** · UWM/Hapoel · UPI/NI-B4 · Soft Try/Tips/H1b/G4/G5/PIE · Act + Task–Reminder · Orch/WA-Invite · `docs/qa` tracks. See roadmap gate §8 mapping table.
 
 ---
 

@@ -18,6 +18,7 @@ Source-of-truth corpora stay committed under `docs/qa/`. Studio drafts under `do
 | Honesty labels | Strong · Partial · Missing · Inconclusive — never upgrade without required evidence |
 | Sequence | Inventory → coverage matrix → map existing tests → gaps → sufficient proof → prioritize → **then** focused tests (no premature suite maximization) |
 | EI-Freshness-P0c | **CLOSED** (2026-12-04, approved scope Weather+Market) — Live T1 MISS→T2 HIT→T3 forceRefresh **PASS** each domain; CP1–CP3; offline CORE **15/15**; report `.tmp-ei-freshness-p0c-weather-market-live.json`. **Flights Live deferred** (not failed; wiring retained). Master Roadmap sync deferred |
+| P2 Places + Weather | **PASS** 2026-12-04 — Live domain selection **3/3** (W-select / P-select / W-vs-P); CP1–CP3 captured; CP1 remains **PARTIAL**; report `.tmp-ei-p2-places-weather-live.json`. Not full EI-Pilot; Act non-reg omitted; Flights out of scope |
 
 Canonical detail: [`../LUCY_MASTER_ROADMAP.md`](../LUCY_MASTER_ROADMAP.md) §5 · entry [`README.md`](README.md) · mirror [`../ONGOING.md`](../ONGOING.md).
 
