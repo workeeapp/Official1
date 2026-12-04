@@ -17,6 +17,7 @@ Source-of-truth corpora stay committed under `docs/qa/`. Studio drafts under `do
 | Levels | **Level 1** per capability/layer · **Level 2** cross-layer Unified Intelligence — component success ≠ integrated proof |
 | Honesty labels | Strong · Partial · Missing · Inconclusive — never upgrade without required evidence |
 | Sequence | Inventory → coverage matrix → map existing tests → gaps → sufficient proof → prioritize → **then** focused tests (no premature suite maximization) |
+| EI-Freshness-P0c | **CLOSED** (2026-12-04, approved scope Weather+Market) — Live T1 MISS→T2 HIT→T3 forceRefresh **PASS** each domain; CP1–CP3; offline CORE **15/15**; report `.tmp-ei-freshness-p0c-weather-market-live.json`. **Flights Live deferred** (not failed; wiring retained). Master Roadmap sync deferred |
 
 Canonical detail: [`../LUCY_MASTER_ROADMAP.md`](../LUCY_MASTER_ROADMAP.md) §5 · entry [`README.md`](README.md) · mirror [`../ONGOING.md`](../ONGOING.md).
 

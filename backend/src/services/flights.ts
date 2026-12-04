@@ -1142,6 +1142,8 @@ export async function resolveFlightsReply(input: {
   speakerAsk?: string;
   billing?: ComposeLlmBilling | null;
   runSelect?: typeof runLivePostSelect;
+  /** Explicit re-check — bypass unexpired ExternalDataCache (chat forceRefresh). */
+  forceRefresh?: boolean;
 }): Promise<string> {
   try {
     const aspects = parseFlightsAspects(input.aspects);
@@ -1176,6 +1178,7 @@ export async function resolveFlightsReply(input: {
       now: input.now,
       fetchImpl: input.fetchImpl,
       apiKey: input.apiKey,
+      forceRefresh: input.forceRefresh === true,
     });
     const singleFlight =
       aspects.includes("next") ||

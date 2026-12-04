@@ -923,6 +923,7 @@ async function scanIsraelCoastWaves(input: {
   minWaveM?: number | null;
   now?: Date;
   fetchImpl?: typeof fetch;
+  forceRefresh?: boolean;
 }): Promise<string> {
   const aspects = parseWeatherAspects(input.aspects);
   const waveAspects: WeatherAspect[] =
@@ -952,6 +953,7 @@ async function scanIsraelCoastWaves(input: {
           aspects: waveAspects,
           now: input.now,
           fetchImpl: input.fetchImpl,
+          forceRefresh: input.forceRefresh === true,
         });
         const wave = facts?.days[0]?.waveHeightM ?? null;
         return { city, wave };
@@ -1000,6 +1002,8 @@ export async function resolveWeatherMessages(input: {
   addressGender?: "male" | "female" | null;
   /** Injected for tests; default loads composeWeatherLiveTip. */
   composeTip?: WeatherTipComposer;
+  /** Explicit re-check — bypass unexpired ExternalDataCache (chat forceRefresh). */
+  forceRefresh?: boolean;
 }): Promise<WeatherMessagesResult> {
   const place = input.place.trim();
   const nearSpeaker = input.nearSpeaker === true;
@@ -1087,6 +1091,7 @@ export async function resolveWeatherMessages(input: {
       fetchImpl: input.fetchImpl,
       latitude: forecastLat,
       longitude: forecastLng,
+      forceRefresh: input.forceRefresh === true,
     });
     if (!facts) {
       const text = useCoords
@@ -1148,6 +1153,7 @@ export async function resolveWeatherReply(input: {
   fetchImpl?: typeof fetch;
   addressGender?: "male" | "female" | null;
   composeTip?: WeatherTipComposer;
+  forceRefresh?: boolean;
 }): Promise<string> {
   const { messages } = await resolveWeatherMessages(input);
   return messages.join("\n\n");

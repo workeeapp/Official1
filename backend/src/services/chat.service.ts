@@ -6124,6 +6124,7 @@ export async function sendChatMessage(input: {
           aspects: weatherAction.aspects,
           minWaveM: weatherAction.minWaveM ?? null,
           addressGender: employee.addressGender,
+          forceRefresh: detectForceRefreshIntent(input.message),
           composeTip: (tipInput) =>
             composeWeatherLiveTip({
               ...tipInput,
@@ -6173,6 +6174,7 @@ export async function sendChatMessage(input: {
       const marketText = await resolveMarketReply({
         queries: marketAction.queries,
         aspects: marketAction.aspects,
+        forceRefresh: detectForceRefreshIntent(input.message),
       });
       workingReply = applyLiveDomainReply(workingReply, marketText, {
         watchSample: watchSampleTurn,
@@ -6689,6 +6691,7 @@ export async function sendChatMessage(input: {
         requireLiveSelect: flightsAction.requireLiveSelect === true,
         speakerAsk: input.message,
         billing: liveBilling,
+        forceRefresh: detectForceRefreshIntent(input.message),
       });
       workingReply = applyLiveDomainReply(workingReply, flightsText, {
         watchSample: watchSampleTurn,

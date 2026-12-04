@@ -501,13 +501,18 @@ export async function resolveMarketReply(input: {
   queries: string[] | unknown;
   aspects?: MarketAspect[] | unknown;
   fetchImpl?: typeof fetch;
+  /** Explicit re-check — bypass unexpired ExternalDataCache (chat forceRefresh). */
+  forceRefresh?: boolean;
 }): Promise<string> {
   const queries = parseMarketQueries(input.queries);
   if (queries.length === 0) {
     return "לאיזה מניה, מדד או מטבע קריפטו לבדוק?";
   }
   try {
-    const facts = await fetchMarketFacts(input);
+    const facts = await fetchMarketFacts({
+      ...input,
+      forceRefresh: input.forceRefresh === true,
+    });
     return formatMarketHebrew(facts);
   } catch {
     return "לא הצלחתי לשלוף עכשיו נתוני שוק. נסה שוב בעוד רגע.";
