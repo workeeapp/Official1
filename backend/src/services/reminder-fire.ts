@@ -61,6 +61,7 @@ import {
 import { recordWhatsAppEvent } from "./whatsapp-log.js";
 import { sendWhatsAppButtons } from "./whatsapp-send.js";
 import {
+  buildReminderFireSourceKey,
   claimDeliverySend,
   completeDeliveryAttempt,
 } from "./delivery-attempt.service.js";
@@ -849,6 +850,11 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
     let sawNoSession = false;
     /** True when at least one WhatsApp dest failed for a non-session reason. */
     let sawTransportFail = false;
+    /**
+     * True when a dest claimed the ledger but skipReason=in_flight_or_unknown
+     * (no Graph). Must not count as delivered or advance lastReportSha.
+     */
+    let sawInFlightOrUnknownSkip = false;
 
     let outboundBody = reminder.messageText;
     let busEtaDefaultBody: string | null = null;
@@ -1506,7 +1512,15 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
         composeAtFire: reminder.composeAtFire,
       });
 
-      let destDelivered = false;
+      /**
+       * Hybrid B + compatibility:
+       * - waDelivered: WhatsApp claim/Graph success only
+       * - chatMirrored: in-app mirror (pre-Hybrid channel success for non-SHA clocks)
+       * - destSuccess: aggregate sendStatus / watch_once completion
+       * Content watches with conditionShaAfterSend require WA (chat ≠ SHA/success).
+       */
+      let waDelivered = false;
+      let chatMirrored = false;
       if (target && speaker) {
         const conversation = await prisma.chatConversation.findUnique({
           where: {
@@ -1550,9 +1564,7 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
             raw: { reminder: true },
           });
           await rememberInModelConversation(conversation.openaiConversationId, text);
-          // In-app chat counts as delivered — watch_once must close even when
-          // WhatsApp is missing/fails (otherwise Lucy's worker task stays open).
-          destDelivered = true;
+          chatMirrored = true;
         }
       }
 
@@ -1563,24 +1575,38 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
       );
       if (phone && getEnv().WHATSAPP_ACCESS_TOKEN?.trim()) {
         // F1: claim DeliveryAttempt before Graph; never auto-resend accepted|unknown|sending.
+        // Hybrid A: sourceKey scoped by notify fingerprint (watches) or occurrence.
         let attemptId: string | null = null;
+        const notifyFingerprint = String(
+          conditionShaAfterSend || watchEventFingerprint || "",
+        ).trim();
         try {
           const claim = await claimDeliverySend({
             userId: reminder.userId,
-            sourceKey: `reminder:${reminder.id}`,
+            sourceKey: buildReminderFireSourceKey({
+              reminderId: reminder.id,
+              notifyFingerprint: notifyFingerprint || null,
+              occurrencesFired: reminder.occurrencesFired ?? 0,
+            }),
             destination: phone,
             purpose: "reminder_fire",
           });
           attemptId = claim.attemptId;
           if (!claim.maySend) {
-            // Already accepted or in-flight/unknown — do not Graph again.
-            destDelivered = true;
+            // Hybrid B: only already_accepted counts as delivered for this claim.
+            if (claim.skipReason === "already_accepted") {
+              waDelivered = true;
+            } else {
+              // in_flight_or_unknown — do not Graph; do not treat as success.
+              sawInFlightOrUnknownSkip = true;
+              waDelivered = false;
+            }
           } else {
             try {
               // Proactive free-form: never ignoreSession (Meta 24h window).
               const result = await sendWhatsAppButtons(phone, text, buttons);
               if (result === "sent") {
-                destDelivered = true;
+                waDelivered = true;
                 if (attemptId) {
                   await completeDeliveryAttempt({
                     attemptId,
@@ -1596,6 +1622,7 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
                 }
               } else if (result === "no_session") {
                 sawNoSession = true;
+                waDelivered = false;
                 if (attemptId) {
                   await completeDeliveryAttempt({
                     attemptId,
@@ -1605,6 +1632,7 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
                 }
               } else {
                 sawTransportFail = true;
+                waDelivered = false;
                 if (attemptId) {
                   await completeDeliveryAttempt({
                     attemptId,
@@ -1616,6 +1644,7 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
             } catch (error) {
               // Crash/timeout after a possible Graph accept → unknown (no auto-resend).
               sawTransportFail = true;
+              waDelivered = false;
               if (attemptId) {
                 await completeDeliveryAttempt({
                   attemptId,
@@ -1639,17 +1668,20 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
           try {
             const result = await sendWhatsAppButtons(phone, text, buttons);
             if (result === "sent") {
-              destDelivered = true;
+              waDelivered = true;
               if (files.length > 0) {
                 await deliverAttachmentsToPhone(phone, files);
               }
             } else if (result === "no_session") {
               sawNoSession = true;
+              waDelivered = false;
             } else {
               sawTransportFail = true;
+              waDelivered = false;
             }
           } catch (sendError) {
             sawTransportFail = true;
+            waDelivered = false;
             console.error(
               "Reminder WhatsApp failed",
               sendError instanceof Error ? sendError.message : "unknown",
@@ -1657,7 +1689,13 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
           }
         }
       }
-      sendResults.push(destDelivered);
+      // Content watches with conditionShaAfterSend require WA; otherwise restore
+      // pre-Hybrid chat-as-channel-success (ordinary / non-SHA clocks).
+      const requireWaForSuccess = Boolean(conditionShaAfterSend);
+      const destSuccess = requireWaForSuccess
+        ? waDelivered
+        : waDelivered || chatMirrored;
+      sendResults.push(destSuccess);
     }
 
     const allDelivered =
@@ -1668,6 +1706,7 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
       !allDelivered && sawNoSession && !sawTransportFail;
     const sendStatus: "sent" | "failed" = allDelivered ? "sent" : "failed";
 
+    // Hybrid B: lastReportSha advances only when every required dest satisfied WA success.
     if (conditionShaAfterSend && sendStatus === "sent") {
       await prisma.reminder.update({
         where: { id: reminder.id },
@@ -1713,7 +1752,15 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
         "composeCondition" in reminder ? reminder.composeCondition : null,
       ),
     );
-    if (sendStatus === "failed" && !skipSend && !deferForSession) {
+    // Suppress hourly noise when the only blocker is in_flight_or_unknown for this fp.
+    const onlyInFlightOrUnknownBlock =
+      sawInFlightOrUnknownSkip && !sawTransportFail && !sawNoSession;
+    if (
+      sendStatus === "failed" &&
+      !skipSend &&
+      !deferForSession &&
+      !onlyInFlightOrUnknownBlock
+    ) {
       await notifyAskerOfReliableDeliveryFailure({
         reminder,
         employees,

@@ -3,6 +3,7 @@
  * Never auto-resend status accepted | unknown | sending.
  * Covers PendingConfirm executes, F1 reminder-fire, and O11 invite continuation.
  */
+import { createHash } from "node:crypto";
 import { prisma } from "../database/prisma.js";
 
 export type DeliveryAttemptStatus =
@@ -14,6 +15,36 @@ export type DeliveryAttemptStatus =
 
 export function deliveryStepKey(destination: string, purpose: string): string {
   return `${purpose}:${destination.trim()}`;
+}
+
+/**
+ * F1 reminder_fire sourceKey: one ledger row per logical outbound.
+ * Prefer the authoritative notify fingerprint for this send (not lastReportSha).
+ * Plain / unconditional fires use occurrencesFired (stable until settle).
+ *
+ * ledgerKey = sourceKey + ":" + purpose + ":" + destination must fit VarChar(255).
+ */
+export function buildReminderFireSourceKey(input: {
+  reminderId: string;
+  notifyFingerprint?: string | null;
+  occurrencesFired?: number | null;
+}): string {
+  const id = String(input.reminderId ?? "").trim();
+  const fp = String(input.notifyFingerprint ?? "").trim().slice(0, 64);
+  const occ = Math.max(0, Math.floor(Number(input.occurrencesFired) || 0));
+  let sourceKey = fp
+    ? `reminder:${id}:notify:${fp}`
+    : `reminder:${id}:occ:${occ}`;
+  // purpose≤64 + dest≤64 + 2 separators → keep sourceKey ≤ 124.
+  const maxSource = 124;
+  if (sourceKey.length <= maxSource) {
+    return sourceKey;
+  }
+  const digest = createHash("sha256").update(sourceKey).digest("hex").slice(0, 32);
+  const prefix = fp
+    ? `reminder:${id}:notify:`
+    : `reminder:${id}:occ:${occ}:`;
+  return `${prefix}${digest}`.slice(0, maxSource);
 }
 
 /** Stable unique ledger key for confirm-scoped or source-scoped steps. */

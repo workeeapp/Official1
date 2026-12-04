@@ -112,6 +112,9 @@ const sendWhatsAppButtons = vi.hoisted(() => vi.fn());
 const sendWhatsAppText = vi.hoisted(() => vi.fn());
 const listEmployeesForUser = vi.hoisted(() => vi.fn());
 const listReminderAttachments = vi.hoisted(() => vi.fn());
+const loadComposeFacts = vi.hoisted(() => vi.fn());
+const composeScheduledOutbound = vi.hoisted(() => vi.fn());
+const chatMessageCreate = vi.hoisted(() => vi.fn());
 
 vi.mock("../src/config/env.js", () => ({
   getEnv: () => env,
@@ -136,8 +139,12 @@ vi.mock("../src/database/prisma.js", () => ({
     },
     chatConversation: {
       findUnique: chatConversationFindUnique,
+      create: vi.fn(async (args: { data: Record<string, unknown> }) => ({
+        id: "billing-conv-1",
+        ...args.data,
+      })),
     },
-    chatMessage: { create: vi.fn() },
+    chatMessage: { create: chatMessageCreate },
     deliveryAttempt: {
       findUnique: deliveryAttemptFindUnique,
       create: deliveryAttemptCreate,
@@ -167,7 +174,7 @@ vi.mock("../src/services/employee.service.js", () => ({
 vi.mock("../src/services/attachment.service.js", () => ({
   listReminderAttachments,
   deliverAttachmentsToPhone: vi.fn(),
-  toChatAttachmentRef: vi.fn(),
+  toChatAttachmentRef: vi.fn((row: { id: string }) => ({ id: row.id })),
 }));
 
 vi.mock("../src/services/jobs.service.js", () => ({
@@ -175,10 +182,30 @@ vi.mock("../src/services/jobs.service.js", () => ({
   continueJobAfterNudge: vi.fn(),
 }));
 
+vi.mock("../src/services/compose-facts.js", () => ({
+  loadComposeFacts,
+}));
+
+vi.mock("../src/services/reminder-compose.js", () => ({
+  composeScheduledOutbound,
+}));
+
+vi.mock("../src/services/chat-events.service.js", () => ({
+  publishChatEvent: vi.fn(),
+}));
+
+vi.mock("../src/services/llm-client.js", () => ({
+  getLlmClient: () => ({
+    createConversation: vi.fn(async () => "openai-conv-1"),
+  }),
+  rememberInModelConversation: vi.fn(async () => undefined),
+}));
+
 import { fireDueReminders } from "../src/services/reminder-fire.js";
 import { deliverO11WhatsApp } from "../src/services/o11-whatsapp-delivery.js";
 import {
   buildDeliveryLedgerKey,
+  buildReminderFireSourceKey,
   decideDeliverySend,
 } from "../src/services/delivery-attempt.service.js";
 
@@ -197,15 +224,21 @@ type Clock = {
   messageText: string;
   itemLabel: string;
   composeAtFire: boolean;
+  composeSource?: string | null;
+  composePlace?: string | null;
+  composeCondition?: Record<string, unknown> | null;
+  lastReportSha?: string | null;
+  lastComposedText?: string | null;
   fireAt: Date;
   status: string;
   sendStatus: string;
   sentAt: Date | null;
   repeat: string;
-  recurrence: null;
+  recurrence: Record<string, unknown> | null;
   occurrencesFired: number;
   workerItemId: string | null;
   highRiskAuthorizedAt: Date | null;
+  watchOnce?: boolean;
 };
 
 let clocks: Clock[];
@@ -552,13 +585,16 @@ describe("F1 reminder-fire DeliveryAttempt ledger", () => {
     const row = [...ledger.values()][0]!;
     expect(row.status).toBe("accepted");
     expect(row.purpose).toBe("reminder_fire");
-    expect(
-      buildDeliveryLedgerKey({
-        sourceKey: `reminder:${clocks[0]!.id}`,
-        destination: "0501111111",
-        purpose: "reminder_fire",
+    const expectedKey = buildDeliveryLedgerKey({
+      sourceKey: buildReminderFireSourceKey({
+        reminderId: clocks[0]!.id,
+        occurrencesFired: 0,
       }),
-    ).toBe(row.ledgerKey);
+      destination: "0501111111",
+      purpose: "reminder_fire",
+    });
+    expect(row.ledgerKey).toBe(expectedKey);
+    expect(row.ledgerKey).toContain(":occ:0:");
 
     await fireDueReminders(new Date(first.getTime() + 30_000));
     expect(sendWhatsAppButtons).toHaveBeenCalledTimes(1);
@@ -567,6 +603,495 @@ describe("F1 reminder-fire DeliveryAttempt ledger", () => {
     expect(sendWhatsAppButtons).toHaveBeenCalledTimes(1);
     expect(clocks[0]?.status).toBe("done");
     expect(clocks[0]?.sendStatus).toBe("sent");
+  });
+
+  it("E: recurring second occurrence sends; replay of same occ does not", async () => {
+    clocks = [
+      clock({
+        repeat: "hourly",
+        recurrence: { freq: "interval", interval: 1, unit: "hours" },
+        occurrencesFired: 0,
+        workerItemId: null,
+      }),
+    ];
+    wireReminderStore();
+
+    const t0 = new Date(DUE.getTime() + 60_000);
+    await fireDueReminders(t0);
+    expect(sendWhatsAppButtons).toHaveBeenCalledTimes(1);
+    const occ0Key = buildDeliveryLedgerKey({
+      sourceKey: buildReminderFireSourceKey({
+        reminderId: "clock-1",
+        occurrencesFired: 0,
+      }),
+      destination: "0501111111",
+      purpose: "reminder_fire",
+    });
+    expect(ledger.get(occ0Key)?.status).toBe("accepted");
+    expect(clocks[0]?.occurrencesFired).toBe(1);
+    expect(clocks[0]?.status).toBe("active");
+    expect(clocks[0]?.sendStatus).toBe("sent");
+
+    // Same occurrence replay (occ counter not yet advanced for a new fire).
+    clocks[0]!.sendStatus = "pending";
+    clocks[0]!.occurrencesFired = 0;
+    clocks[0]!.fireAt = DUE;
+    sendWhatsAppButtons.mockClear();
+    await fireDueReminders(new Date(t0.getTime() + 30_000));
+    expect(sendWhatsAppButtons).toHaveBeenCalledTimes(0);
+    expect(ledger.size).toBe(1);
+
+    // Next settled occurrence identity.
+    clocks[0]!.sendStatus = "pending";
+    clocks[0]!.occurrencesFired = 1;
+    clocks[0]!.fireAt = new Date(DUE.getTime() + 3_600_000);
+    sendWhatsAppButtons.mockClear();
+    await fireDueReminders(new Date(DUE.getTime() + 3_600_000 + 60_000));
+    expect(sendWhatsAppButtons).toHaveBeenCalledTimes(1);
+    const occ1Key = buildDeliveryLedgerKey({
+      sourceKey: buildReminderFireSourceKey({
+        reminderId: "clock-1",
+        occurrencesFired: 1,
+      }),
+      destination: "0501111111",
+      purpose: "reminder_fire",
+    });
+    expect(occ1Key).not.toBe(occ0Key);
+    expect(ledger.get(occ1Key)?.status).toBe("accepted");
+    expect(ledger.size).toBe(2);
+  });
+
+  it("D: failed reclaim allowed; accepted/unknown/sending never auto-resend (per key)", async () => {
+    const { claimDeliverySend, completeDeliveryAttempt } = await import(
+      "../src/services/delivery-attempt.service.js"
+    );
+    const sourceKey = buildReminderFireSourceKey({
+      reminderId: "clock-d",
+      notifyFingerprint: "wm:item:eventAt:2026-06-01T19:00:00.000Z",
+    });
+    const claim1 = await claimDeliverySend({
+      userId: USER,
+      sourceKey,
+      destination: "0501111111",
+      purpose: "reminder_fire",
+    });
+    expect(claim1.maySend).toBe(true);
+    await completeDeliveryAttempt({
+      attemptId: claim1.attemptId!,
+      status: "failed",
+      lastError: "graph_error",
+    });
+    const reclaim = await claimDeliverySend({
+      userId: USER,
+      sourceKey,
+      destination: "0501111111",
+      purpose: "reminder_fire",
+    });
+    expect(reclaim.maySend).toBe(true);
+
+    await completeDeliveryAttempt({
+      attemptId: reclaim.attemptId!,
+      status: "accepted",
+    });
+    expect(
+      (
+        await claimDeliverySend({
+          userId: USER,
+          sourceKey,
+          destination: "0501111111",
+          purpose: "reminder_fire",
+        })
+      ).maySend,
+    ).toBe(false);
+
+    const unkKey = buildReminderFireSourceKey({
+      reminderId: "clock-d",
+      notifyFingerprint: "wm:item:p1:pre:60",
+    });
+    const unkClaim = await claimDeliverySend({
+      userId: USER,
+      sourceKey: unkKey,
+      destination: "0501111111",
+      purpose: "reminder_fire",
+    });
+    await completeDeliveryAttempt({
+      attemptId: unkClaim.attemptId!,
+      status: "unknown",
+    });
+    expect(
+      (
+        await claimDeliverySend({
+          userId: USER,
+          sourceKey: unkKey,
+          destination: "0501111111",
+          purpose: "reminder_fire",
+        })
+      ).maySend,
+    ).toBe(false);
+
+    const sendKey = buildReminderFireSourceKey({
+      reminderId: "clock-d",
+      occurrencesFired: 2,
+    });
+    const sendingClaim = await claimDeliverySend({
+      userId: USER,
+      sourceKey: sendKey,
+      destination: "0501111111",
+      purpose: "reminder_fire",
+    });
+    expect(sendingClaim.maySend).toBe(true);
+    // Still "sending" until complete — second claim must not Graph.
+    expect(
+      (
+        await claimDeliverySend({
+          userId: USER,
+          sourceKey: sendKey,
+          destination: "0501111111",
+          purpose: "reminder_fire",
+        })
+      ).maySend,
+    ).toBe(false);
+  });
+
+  it("G: O11 / non-reminder ledger identities stay invite-scoped (not occ/notify)", () => {
+    expect(
+      buildDeliveryLedgerKey({
+        sourceKey: `invite:inv-1`,
+        destination: "0503333333",
+        purpose: "o11_guest",
+      }),
+    ).toBe("invite:inv-1:o11_guest:0503333333");
+    expect(
+      buildDeliveryLedgerKey({
+        confirmId: "confirm-1",
+        destination: "0501111111",
+        purpose: "relay",
+      }),
+    ).toBe("hrc:confirm-1:relay:0501111111");
+    expect(
+      buildDeliveryLedgerKey({
+        sourceKey: `job:job-1`,
+        destination: "0501111111",
+        purpose: "job_report",
+      }),
+    ).toBe("job:job-1:job_report:0501111111");
+  });
+});
+
+const FP_OLD = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const FP_NEW = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+function mashovClock(partial: Partial<Clock> = {}): Clock {
+  return clock({
+    id: "mashov-1",
+    composeAtFire: true,
+    composeSource: "mashov",
+    composePlace: "מאיה",
+    composeCondition: { type: "mashov_new" },
+    lastReportSha: FP_OLD,
+    lastComposedText: null,
+    messageText: "לבדוק משוב",
+    itemLabel: "לעקוב אחרי עדכוני משוב של מאיה",
+    repeat: "hourly",
+    recurrence: { freq: "interval", interval: 1, unit: "hours" },
+    watchOnce: false,
+    workerItemId: null,
+    ...partial,
+  });
+}
+
+function wireMashovFacts(fingerprint: string, body = "משוב: ציון חדש"): void {
+  loadComposeFacts.mockResolvedValue({
+    kind: "mashov",
+    facts: body,
+    factsLabel: "Mashov",
+    fixedBody: body,
+    eval: { mashovFingerprint: fingerprint },
+  });
+  composeScheduledOutbound.mockResolvedValue(null);
+}
+
+describe("Hybrid A+B Mashov recurring-watch DeliveryAttempt", () => {
+  beforeEach(() => {
+    env.NODE_ENV = "development";
+    env.WHATSAPP_ACCESS_TOKEN = "not-a-real-token";
+    ledger.clear();
+    noticeClocks.length = 0;
+    clocks = [mashovClock()];
+    wireReminderStore();
+    wireMashovFacts(FP_NEW);
+    reminderFindFirst.mockResolvedValue(null);
+    reminderCreate.mockClear();
+    chatMessageCreate.mockReset().mockResolvedValue({
+      id: "msg-1",
+      speaker: "לוסי",
+      text: "משוב",
+      createdAt: new Date(),
+    });
+    chatConversationFindUnique.mockResolvedValue(null);
+    sendWhatsAppButtons.mockReset().mockResolvedValue("sent");
+  });
+
+  it("1: legacy unknown key + new Mashov fingerprint allows a new Graph claim", async () => {
+    const legacyKey = buildDeliveryLedgerKey({
+      sourceKey: `reminder:mashov-1`,
+      destination: "0501111111",
+      purpose: "reminder_fire",
+    });
+    ledger.set(legacyKey, {
+      id: "da-legacy-unknown",
+      userId: USER,
+      ledgerKey: legacyKey,
+      stepKey: "reminder_fire:0501111111",
+      destination: "0501111111",
+      purpose: "reminder_fire",
+      status: "unknown",
+      lastError: "fetch failed",
+    });
+
+    await fireDueReminders(new Date(DUE.getTime() + 60_000));
+
+    expect(sendWhatsAppButtons).toHaveBeenCalledTimes(1);
+    const fpKey = buildDeliveryLedgerKey({
+      sourceKey: buildReminderFireSourceKey({
+        reminderId: "mashov-1",
+        notifyFingerprint: FP_NEW,
+      }),
+      destination: "0501111111",
+      purpose: "reminder_fire",
+    });
+    expect(fpKey).not.toBe(legacyKey);
+    expect(ledger.get(fpKey)?.status).toBe("accepted");
+    expect(ledger.get(legacyKey)?.status).toBe("unknown");
+    expect(clocks[0]?.lastReportSha).toBe(FP_NEW);
+  });
+
+  it("2: same fingerprint replay after accepted does not Graph again", async () => {
+    await fireDueReminders(new Date(DUE.getTime() + 60_000));
+    expect(sendWhatsAppButtons).toHaveBeenCalledTimes(1);
+    expect(clocks[0]?.lastReportSha).toBe(FP_NEW);
+
+    clocks[0]!.sendStatus = "pending";
+    clocks[0]!.fireAt = DUE;
+    // Gate still sees change if we rewind SHA; keep FP_NEW as last to skip…
+    // Replay of the *same* notify identity: SHA already at FP_NEW → quiet skip.
+    // Force a send-path replay by clearing SHA while ledger already accepted for FP_NEW.
+    clocks[0]!.lastReportSha = FP_OLD;
+    sendWhatsAppButtons.mockClear();
+    await fireDueReminders(new Date(DUE.getTime() + 120_000));
+    expect(sendWhatsAppButtons).toHaveBeenCalledTimes(0);
+    expect(clocks[0]?.lastReportSha).toBe(FP_NEW);
+    expect(ledger.size).toBe(1);
+  });
+
+  it("3: unknown claim skip does not deliver and does not advance SHA", async () => {
+    const fpKey = buildDeliveryLedgerKey({
+      sourceKey: buildReminderFireSourceKey({
+        reminderId: "mashov-1",
+        notifyFingerprint: FP_NEW,
+      }),
+      destination: "0501111111",
+      purpose: "reminder_fire",
+    });
+    ledger.set(fpKey, {
+      id: "da-unknown-fp",
+      userId: USER,
+      ledgerKey: fpKey,
+      stepKey: "reminder_fire:0501111111",
+      destination: "0501111111",
+      purpose: "reminder_fire",
+      status: "unknown",
+      lastError: "timeout",
+    });
+
+    await fireDueReminders(new Date(DUE.getTime() + 60_000));
+    expect(sendWhatsAppButtons).toHaveBeenCalledTimes(0);
+    expect(clocks[0]?.lastReportSha).toBe(FP_OLD);
+    expect(reminderCreate).not.toHaveBeenCalled();
+  });
+
+  it("3b: sending claim skip does not deliver and does not advance SHA", async () => {
+    const fpKey = buildDeliveryLedgerKey({
+      sourceKey: buildReminderFireSourceKey({
+        reminderId: "mashov-1",
+        notifyFingerprint: FP_NEW,
+      }),
+      destination: "0501111111",
+      purpose: "reminder_fire",
+    });
+    ledger.set(fpKey, {
+      id: "da-sending-fp",
+      userId: USER,
+      ledgerKey: fpKey,
+      stepKey: "reminder_fire:0501111111",
+      destination: "0501111111",
+      purpose: "reminder_fire",
+      status: "sending",
+      lastError: null,
+    });
+
+    await fireDueReminders(new Date(DUE.getTime() + 60_000));
+    expect(sendWhatsAppButtons).toHaveBeenCalledTimes(0);
+    expect(clocks[0]?.lastReportSha).toBe(FP_OLD);
+  });
+
+  it("4: failed claim for same fingerprint can be retried", async () => {
+    const fpKey = buildDeliveryLedgerKey({
+      sourceKey: buildReminderFireSourceKey({
+        reminderId: "mashov-1",
+        notifyFingerprint: FP_NEW,
+      }),
+      destination: "0501111111",
+      purpose: "reminder_fire",
+    });
+    ledger.set(fpKey, {
+      id: "da-failed-fp",
+      userId: USER,
+      ledgerKey: fpKey,
+      stepKey: "reminder_fire:0501111111",
+      destination: "0501111111",
+      purpose: "reminder_fire",
+      status: "failed",
+      lastError: "graph_error",
+    });
+
+    await fireDueReminders(new Date(DUE.getTime() + 60_000));
+    expect(sendWhatsAppButtons).toHaveBeenCalledTimes(1);
+    expect(ledger.get(fpKey)?.status).toBe("accepted");
+    expect(clocks[0]?.lastReportSha).toBe(FP_NEW);
+  });
+
+  it("6: chat-only Mashov watch does not advance lastReportSha or succeed", async () => {
+    env.WHATSAPP_ACCESS_TOKEN = "";
+    chatConversationFindUnique.mockResolvedValue({
+      id: "conv-1",
+      openaiConversationId: null,
+    });
+
+    await fireDueReminders(new Date(DUE.getTime() + 60_000));
+    expect(sendWhatsAppButtons).not.toHaveBeenCalled();
+    expect(chatMessageCreate).toHaveBeenCalled();
+    expect(clocks[0]?.lastReportSha).toBe(FP_OLD);
+    expect(clocks[0]?.sendStatus).toBe("failed");
+    expect(clocks[0]?.status).toBe("active");
+    expect(ledger.size).toBe(0);
+  });
+
+  it("8: multi-dest SHA advances only when all destinations succeed", async () => {
+    clocks = [
+      mashovClock({
+        pingIds: [ACTOR, OTHER],
+        // Foreign co-share dest requires Class V auth marker (Stage 6).
+        highRiskAuthorizedAt: new Date("2026-11-01T00:00:00.000Z"),
+      }),
+    ];
+    wireReminderStore();
+    wireMashovFacts(FP_NEW);
+
+    sendWhatsAppButtons
+      .mockResolvedValueOnce("sent")
+      .mockResolvedValueOnce("failed");
+
+    await fireDueReminders(new Date(DUE.getTime() + 60_000));
+    expect(sendWhatsAppButtons).toHaveBeenCalledTimes(2);
+    expect(clocks[0]?.lastReportSha).toBe(FP_OLD);
+
+    // Retry: first dest already_accepted, second reclaims failed → both succeed.
+    clocks[0]!.sendStatus = "pending";
+    clocks[0]!.fireAt = DUE;
+    sendWhatsAppButtons.mockReset().mockResolvedValue("sent");
+    await fireDueReminders(new Date(DUE.getTime() + 180_000));
+    expect(sendWhatsAppButtons).toHaveBeenCalledTimes(1);
+    expect(clocks[0]?.lastReportSha).toBe(FP_NEW);
+  });
+});
+
+describe("Hybrid compatibility: chat channel vs WA/SHA success", () => {
+  beforeEach(() => {
+    env.NODE_ENV = "development";
+    env.WHATSAPP_ACCESS_TOKEN = "";
+    ledger.clear();
+    noticeClocks.length = 0;
+    clocks = [];
+    wireReminderStore();
+    loadComposeFacts.mockReset();
+    composeScheduledOutbound.mockReset().mockResolvedValue(null);
+    reminderFindFirst.mockResolvedValue(null);
+    reminderCreate.mockClear();
+    chatMessageCreate.mockReset().mockResolvedValue({
+      id: "msg-1",
+      speaker: "לוסי",
+      text: "ok",
+      createdAt: new Date(),
+    });
+    chatConversationFindUnique.mockResolvedValue({
+      id: "conv-1",
+      openaiConversationId: null,
+    });
+    sendWhatsAppButtons.mockReset().mockResolvedValue("sent");
+  });
+
+  it("ordinary non-fingerprint chat-only still counts as delivered", async () => {
+    clocks = [
+      clock({
+        id: "plain-chat-1",
+        composeAtFire: false,
+        composeCondition: null,
+        lastReportSha: null,
+        workerItemId: null,
+        repeat: "once",
+        recurrence: null,
+      }),
+    ];
+    wireReminderStore();
+    chatConversationFindUnique.mockResolvedValue({
+      id: "conv-1",
+      openaiConversationId: null,
+    });
+
+    await fireDueReminders(new Date(DUE.getTime() + 60_000));
+    expect(sendWhatsAppButtons).not.toHaveBeenCalled();
+    expect(chatMessageCreate).toHaveBeenCalled();
+    expect(clocks[0]?.sendStatus).toBe("sent");
+    expect(clocks[0]?.status).toBe("done");
+    expect(ledger.size).toBe(0);
+  });
+
+  it("ordinary watch_once chat-only still force-completes when no conditionShaAfterSend", async () => {
+    // market_price sets immediateSha but not shaAfterSend → requireWaForSuccess=false
+    clocks = [
+      clock({
+        id: "market-once-1",
+        composeAtFire: true,
+        composeSource: "market",
+        composePlace: "AAPL",
+        composeCondition: { type: "market_price", op: "lte", value: 100 },
+        lastReportSha: "market:above",
+        watchOnce: true,
+        workerItemId: null,
+        repeat: "once",
+        recurrence: null,
+      }),
+    ];
+    wireReminderStore();
+    chatConversationFindUnique.mockResolvedValue({
+      id: "conv-1",
+      openaiConversationId: null,
+    });
+    loadComposeFacts.mockResolvedValue({
+      kind: "market",
+      facts: "price=90",
+      factsLabel: "Market",
+      fixedBody: "AAPL ירד מתחת לסף",
+      eval: { marketPrice: 90 },
+    });
+
+    await fireDueReminders(new Date(DUE.getTime() + 60_000));
+    expect(sendWhatsAppButtons).not.toHaveBeenCalled();
+    expect(chatMessageCreate).toHaveBeenCalled();
+    expect(clocks[0]?.sendStatus).toBe("sent");
+    expect(clocks[0]?.status).toBe("done");
+    expect(ledger.size).toBe(0);
   });
 });
 
