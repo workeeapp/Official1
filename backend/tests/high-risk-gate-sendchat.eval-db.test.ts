@@ -283,6 +283,170 @@ describe("HighRiskActionGate strip-only (sendChatMessage, eval-db)", () => {
   );
 
   it(
+    "P-Out A: known partner + high_risk_consent.outbound applies (open job; no Graph)",
+    async () => {
+      expect(process.env.WORKEE_DISABLE_WHATSAPP_OUTBOUND).toBe("1");
+      account = await createHarnessAccount(SPEAKER, { partners: [PARTNER] });
+      const lucyId = await ensureLucy(account);
+      const amit = account.partners[0]!;
+      const deliveriesBefore = await prisma.deliveryAttempt.count({
+        where: { userId: account.userId },
+      });
+
+      setLlmClientForTests(
+        stubReply({
+          responses: [{ text: "שלחתי לעמית את ההודעה «לקנות חלב».", buttons: [] }],
+          metadata: {
+            high_risk_consent: { outbound: true },
+            messages: [
+              {
+                targets: [PARTNER],
+                text: "לקנות חלב",
+                expects_reply: true,
+                ask_summary: "לקנות חלב",
+              },
+            ],
+            lists: [],
+          },
+        }),
+      );
+
+      const result = await sendChatMessage({
+        userId: account.userId,
+        employeeId: account.employeeId,
+        digitalEmployeeId: lucyId,
+        message: "תשלחי לעמית לקנות חלב",
+      });
+
+      expect(result.reply).not.toMatch(/לא ביצעתי|אישור מפורש/);
+      const pending = await prisma.pendingHighRiskConfirm.findFirst({
+        where: {
+          userId: account.userId,
+          speakerEmployeeId: account.employeeId,
+        },
+        orderBy: { createdAt: "desc" },
+      });
+      expect(pending).toBeNull();
+
+      const openJobs = await prisma.employeeListItem.findMany({
+        where: {
+          deletedAt: null,
+          list: {
+            employeeId: lucyId,
+            listType: "tasks",
+            deletedAt: null,
+          },
+        },
+      });
+      const partnerJobs = openJobs.filter((row) => {
+        const data = (row.data ?? {}) as Record<string, unknown>;
+        const meta = data[JOB_META_KEY] as
+          | { kind?: string; subjectId?: string; askerId?: string }
+          | undefined;
+        return (
+          meta?.kind === "job" &&
+          meta.subjectId === amit.id &&
+          meta.askerId === account!.employeeId
+        );
+      });
+      expect(partnerJobs.length).toBeGreaterThanOrEqual(1);
+
+      // Harness: partner phone is null + WORKEE_DISABLE_WHATSAPP_OUTBOUND=1 —
+      // frictionless path must not create a Graph DeliveryAttempt.
+      expect(
+        await prisma.deliveryAttempt.count({
+          where: { userId: account.userId },
+        }),
+      ).toBe(deliveriesBefore);
+    },
+    60_000,
+  );
+
+  it(
+    "P-Out B: known partner without high_risk_consent → Class V; no job / DeliveryAttempt",
+    async () => {
+      expect(process.env.WORKEE_DISABLE_WHATSAPP_OUTBOUND).toBe("1");
+      account = await createHarnessAccount(SPEAKER, { partners: [PARTNER] });
+      const lucyId = await ensureLucy(account);
+      const amit = account.partners[0]!;
+      // stageHighRiskConfirm requires speaker phone (same as share Class V cases).
+      await prisma.employee.update({
+        where: { id: account.employeeId },
+        data: { phone: "972501000011" },
+      });
+      const deliveriesBefore = await prisma.deliveryAttempt.count({
+        where: { userId: account.userId },
+      });
+
+      setLlmClientForTests(
+        stubReply({
+          responses: [{ text: "שלחתי לעמית.", buttons: [] }],
+          metadata: {
+            messages: [
+              {
+                targets: [PARTNER],
+                text: "לקנות חלב",
+                expects_reply: true,
+                ask_summary: "לקנות חלב",
+              },
+            ],
+            lists: [],
+          },
+        }),
+      );
+
+      const result = await sendChatMessage({
+        userId: account.userId,
+        employeeId: account.employeeId,
+        digitalEmployeeId: lucyId,
+        message: "תשלחי לעמית לקנות חלב",
+      });
+
+      expect(result.reply).not.toMatch(/שלחתי לעמית/);
+      expect(result.reply).toMatch(/לא ביצעתי|אישור/);
+      const pending = await prisma.pendingHighRiskConfirm.findFirst({
+        where: {
+          userId: account.userId,
+          speakerEmployeeId: account.employeeId,
+        },
+        orderBy: { createdAt: "desc" },
+      });
+      expect(pending?.status).toBe("offered");
+      expect(pending?.confirmCommand.startsWith("hrc:ok:")).toBe(true);
+
+      const openJobs = await prisma.employeeListItem.findMany({
+        where: {
+          deletedAt: null,
+          list: {
+            employeeId: lucyId,
+            listType: "tasks",
+            deletedAt: null,
+          },
+        },
+      });
+      const partnerJobs = openJobs.filter((row) => {
+        const data = (row.data ?? {}) as Record<string, unknown>;
+        const meta = data[JOB_META_KEY] as
+          | { kind?: string; subjectId?: string; askerId?: string }
+          | undefined;
+        return (
+          meta?.kind === "job" &&
+          meta.subjectId === amit.id &&
+          meta.askerId === account!.employeeId
+        );
+      });
+      expect(partnerJobs).toHaveLength(0);
+
+      expect(
+        await prisma.deliveryAttempt.count({
+          where: { userId: account.userId },
+        }),
+      ).toBe(deliveriesBefore);
+    },
+    60_000,
+  );
+
+  it(
     "P-Mass Semantic Authority: model multi-id remove soft-deletes both rows (no Class V / no NL lexicon)",
     async () => {
       account = await createHarnessAccount(SPEAKER, { partners: [PARTNER] });
