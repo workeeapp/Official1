@@ -3,7 +3,7 @@
 **מטרת המסמך:** מקור האמת המרכזי לחזון המוצר, לעקרונות הארכיטקטורה, לתוכנית הפיתוח ולקריטריונים למוכנות לפיילוט.
 
 **מיקום קנוני:** `docs/LUCY_MASTER_ROADMAP.md`  
-**עדכון אחרון:** 2026-12-04 (**F5b cross-domain compensate COMMITTED local** — soft-delete eligible same-ACTION creates on later reminders/directory fail; retry → 1 shopping + 1 reminder; offline **6/6** · eval-db **4/4**; **not pushed**); Comprehensive Validation Gate **NOT COMPLETE**; Hapoel/UWM `18529c6` narrow-committed / not pushed; CP1–CP3 `c9dcd51`; Soft Try/Tip Share closed with limitations; EI fault T1–T6 accepted local; H1b Tip-Contract `6aadcb6` on origin; **WA-Templates-P0** deferred until cloud + template-capable WA account)  
+**עדכון אחרון:** 2026-12-05 (**Model-led Tips Stage A+B** on **Official1-live** `live/feat/reminder-recurrence` — committed **`3bd6874`**; offline **69/69**; **not pushed / not deployed**; Live DB tip row + Lucy prompt sync **outstanding**; tip-unit-only push **BLOCKED** — branch ahead with 12 prior commits + PIE/familiarity deps); **F5b cross-domain compensate COMMITTED local** — soft-delete eligible same-ACTION creates on later reminders/directory fail; retry → 1 shopping + 1 reminder; offline **6/6** · eval-db **4/4**; **not pushed**); Comprehensive Validation Gate **NOT COMPLETE**; Hapoel/UWM `18529c6` narrow-committed / not pushed; CP1–CP3 `c9dcd51`; Soft Try/Tip Share closed with limitations; EI fault T1–T6 accepted local; H1b Tip-Contract `6aadcb6` on origin; **WA-Templates-P0** deferred until cloud + template-capable WA account)
 **יעד:** Lucy תהיה מוכנה לפיילוט מבוקר עד סוף דצמבר 2026, עם שאיפה להגיע לגרסה ראשונה לפיילוט באמצע דצמבר ולהשאיר זמן לתיקונים.
 
 **סמכות:** מסמך זה גובר על מסמכי מוצר/תכנון ישנים יותר בכל מקרה של התנגשות (כולל היקף פיילוט, סדר שלבים, ועקרונות יוזמה/זיכרון/External Intelligence/Natural Intelligence / **Unified Personal Intelligence** / **Unified Personalized Interaction Intelligence** / **Bounded Intelligence Architecture**). מסמכים תחת `docs/product/` ו-`.cursor/plans/` נשארים כרקע היסטורי ותכנון ממוקד — לא מקור אמת מקביל.
@@ -793,7 +793,7 @@ Validation of Understand / Remember / ESD / EI / Act / Soft Try / Tips / PIE / B
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** System-Wide Audit **accepted as baseline**; controlled gap closure **one unit at a time**. **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** = **mandatory before Pilot** · status **NOT COMPLETE** (docs entry + review corrections — **do not** mark Pilot Ready; **do not** expand suites for this gate yet; Stage 6 **cannot override** an incomplete gate). **Hapoel/UWM incident fix** `18529c6` — **narrow-committed locally; not pushed** (offline **58/58** · eval-db **2/2** · Live **4/4**; Known Limitation: Regex-gate stale-single-summary — see `docs/ONGOING.md`). **CP1–CP3 gap-fix CLOSED** (`c9dcd51` — harness + four suite wirings committed; local Live CP evidence retained / not re-run; CP1 PARTIAL) — **separate** from EI fault. **EI fault-injection T1–T6** evidence **accepted** (local offline + eval-db stub-LLM; not committed) — see §7 «EI fault-injection T1–T6». Soft Try / Tip Share Live unit **closed with limitations** (owner-only familiarity `23c83f6` on HEAD; S1 PASS; S2 PASS; S3 `pass_model_avoided` — not Backend `soft_try_suppressed` Live proof; Soft Try settlement spies/Live scoring SoT committed `ca7a96c`/`ea48734`; S2 loss fingerprint offline test **uncommitted WIP**). H1b Tip-Contract `6aadcb6` + genuine-silence Live **closed**. A+B `b63991e` + Keep-Clock `0775a8a` + WA-Invite `9d66e15` + Orch `04c62b1` **on origin**. **Task–Reminder Synchronization Policy** locked. Product lock: **any** business WhatsApp outside open 24h window → Meta-approved **Template** (known **and** unknown/acquisition). **WA-Templates-P0 = mandatory before pilot** but **deferred** until cloud + template-capable WhatsApp business account. Planner / Tips-P0b = **NO-GO**. Do **not** start multiple gaps in parallel. **Deferred local WIP:** Soft Try stale-show · F1 DeliveryAttempt sourceKey · Prospect cold first-value.
+**שער פעיל:** System-Wide Audit **accepted as baseline**; controlled gap closure **one unit at a time**. **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** = **mandatory before Pilot** · status **NOT COMPLETE** (docs entry + review corrections — **do not** mark Pilot Ready; **do not** expand suites for this gate yet; Stage 6 **cannot override** an incomplete gate). **Hapoel/UWM incident fix** `18529c6` — **narrow-committed locally; not pushed** (offline **58/58** · eval-db **2/2** · Live **4/4**; Known Limitation: Regex-gate stale-single-summary — see `docs/ONGOING.md`). **CP1–CP3 gap-fix CLOSED** (`c9dcd51` — harness + four suite wirings committed; local Live CP evidence retained / not re-run; CP1 PARTIAL) — **separate** from EI fault. **EI fault-injection T1–T6** evidence **accepted** (local offline + eval-db stub-LLM; not committed) — see §7 «EI fault-injection T1–T6». Soft Try / Tip Share Live unit **closed with limitations** (owner-only familiarity `23c83f6` on HEAD; S1 PASS; S2 PASS; S3 `pass_model_avoided` — not Backend `soft_try_suppressed` Live proof; Soft Try settlement spies/Live scoring SoT committed `ca7a96c`/`ea48734`; S2 loss fingerprint offline test **uncommitted WIP**). H1b Tip-Contract `6aadcb6` + genuine-silence Live **closed**. **Model-led Tips Stage A+B** — **`3bd6874`** on **Official1-live** `live/feat/reminder-recurrence` (offline **69/69**); **not pushed / not deployed**; Live Tip DB + Lucy prompt sync **outstanding**; tip-unit-only push **BLOCKED** (12 prior commits + PIE/familiarity deps). A+B `b63991e` + Keep-Clock `0775a8a` + WA-Invite `9d66e15` + Orch `04c62b1` **on origin**. **Task–Reminder Synchronization Policy** locked. Product lock: **any** business WhatsApp outside open 24h window → Meta-approved **Template** (known **and** unknown/acquisition). **WA-Templates-P0 = mandatory before pilot** but **deferred** until cloud + template-capable WhatsApp business account. Planner / Tips-P0b = **NO-GO**. Do **not** start multiple gaps in parallel. **Deferred local WIP:** Soft Try stale-show · F1 DeliveryAttempt sourceKey · Prospect cold first-value.
 
 **הושלם:**
 
@@ -1250,6 +1250,28 @@ recordOpportunityOffered(tip:key) → TipProgress if created
 
 **סטטוס:** Engine + Tip-Contract `6aadcb6` **on origin**; genuine-silence Live **closed this closure**.
 
+### Model-led Tips Stage A+B — Live Semantic Port (**COMMITTED local `3bd6874`**, 2026-12-05 — **not pushed**)
+
+**משימה:** פורט סמנטי ליחידת H1b silence על **Official1-live** `live/feat/reminder-recurrence` — Engine Gate (Stage A) + AVAILABLE_TIPS/LLM.config (Stage B) + קטלוג `shopping_mid_qty` (A+B). אין מנגנון רמות/פרופיל חדש.
+
+**Product locks:**
+- המודל הוא **הבוחר היחיד** לטיפים; **אין** auto-pick של Action tips מ־`appliedOps` ואין auto-pick ל־`web_lookup_followup` בלי model key.
+- `AVAILABLE_TIPS` כולל גם `action` tips, עם סינון **TipProgress / cooldown / unlock / Capability familiarity** הקיים.
+- `shopping_mid_qty`: `tier: "basic"`; text `רוצה לציין גם כמות ל«{item_label}»?` (גילוי כמויות למשתמש שלא מכיר — לא חובה אחרי כל add).
+- Silence תקינה; לא יעד בפני עצמו. אין חובת טיפ כמות רק כי לא צוינה כמות.
+
+**Commit:** `3bd6874c6b46a8446abcfd18dc2ff9ae6a069aa1` — 7 files only (`tips.service.ts`, `tip-catalog.ts`, `LLM.config.json`, `tips.test.ts`, + three offline suites).
+
+**Evidence (offline only):** **69/69 PASS** — `h1b-engine-gate` 5 · `h1b-stage-b-available-tips` 6 · `shopping-mid-qty-catalog` 8 · `tips.test` 28 · `capability-catalog` 22.
+
+**Not done / blockers:**
+- **Not pushed** to `origin/live/feat/reminder-recurrence` (Push Scope: branch **ahead 13**; tip-unit-only push **BLOCKED** — 12 prior commits outside tip unit).
+- **Transfer** of `3bd6874` alone onto remote tip **BLOCKED** (needs PIE/familiarity preimage, esp. `4027e78`).
+- **Not deployed**; **Live Tip DB row** for `shopping_mid_qty` still old text until separate update/reseed (`ensureDefaultTips` does not overwrite).
+- **Lucy `Employees.instructions` sync** from `LLM.config` **not** run.
+- No Live smoke this unit. Pre-existing `tip-catalog-general.offline.test.ts` failures unrelated (not fixed).
+
+**Do not reopen** H1b Tip-Contract / genuine-silence / Tips-P0b engine picker without new evidence. Next ops (separate approvals): tip-unit push strategy · Live DB tip update · prompt sync · optional Live smoke.
 ### UPI Resume Gate — Next-unit selection (CLOSED read-only, 2026-11-28)
 
 **משימה:** אחרי Soft Try SoT — יחידה הבאה תחת UPI; reassessment Tips-P0b.

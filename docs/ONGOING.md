@@ -3,7 +3,7 @@
 **Role:** Short execution mirror of `docs/LUCY_MASTER_ROADMAP.md` §7.  
 **Update rule:** §6.2 — sync on every completed work unit.
 
-**Last synced:** 2026-12-04 — **P2 Places + Weather Live PASS 3/3** (W-select / P-select / W-vs-P; CP1–CP3 captured; CP1 remains **PARTIAL**; report `.tmp-ei-p2-places-weather-live.json`). **EI-Freshness-P0c** already **committed** `48c2101` (Weather+Market Live; Flights Live deferred — not failed). Gate still **NOT COMPLETE**. Master Roadmap sequence **unchanged**. Soft Try stale-show / F1 / Prospect still deferred WIP.
+**Last synced:** 2026-12-05 — **Model-led Tips Stage A+B** docs closure for Official1-live commit **`3bd6874`** (offline **69/69**; **not pushed / not deployed**; Live DB tip + Lucy prompt sync outstanding; tip-unit push **BLOCKED**). Prior: **P2** `ae8d461`; **P0c** `48c2101`; gate still **NOT COMPLETE**. Soft Try stale-show / F1 / Prospect still deferred WIP.
 
 ---
 
@@ -13,16 +13,16 @@
 |-------|--------|
 | **Branch** | `feat/reminder-recurrence` (**ahead of origin**; includes `c9dcd51` + `18529c6` + `48c2101`) |
 | **Latest completed milestone (on origin)** | **H1b Tip-Contract** `6aadcb6`; Keep-Clock `0775a8a`; A+B `b63991e`; WA-Invite `9d66e15`; Orch `04c62b1` |
-| **Latest local (not pushed)** | **P2 Places+Weather** suite (this commit); **P0c** `48c2101`; **Hapoel/UWM** `18529c6`; CP1–CP3 gap-fix `c9dcd51`; Soft Try owner-only `23c83f6` |
+| **Latest local (not pushed)** | **Official1-live Tips A+B** `3bd6874`; **P2 Places+Weather** suite; **P0c** `48c2101`; **Hapoel/UWM** `18529c6`; CP1–CP3 gap-fix `c9dcd51`; Soft Try owner-only `23c83f6` |
 | **Audit** | Unified System-Wide Audit **accepted as baseline** (report reviewed); gap closure started |
 | **Pilot release gate** | **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** — **NOT COMPLETE**. Suite PASS ≠ Pilot Ready. Stage 6 **cannot override** incomplete Gate |
-| **This work unit (local)** | **P2 Places + Weather Live** — domain-selection **3/3 PASS**; CP1–CP3; limitations below |
+| **This work unit** | **Docs closure — Model-led Tips Stage A+B** (`3bd6874` on Official1-live); offline **69/69**; push/deploy/DB/prompt sync **not** done |
 | **CP1–CP3** | **CLOSED** — harness `a4a4a25` + soft-try `ea48734` + shopping/g2/ei-p0 `c9dcd51`; CP1 remains **PARTIAL**; P2 artifacts `.tmp-ei-p2-pw-cp-*` retained locally |
 | **Additional closed local evidence** | **EI fault-injection T1–T6** (local; not committed); **F5b** `2319e15`; **P0c** `48c2101`; **Hapoel** `18529c6` |
 | **Soft Try S2 observability WIP (uncommitted)** | Offline S2 loss **fingerprint** case in `soft-try-settlement-observability.offline.test.ts` only — spies/Live scoring SoT already `ca7a96c` / `ea48734` |
 | **Deferred local WIP (not this unit)** | Soft Try stale-show; F1 reminder DeliveryAttempt sourceKey; Prospect cold first-value brief; prior uncommitted docs/WIP |
 | **Active gate** | Controlled gap closure (one unit at a time). Comprehensive Validation gate **documented / NOT COMPLETE**. Soft Try Share theme **not** fully closed. **WA-Templates-P0** deferred (cloud + template-capable WA account) |
-| **Single next action** | **P3 Memory contrastive** — or optional Act non-reg Live / Flights P0c Live — awaiting approval. **Do not** start full EI-Pilot / Templates / Soft Try stale-show without new approval |
+| **Single next action** | Approve docs commit (Tips A+B closure) — then tip-unit push strategy / Live Tip DB update / Lucy prompt sync / optional Live smoke (separate approvals). Else **P3 Memory contrastive** — or optional Act non-reg Live / Flights P0c Live. Soft Try/Hybrid WIP deferred. **Do not** tip-only-push Live branch (blocked). **Do not** start full EI-Pilot / Templates / Soft Try stale-show without new approval |
 
 ---
 
@@ -162,6 +162,21 @@
 
 ---
 
+
+## Model-led Tips Stage A+B — COMMITTED `3bd6874` (Official1-live; not pushed)
+
+**Status:** Implementation + offline evidence **complete** on **Official1-live** `live/feat/reminder-recurrence` as **`3bd6874`** (2026-12-05). **Not pushed / not deployed.** Docs closure recorded here (Official1 `feat/reminder-recurrence`).
+
+**What:**
+- Stage A — engine: Action tips require model key; no complementary / `web_lookup_followup` auto-pick.
+- Stage B — `AVAILABLE_TIPS` lists `action` + familiarity preamble; `LLM.config` §5 model-led.
+- Catalog — `shopping_mid_qty` → `tier: "basic"`; text `רוצה לציין גם כמות ל«{item_label}»?`.
+
+**Evidence:** Offline **69/69** (engine-gate · stage-b · qty-catalog · tips.test · capability-catalog).
+
+**Blocked / outstanding:** tip-unit-only push **BLOCKED** (Live branch ahead **13**, 12 prior unrelated commits; transfer of `3bd6874` alone onto remote tip **BLOCKED** without PIE/familiarity preimage). Live Tip DB row + Lucy prompt sync **not** updated. No Live smoke this unit.
+
+**Not claimed:** Deploy; origin sync of tip unit alone; tip-catalog-general offline fix.
 ## Deferred local WIP (explicit — not this closure)
 
 | Unit | Status |
