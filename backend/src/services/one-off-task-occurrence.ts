@@ -17,13 +17,6 @@ import {
 import { itemRecurrence } from "./list-recurrence.js";
 import { ymdFromTaskValue } from "./overdue-tasks.js";
 
-/**
- * Generic move/reschedule cues (Hebrew product language). Not domain-specific.
- * Also accepts bare «לעדכן» / «עדכן» after an ASK (new vs update).
- */
-const EXPLICIT_ONE_OFF_MOVE_RE =
-  /(?:לעדכן|תזיז|תזיזי|תזיזו|תעדכן|תעדכני|תעדכנו|תשנ[היו]\s+את\s+(?:המועד|התאריך)|הזיז[יו]?|תדח[היו]|תעביר[יו]?|תעבירי|reschedule|\bmove\b)/iu;
-
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -108,18 +101,11 @@ export function taskDueHasPassed(data: unknown, now = new Date()): boolean {
 }
 
 /**
- * True when the speaker message clearly asks to move/reschedule an existing
- * occurrence (vs stating a new dated chore with a reused title).
+ * @deprecated NL move cues removed — use lists.update move_occurrence:true.
+ * Always false so callers that still pass speaker text cannot gate on wording.
  */
-export function messageSignalsExplicitOneOffMove(message: string): boolean {
-  const text = message.trim();
-  if (!text) {
-    return false;
-  }
-  if (/^(?:לעדכן|עדכן)$/u.test(text)) {
-    return true;
-  }
-  return EXPLICIT_ONE_OFF_MOVE_RE.test(text);
+export function messageSignalsExplicitOneOffMove(_message: string): boolean {
+  return false;
 }
 
 /**

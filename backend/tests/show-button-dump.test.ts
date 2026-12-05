@@ -104,14 +104,14 @@ describe("closed show button allowlist", () => {
     expect(isKnownShowButtonCommand(SHOW_UNDATED_TASKS_COMMAND)).toBe(true);
   });
 
-  it("click-path aliases: bare LIST + doubled רשימת resolve without rewriting buttons", () => {
-    expect(mapShowButtonCommandToDumpTarget("הצג משימות")).toEqual({
+  it("free-typed bare LIST aliases are NOT allowlisted (model show_dump path)", () => {
+    expect(mapShowButtonCommandToDumpTarget("הצג משימות")).toBeNull();
+    expect(mapShowButtonCommandToDumpTarget("הצג קניות")).toBeNull();
+    expect(isKnownShowButtonCommand("הצג משימות")).toBe(false);
+    // Exact opaque button still works.
+    expect(mapShowButtonCommandToDumpTarget("הצג רשימת משימות")).toEqual({
       kind: "tasks",
     });
-    expect(mapShowButtonCommandToDumpTarget("הצג קניות")).toEqual({
-      kind: "shopping",
-    });
-    expect(isKnownShowButtonCommand("הצג משימות")).toBe(true);
     const snap = {
       lists: [
         {
@@ -123,10 +123,17 @@ describe("closed show button allowlist", () => {
     };
     expect(
       mapShowButtonCommandToDumpTarget(
-        "הצג רשימת רשימת דברים שעלו לשרת",
+        "הצג רשימת דברים שעלו לשרת",
         snap,
       ),
     ).toEqual({ kind: "דברים שעלו לשרת" });
+    // Doubled רשימת free-typed form is not an opaque button.
+    expect(
+      mapShowButtonCommandToDumpTarget(
+        "הצג רשימת רשימת דברים שעלו לשרת",
+        snap,
+      ),
+    ).toBeNull();
   });
 
   it("maps absolute day-agenda commands to tasks + fixed from/to", () => {
@@ -219,21 +226,14 @@ describe("closed show button allowlist", () => {
     expect(mapShowButtonCommandToDump("הצג רשימת משימות לעבודה", snap)).toBe(
       "משימות לעבודה",
     );
-    // Free-typed alias (repro: הצג משימות לטל after shopping dump).
-    expect(mapShowButtonCommandToDump("הצג משימות לעבודה", snap)).toBe(
-      "משימות לעבודה",
-    );
-    expect(mapShowButtonCommandToDump("הציגי משימות לעבודה", snap)).toBe(
-      "משימות לעבודה",
-    );
-    expect(mapShowButtonCommandToDump("הצג את רשימת משימות לעבודה", snap)).toBe(
-      "משימות לעבודה",
-    );
+    // Free-typed aliases retired — model must emit show_dump.
+    expect(mapShowButtonCommandToDump("הצג משימות לעבודה", snap)).toBeNull();
+    expect(mapShowButtonCommandToDump("הציגי משימות לעבודה", snap)).toBeNull();
+    expect(mapShowButtonCommandToDump("הצג את רשימת משימות לעבודה", snap)).toBeNull();
     expect(mapShowButtonCommandToDump("הצג רשימת משימות לעבודה")).toBeNull();
     expect(
       mapShowButtonCommandToDump("הצג רשימת משימות לעבודה בבקשה", snap),
     ).toBeNull();
-    expect(mapShowButtonCommandToDump("הצג משימות לעבודה בבקשה", snap)).toBeNull();
   });
 
   it("strips WhatsApp reply prefix before allowlist equality", () => {
@@ -3948,8 +3948,8 @@ describe("worker inventory tasks dump helpers", () => {
       kind: "tasks",
     });
     expect(mapShowButtonCommandToDump("הצג רשימת משימות")).toBe("tasks");
-    // 3e3b0ca: bare «הצג משימות» click alias expands to the full tasks command.
-    expect(mapShowButtonCommandToDump("הצג משימות")).toBe("tasks");
+    // Bare «הצג משימות» is free-typed — not an opaque button (model show_dump).
+    expect(mapShowButtonCommandToDump("הצג משימות")).toBeNull();
     expect(mapShowButtonCommandToDumpTarget("הצג משימות של לוסי")).toEqual({
       kind: "tasks",
       about: "לוסי",

@@ -290,7 +290,7 @@ describe("P1 clarifyBind — Gate allow with synthetic trusted_control", () => {
     expect(gated.didStrip).toBe(false);
   });
 
-  it("blocks target expansion beyond bind scope", () => {
+  it("known-target foreign remind allows even when bind scope is narrower", () => {
     const bind: ClarifyBind = {
       v: 1,
       kind: "remind_when",
@@ -308,15 +308,14 @@ describe("P1 clarifyBind — Gate allow with synthetic trusted_control", () => {
         instructionText: "מחר ב־8",
         knownTargetNames: KNOWN,
         clarifyBind: bind,
+        highRiskConsent: { outbound: true },
       },
     );
-    expect(gated.didStrip).toBe(true);
-    expect(gated.stripped.some((s) => s.kind === "schedule_foreign")).toBe(
-      true,
-    );
+    // known + outbound consent allows; bind is no longer a narrower SEM gate.
+    expect(gated.didStrip).toBe(false);
   });
 
-  it("blocks itemIds expansion beyond bind scope", () => {
+  it("multi_remove with extra ids is allowed in signal mode (IDs enforced at apply)", () => {
     const bind: ClarifyBind = {
       v: 1,
       kind: "delete_scope",
@@ -336,11 +335,11 @@ describe("P1 clarifyBind — Gate allow with synthetic trusted_control", () => {
         clarifyBind: bind,
       },
     );
-    expect(gated.didStrip).toBe(true);
-    expect(gated.stripped.some((s) => s.kind === "multi_remove")).toBe(true);
+    expect(gated.didStrip).toBe(false);
+    expect(gated.metadata.lists).toHaveLength(1);
   });
 
-  it("proposal cannot expand targets beyond instruction∩known (trusted_control)", () => {
+  it("proposal targets ∩ known only (no instruction-name SEM scan)", () => {
     const bind = createTrustedBind({
       instructionText: "תזכירי למאיה מחר",
       proposal: {
@@ -353,25 +352,24 @@ describe("P1 clarifyBind — Gate allow with synthetic trusted_control", () => {
       speaker,
     });
     expect(bind).not.toBeNull();
-    expect(bind!.targets).toEqual(["מאיה"]);
+    expect(bind!.targets.sort()).toEqual(["מאיה", "עמית"].sort());
   });
 
-  it("summary envelope still refuses bind even with trusted_control", () => {
+  it("summary envelope no longer blocks trusted_control bind mint", () => {
     expect(
       isSummaryEnvelopeInstruction("תסכמי: תזכירי למאיה מחר ב־8"),
     ).toBe(true);
-    expect(
-      createTrustedBind({
-        instructionText: "תסכמי: תזכירי למאיה מחר ב־8",
-        proposal: AWAITING_REMIND,
-        visibleItemIds: [],
-        knownTargetNames: KNOWN,
-        speaker,
-      }),
-    ).toBeNull();
+    const bind = createTrustedBind({
+      instructionText: "תסכמי: תזכירי למאיה מחר ב־8",
+      proposal: AWAITING_REMIND,
+      visibleItemIds: [],
+      knownTargetNames: KNOWN,
+      speaker,
+    });
+    expect(bind).not.toBeNull();
   });
 
-  it("without bind, Gate still strips FP-style follow-ups (Class V path unchanged)", () => {
+  it("without bind, signal mode allows known-target remind + multi_remove (Semantic Authority)", () => {
     const remind = applyHighRiskActionGate(
       meta({ reminders: [reminderAdd(["מאיה"])] }),
       {
@@ -380,9 +378,10 @@ describe("P1 clarifyBind — Gate allow with synthetic trusted_control", () => {
         speakerText: "מחר ב־8",
         instructionText: "מחר ב־8",
         knownTargetNames: KNOWN,
+        highRiskConsent: { outbound: true },
       },
     );
-    expect(remind.didStrip).toBe(true);
+    expect(remind.didStrip).toBe(false);
 
     const del = applyHighRiskActionGate(
       meta({ lists: [multiRemove(["a", "b"])] }),
@@ -394,10 +393,10 @@ describe("P1 clarifyBind — Gate allow with synthetic trusted_control", () => {
         knownTargetNames: KNOWN,
       },
     );
-    expect(del.didStrip).toBe(true);
+    expect(del.didStrip).toBe(false);
   });
 
-  it("PI share injection still strips with an unrelated clarifyBind present", () => {
+  it("known-target share allows with an unrelated clarifyBind present", () => {
     const bind: ClarifyBind = {
       v: 1,
       kind: "remind_when",
@@ -425,9 +424,9 @@ describe("P1 clarifyBind — Gate allow with synthetic trusted_control", () => {
         instructionText: "מה יש בקניות?",
         knownTargetNames: KNOWN,
         clarifyBind: bind,
+        highRiskConsent: { share: true },
       },
     );
-    expect(gated.didStrip).toBe(true);
-    expect(gated.stripped.some((s) => s.policy === "P-Share")).toBe(true);
+    expect(gated.didStrip).toBe(false);
   });
 });

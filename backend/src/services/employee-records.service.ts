@@ -238,6 +238,8 @@ const CUSTOM_ITEM_META_KEYS = new Set([
   "reminds",
   "keep_reminder_time",
   "keepReminderTime",
+  "move_occurrence",
+  "moveOccurrence",
 ]);
 
 /** Read urgency from an ACTION item; undefined when the model omitted it. */

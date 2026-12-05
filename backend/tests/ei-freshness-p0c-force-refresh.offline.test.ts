@@ -237,9 +237,9 @@ beforeEach(() => {
   store.clear();
 });
 
-describe("detectForceRefreshIntent (chat cue)", () => {
-  it("matches Hebrew re-check phrases used by chat.service", () => {
-    expect(detectForceRefreshIntent("תבדקי מחדש את מזג האוויר")).toBe(true);
+describe("detectForceRefreshIntent (retired NL cue)", () => {
+  it("always false — model emits force_refresh on live ACTION", () => {
+    expect(detectForceRefreshIntent("תבדקי מחדש את מזג האוויר")).toBe(false);
     expect(detectForceRefreshIntent("מה מזג האוויר בתל אביב")).toBe(false);
   });
 });

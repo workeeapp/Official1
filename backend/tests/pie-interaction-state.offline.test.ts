@@ -37,17 +37,18 @@ describe("PIE-2 interaction state helpers", () => {
   });
 
   it("detects scoped suppress without treating it as global Quiet wording alone", () => {
-    expect(isExplicitScopedSuppressUtterance("אל תציעי לי את זה")).toBe(true);
+    // NL scoped suppress retired — model emits opportunity.decline_kind.
+    expect(isExplicitScopedSuppressUtterance("אל תציעי לי את זה")).toBe(false);
     expect(isExplicitScopedSuppressUtterance("אל תציעי את ההצעה הזאת")).toBe(
-      true,
+      false,
     );
     expect(isExplicitScopedSuppressUtterance("תפסיקי להציע")).toBe(false);
     expect(isExplicitScopedSuppressUtterance("תוסיפי חלב")).toBe(false);
   });
 
   it("detects lift of scoped suppress", () => {
-    expect(isLiftScopedSuppressUtterance("אפשר להציע שוב")).toBe(true);
-    expect(isLiftScopedSuppressUtterance("תציעי שוב")).toBe(true);
+    expect(isLiftScopedSuppressUtterance("אפשר להציע שוב")).toBe(false);
+    expect(isLiftScopedSuppressUtterance("תציעי שוב")).toBe(false);
     expect(isLiftScopedSuppressUtterance("אל תציעי לי את זה")).toBe(false);
   });
 });

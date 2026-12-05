@@ -313,38 +313,9 @@ export function mapAbsoluteDayAgendaCommandToDumpTarget(
 }
 
 /**
- * Click-path aliases only — expand bare «הצג משימות» / strip doubled «רשימת»
- * for allowlist match. Never used to rewrite a stored model button after Apply.
+ * Opaque button / item-nav only — no free-typed show aliases.
+ * Free-form «הצג משימות» / «הציגי רשימת X» goes to the model (show_dump ACTION).
  */
-function expandShowNavClickAliases(command: string): string[] {
-  const trimmed = command.trim().replace(/\s+/gu, " ");
-  if (!trimmed) {
-    return [];
-  }
-  const out = [trimmed];
-  if (trimmed === "הצג משימות") {
-    out.push(showListButtonCommand("tasks"));
-  } else if (trimmed === "הצג קניות") {
-    out.push(showListButtonCommand("shopping"));
-  } else if (trimmed === "הצג אנשי קשר") {
-    out.push(showListButtonCommand("contacts"));
-  }
-  const listMatch = trimmed.match(
-    /^(הצג רשימת) (.+?)( משותפות עם .+| באחריות .+)?$/u,
-  );
-  if (listMatch) {
-    const name = (listMatch[2] ?? "").replace(/^(?:רשימת\s+)+/u, "").trim();
-    const suffix = listMatch[3] ?? "";
-    if (name) {
-      const canonical = `${listMatch[1]} ${name}${suffix}`;
-      if (canonical !== trimmed) {
-        out.push(canonical);
-      }
-    }
-  }
-  return out;
-}
-
 export function mapShowButtonCommandToDumpTarget(
   text: string,
   snapshot?: Pick<EmployeeRecordSnapshot, "lists"> | null,
@@ -353,17 +324,11 @@ export function mapShowButtonCommandToDumpTarget(
   if (itemNav) {
     return itemNav;
   }
-  const candidates = expandShowNavClickAliases(text);
-  if (candidates.length === 0) {
+  const trimmed = text.trim().replace(/\s+/gu, " ");
+  if (!trimmed) {
     return null;
   }
-  for (const trimmed of candidates) {
-    const hit = mapShowButtonCommandToDumpTargetExact(trimmed, snapshot);
-    if (hit) {
-      return hit;
-    }
-  }
-  return null;
+  return mapShowButtonCommandToDumpTargetExact(trimmed, snapshot);
 }
 
 function mapShowButtonCommandToDumpTargetExact(
@@ -500,8 +465,7 @@ function mapShowButtonCommandToDumpTargetExact(
       }
       continue;
     }
-    // Exact button command OR free-typed aliases («הצג משימות לטל»).
-    // Aliases keep LAST_NUMBERED_DUMP in sync — model-written inventory does not.
+    // Exact opaque button command only (showListButtonCommand) — no free aliases.
     if (
       matchesCustomListShowCommand(trimmed, listName) &&
       listName.length > bestCustomLen
@@ -514,8 +478,7 @@ function mapShowButtonCommandToDumpTargetExact(
 }
 
 /**
- * Opaque button «הצג רשימת X» plus free-typed show aliases for the same custom
- * list (exact equality only — never fuzzy / partial).
+ * Opaque button «הצג רשימת X» exact equality only — never free-typed aliases.
  */
 export function matchesCustomListShowCommand(
   text: string,
@@ -526,14 +489,7 @@ export function matchesCustomListShowCommand(
   if (!trimmed || !name) {
     return false;
   }
-  return (
-    trimmed === showListButtonCommand(name) ||
-    trimmed === `הצג ${name}` ||
-    trimmed === `הציגי ${name}` ||
-    trimmed === `הצג את רשימת ${name}` ||
-    trimmed === `הציגי את רשימת ${name}` ||
-    trimmed === `הציגי רשימת ${name}`
-  );
+  return trimmed === showListButtonCommand(name);
 }
 
 function actionItemIdFromRaw(raw: unknown): string {

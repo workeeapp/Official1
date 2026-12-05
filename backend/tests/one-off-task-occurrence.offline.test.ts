@@ -111,13 +111,13 @@ describe("one-off task occurrence identity (engine)", () => {
     ).toBe(false);
   });
 
-  it("detects explicit move cues vs bare dated restatement", () => {
+  it("NL move cues are retired — only lists.update move_occurrence:true counts", () => {
     expect(messageSignalsExplicitOneOffMove("תזיזי את המשימה למחר ב־11:00")).toBe(
-      true,
+      false,
     );
-    expect(messageSignalsExplicitOneOffMove("תעדכני את המועד ל־17.2")).toBe(true);
-    expect(messageSignalsExplicitOneOffMove("לעדכן")).toBe(true);
-    expect(messageSignalsExplicitOneOffMove("כן, לעדכן את הקיים")).toBe(true);
+    expect(messageSignalsExplicitOneOffMove("תעדכני את המועד ל־17.2")).toBe(false);
+    expect(messageSignalsExplicitOneOffMove("לעדכן")).toBe(false);
+    expect(messageSignalsExplicitOneOffMove("כן, לעדכן את הקיים")).toBe(false);
     expect(
       messageSignalsExplicitOneOffMove("17.2 שעה 1330 משימה לדוגמה"),
     ).toBe(false);

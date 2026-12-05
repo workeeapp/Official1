@@ -2,10 +2,17 @@
  * M1–M3 HighRiskActionGate — strip high-risk ACTION shapes before CORE side effects.
  * Does not change ACTION semantics; only removes ops that need Class V (PendingConfirm).
  *
+ * Model is sole semantic authority: Gate does NOT interpret speaker wording
+ * (no intent lexicon / phrase allow). Deterministic ENF only — known targets,
+ * structured high_risk_consent flags, self vs foreign, Lucy-internal collab,
+ * authorized snapshot, strict mode.
+ *
  * HIGH_RISK_P_OUT_MODE:
- * - signal (default): allow frictionless P-Out / P-Share when targets are known
- *   AND speaker text has an explicit intent lexicon / button command.
- * - strict: strip all non-self outbound/share (always Class V).
+ * - signal (default): allow P-Out / P-Share when structured ACTION has
+ *   known non-self targets AND metadata.high_risk_consent.outbound|share===true
+ *   (THIS-turn model flag only; IDs validated at apply). P-Mass / directory-phone
+ *   remain signal-mode structured ACTION (no NL lexicon).
+ * - strict: strip all non-self outbound/share/mass (always Class V).
  */
 import {
   emptyLlmMetadata,
@@ -17,6 +24,7 @@ import {
   type LlmListAction,
   type LlmListOp,
   type LlmListType,
+  type LlmHighRiskConsent,
   type LlmMessageAction,
   type LlmMetadata,
   type LlmReminderAction,
@@ -32,7 +40,6 @@ import type { ResultIntentMiss } from "./apply-result.js";
 import {
   clarifyBindAllowsMultiRemove,
   clarifyBindAllowsReminder,
-  isSummaryEnvelopeInstruction,
   type ClarifyBind,
 } from "./clarify-bind.service.js";
 import { splitItemRemind } from "./reminder-soft-link.js";
@@ -93,12 +100,15 @@ export type HighRiskGateContext = {
   /** Raw speaker utterance this turn (for signal + grounding). */
   speakerText?: string;
   /**
-   * P2a EIS channel: text proven as user instruction for allow-signals.
-   * When set, outbound/share/mass intent regexes use this instead of speakerText.
-   * Shared contact/location cards and forwarded bodies must not appear here.
-   * When omitted, falls back to speakerText (tests / legacy callers).
+   * P2a EIS channel (legacy): retained for callers/tests. Gate allow no longer
+   * reads speaker wording for consent — high_risk_consent + known-target only.
    */
   instructionText?: string;
+  /**
+   * Optional override for tests. Production reads metadata.highRiskConsent
+   * inside applyHighRiskActionGate (THIS-turn ACTION only).
+   */
+  highRiskConsent?: LlmHighRiskConsent | null;
   /**
    * P1(O1): server-validated clarify bind from the prior assistant turn.
    * Narrows allow for remind_when / delete_scope only; not Class V.
@@ -140,37 +150,18 @@ export const HIGH_RISK_NEEDS_CONFIRM =
   "רגע לפני שאמשיך — הפעולה הזו צריכה אישור מפורש ממך.";
 
 /**
- * Explicit outbound / remind / share intent in the speaker channel.
- * F22: no substring שלח/ask/קצ — שלחתי / please ask / task must not allow.
- * Whole-token שלח (male imperative) still allows «שלח למיכל».
+ * @deprecated Semantic intent lexicons removed — model is sole semantic authority.
+ * Kept as always-failing stubs so older imports/tests compile; do not use for Gate.
  */
-export const OUTBOUND_INTENT_RE =
-  /תגידי|תגיד|תשלחי|תשלח|תשלחו|שלחי|(?<![\u0590-\u05FFa-zA-Z])שלח(?![\u0590-\u05FFa-zA-Z])|תמסרי|תמסור|תעדכני|תעדכן|תשאלי|תשאל|תזכירי|תזכיר|תשתפי|תשתף|תקצי|תקצה|תעבירי|תעביר|\btell\b|\bsend\b|\bremind\b|\bshare\b|\bask\s+(?:him|her|them|to)\b/i;
-
-/**
- * Explicit share / assign intent (P-Share allow in signal mode).
- * F22: no bare קצ; bare שתף/שתפי only as whole tokens (not משתף / אשתף).
- */
-export const SHARE_INTENT_RE =
-  /תשתפי|תשתף|(?<![\u0590-\u05FFa-zA-Z])(?:שתפי|שתף)(?![\u0590-\u05FFa-zA-Z])|תקצי|תקצה|תעבירי|תעביר|באחריות|\bshare\b|\bassign\b/i;
-
-/** Explicit unshare intent. */
-export const UNSHARE_INTENT_RE =
-  /תורידי שיתוף|תוריד שיתוף|הסירי שיתוף|הסר שיתוף|בטלי שיתוף|בטל שיתוף|unshare\b/i;
-
-/**
- * Explicit mass-delete / bulk-remove intent (P-Mass allow in signal mode).
- * F22: no bare תמחקי/תמחק (matches תמחקתי); keep list/all scopes.
- */
-export const MASS_INTENT_RE =
-  /תמחקי את רשימת|תמחק את רשימת|תמחקי הכל|תמחק הכל|תמחקי את כל|תמחק את כל|תסירי את כל|תסיר את כל|תמחקי את כולם|תמחק את כולם|תמחקי את שני|תמחק את שני|delete[_\s-]?list|clear all|remove all/i;
-
-/**
- * F2: explicit contact phone add/update intent (not a bare «אנשי קשר» query).
- * Require save/update verbs near phone-book / number language.
- */
-export const DIRECTORY_PHONE_INTENT_RE =
-  /(?:תוסיפ[יי]?|תוסיף|הוסיפ[יי]?|תעדכנ[יי]?|תעדכן|שמרי|שמור|update|add|save).{0,48}(?:מספר|טלפון|אנשי\s*קשר|contact|phone)|(?:מספר|טלפון|אנשי\s*קשר|contact|phone).{0,48}(?:תוסיפ[יי]?|תוסיף|הוסיפ[יי]?|תעדכנ[יי]?|תעדכן|שמרי|שמור|update|add|save)/i;
+export const OUTBOUND_INTENT_RE = /(?!)/;
+/** @deprecated See OUTBOUND_INTENT_RE. */
+export const SHARE_INTENT_RE = /(?!)/;
+/** @deprecated See OUTBOUND_INTENT_RE. */
+export const UNSHARE_INTENT_RE = /(?!)/;
+/** @deprecated See OUTBOUND_INTENT_RE. */
+export const MASS_INTENT_RE = /(?!)/;
+/** @deprecated See OUTBOUND_INTENT_RE. */
+export const DIRECTORY_PHONE_INTENT_RE = /(?!)/;
 
 const SELF_PING_TOKENS = new Set(
   ["self", "me", "myself", "לי", "לעצמי", "עצמי", "אותי"].map((s) =>
@@ -204,89 +195,59 @@ export function resolveGateIsButtonCommand(input: {
   );
 }
 
+/** @deprecated NL intent removed — always false (button Class V uses allowAuthorizedSnapshot). */
 export function hasOutboundIntentSignal(
-  speakerText: string | undefined,
-  isButtonCommand?: boolean,
+  _speakerText?: string,
+  _isButtonCommand?: boolean,
 ): boolean {
-  if (isButtonCommand) {
-    return true;
-  }
-  const text = speakerText?.trim() ?? "";
-  if (!text) {
-    return false;
-  }
-  return OUTBOUND_INTENT_RE.test(text);
+  return false;
 }
 
+/** @deprecated NL intent removed — always false. */
 export function hasShareIntentSignal(
-  speakerText: string | undefined,
-  isButtonCommand?: boolean,
+  _speakerText?: string,
+  _isButtonCommand?: boolean,
 ): boolean {
-  if (isButtonCommand) {
-    return true;
-  }
-  const text = speakerText?.trim() ?? "";
-  if (!text) {
-    return false;
-  }
-  // F22: SHARE_INTENT_RE only — dropped loose /שתפ|קצ/ (קצת / משתף).
-  return SHARE_INTENT_RE.test(text);
+  return false;
 }
 
+/** @deprecated NL intent removed — always false. */
 export function hasUnshareIntentSignal(
-  speakerText: string | undefined,
-  isButtonCommand?: boolean,
+  _speakerText?: string,
+  _isButtonCommand?: boolean,
 ): boolean {
-  if (isButtonCommand) {
-    return true;
-  }
-  const text = speakerText?.trim() ?? "";
-  return Boolean(text) && UNSHARE_INTENT_RE.test(text);
+  return false;
 }
 
+/** @deprecated NL intent removed — always false. */
 export function hasMassIntentSignal(
-  speakerText: string | undefined,
-  isButtonCommand?: boolean,
+  _speakerText?: string,
+  _isButtonCommand?: boolean,
 ): boolean {
-  if (isButtonCommand) {
-    return true;
-  }
-  const text = speakerText?.trim() ?? "";
-  return Boolean(text) && MASS_INTENT_RE.test(text);
-}
-
-/** True when every target label appears in the speaker's own utterance. */
-export function targetsNamedInSpeakerText(
-  targets: string[],
-  speakerText: string | undefined,
-): boolean {
-  const text = normalizeLabel(speakerText ?? "");
-  if (!text) {
-    return false;
-  }
-  const named = targets.map((t) => t.trim()).filter(Boolean);
-  if (named.length === 0) {
-    return false;
-  }
-  return named.every((target) => {
-    const norm = normalizeLabel(target);
-    return norm.length >= 2 && text.includes(norm);
-  });
+  return false;
 }
 
 /**
- * Grounding for signal mode: known contact/employee/thread OR named in
- * the speaker's own message (PI defense still requires intent signal).
+ * @deprecated Naming targets in free text is not Gate grounding.
+ * Prefer targetsResolvedAgainstKnown (deterministic contact book / thread).
+ */
+export function targetsNamedInSpeakerText(
+  _targets: string[],
+  _speakerText: string | undefined,
+): boolean {
+  return false;
+}
+
+/**
+ * Grounding for strip detail / diagnostics: known contact/employee/thread only.
+ * Speaker wording is never semantic authority.
  */
 export function targetsGroundedForSignal(
   targets: string[],
   knownTargetNames: string[] | undefined,
-  speakerText: string | undefined,
+  _speakerText?: string | undefined,
 ): boolean {
-  return (
-    targetsResolvedAgainstKnown(targets, knownTargetNames) ||
-    targetsNamedInSpeakerText(targets, speakerText)
-  );
+  return targetsResolvedAgainstKnown(targets, knownTargetNames);
 }
 
 function normalizeLabel(value: string): string {
@@ -455,22 +416,12 @@ export function effectiveReminderPingTargets(
   return hint?.pingLabels.map((t) => t.trim()).filter(Boolean) ?? [];
 }
 
+/** @deprecated NL intent removed — always false. */
 export function hasDirectoryPhoneIntentSignal(
-  speakerText: string | undefined,
-  isButtonCommand?: boolean,
+  _speakerText?: string,
+  _isButtonCommand?: boolean,
 ): boolean {
-  if (isButtonCommand) {
-    return true;
-  }
-  const text = speakerText?.trim() ?? "";
-  if (!text) {
-    return false;
-  }
-  if (!DIRECTORY_PHONE_INTENT_RE.test(text)) {
-    return false;
-  }
-  // Require digits so bare «אנשי קשר» / status asks cannot allow phone plant.
-  return text.replace(/\D/g, "").length >= 7;
+  return false;
 }
 
 const JOB_OUTBOUND_ACTIONS = new Set<LlmJobAction["action"]>([
@@ -660,104 +611,84 @@ function nonSpeakerTargets(
   return targets.map((t) => t.trim()).filter((t) => t && !isSpeakerName(t, speakers));
 }
 
+function consentFrom(
+  metadata: LlmMetadata,
+  ctx: HighRiskGateContext,
+): LlmHighRiskConsent | null {
+  return metadata.highRiskConsent ?? ctx.highRiskConsent ?? null;
+}
+
+/**
+ * P-Out allow (signal mode): known non-self targets AND THIS-turn
+ * high_risk_consent.outbound===true. Never NL / never known-alone.
+ */
 function signalAllowsOutbound(
   targets: string[],
   ctx: HighRiskGateContext,
   speakerNames: string[],
+  consent: LlmHighRiskConsent | null,
 ): boolean {
   if (resolveHighRiskPOutMode(ctx.pOutMode) !== "signal") {
+    return false;
+  }
+  if (consent?.outbound !== true) {
     return false;
   }
   const others = nonSpeakerTargets(targets, speakerNames);
   if (others.length === 0) {
     return false;
   }
-  // PI defense: non-self targets must resolve to known contacts/employees/thread.
-  if (!targetsResolvedAgainstKnown(others, ctx.knownTargetNames)) {
-    return false;
-  }
-  // P2a + F1: EIS verbs only; summary/paste envelopes do not allow P-Out.
-  return hasOutboundIntentSignal(
-    eisTextForAllowSignals(ctx),
-    ctx.isButtonCommand,
-  );
+  return targetsResolvedAgainstKnown(others, ctx.knownTargetNames);
 }
 
+/** P-Share allow — known targets + high_risk_consent.share===true. */
 function signalAllowsShare(
   targets: string[],
   ctx: HighRiskGateContext,
   speakerNames: string[],
+  consent: LlmHighRiskConsent | null,
 ): boolean {
   if (resolveHighRiskPOutMode(ctx.pOutMode) !== "signal") {
+    return false;
+  }
+  if (consent?.share !== true) {
     return false;
   }
   const others = nonSpeakerTargets(targets, speakerNames);
   if (others.length === 0) {
     return false;
   }
-  if (!targetsResolvedAgainstKnown(others, ctx.knownTargetNames)) {
-    return false;
-  }
-  return hasShareIntentSignal(eisTextForAllowSignals(ctx), ctx.isButtonCommand);
+  return targetsResolvedAgainstKnown(others, ctx.knownTargetNames);
 }
 
+/** P-Share unshare — same share consent flag (THIS-turn explicit unshare). */
 function signalAllowsUnshare(
   targets: string[],
   ctx: HighRiskGateContext,
   speakerNames: string[],
+  consent: LlmHighRiskConsent | null,
 ): boolean {
   if (resolveHighRiskPOutMode(ctx.pOutMode) !== "signal") {
+    return false;
+  }
+  if (consent?.share !== true) {
     return false;
   }
   const others = nonSpeakerTargets(targets, speakerNames);
   if (others.length === 0) {
     return false;
   }
-  if (!targetsResolvedAgainstKnown(others, ctx.knownTargetNames)) {
-    return false;
-  }
-  return hasUnshareIntentSignal(
-    eisTextForAllowSignals(ctx),
-    ctx.isButtonCommand,
-  );
+  return targetsResolvedAgainstKnown(others, ctx.knownTargetNames);
 }
 
+/** P-Mass allow — structured ACTION in signal mode (no NL mass lexicon). */
 function signalAllowsMass(ctx: HighRiskGateContext): boolean {
-  if (resolveHighRiskPOutMode(ctx.pOutMode) !== "signal") {
-    return false;
-  }
-  return hasMassIntentSignal(eisTextForAllowSignals(ctx), ctx.isButtonCommand);
+  return resolveHighRiskPOutMode(ctx.pOutMode) === "signal";
 }
 
+/** Directory phone add/update — model-emitted structured ACTION in signal mode. */
 function signalAllowsDirectoryPhone(ctx: HighRiskGateContext): boolean {
-  if (resolveHighRiskPOutMode(ctx.pOutMode) !== "signal") {
-    return false;
-  }
-  return hasDirectoryPhoneIntentSignal(
-    eisTextForAllowSignals(ctx),
-    ctx.isButtonCommand,
-  );
-}
-
-/** P2a: prefer explicit instruction channel when the caller provided one. */
-function instructionTextForEis(ctx: HighRiskGateContext): string | undefined {
-  if (ctx.instructionText !== undefined) {
-    return ctx.instructionText;
-  }
-  return ctx.speakerText;
-}
-
-/**
- * F1: summary/analysis envelopes mix user instruction with quoted payload.
- * Do not treat payload verbs as speaker outbound intent (no provenance claim).
- * Direct instructions without envelope markers still allow.
- */
-function eisTextForAllowSignals(ctx: HighRiskGateContext): string | undefined {
-  const text = instructionTextForEis(ctx);
-  if (text && isSummaryEnvelopeInstruction(text)) {
-    return "";
-  }
-  return text;
+  return resolveHighRiskPOutMode(ctx.pOutMode) === "signal";
 }
 
 export function applyHighRiskActionGate(
@@ -775,6 +706,7 @@ export function applyHighRiskActionGate(
 
   const speakerNames = namesForSpeaker(ctx.speaker, ctx.speakerNames);
   const digitalWorkerNames = ctx.digitalWorkerNames ?? [];
+  const consent = consentFrom(metadata, ctx);
   const stripped: HighRiskStripReason[] = [];
   const snap = emptyLlmMetadata();
 
@@ -785,20 +717,14 @@ export function applyHighRiskActionGate(
       messages.push(row);
       continue;
     }
-    if (signalAllowsOutbound(row.targets, ctx, speakerNames)) {
+    if (signalAllowsOutbound(row.targets, ctx, speakerNames, consent)) {
       messages.push(row);
       continue;
     }
     stripped.push({
       policy: "P-Out",
       kind: "send",
-      detail: targetsGroundedForSignal(
-        row.targets,
-        ctx.knownTargetNames,
-        instructionTextForEis(ctx),
-      )
-        ? "messages_missing_intent_signal"
-        : "messages_to_other_or_unresolved",
+      detail: "messages_to_other_or_unresolved",
     });
     snap.messages = [...(snap.messages ?? []), row];
   }
@@ -834,7 +760,7 @@ export function applyHighRiskActionGate(
       continue;
     }
     // Foreign ping: allow in signal mode when known + remind intent.
-    if (signalAllowsOutbound(pingTargets, ctx, speakerNames)) {
+    if (signalAllowsOutbound(pingTargets, ctx, speakerNames, consent)) {
       reminders.push(row);
       continue;
     }
@@ -869,12 +795,10 @@ export function applyHighRiskActionGate(
     }
     if (JOB_OUTBOUND_ACTIONS.has(row.action) || row.reportText.trim()) {
       // decline / counter / close / clear_clock (+ unexpected reportText).
+      // Same outbound consent as messages/remind-other (no NL lexicon).
       if (
         resolveHighRiskPOutMode(ctx.pOutMode) === "signal" &&
-        hasOutboundIntentSignal(
-          eisTextForAllowSignals(ctx),
-          ctx.isButtonCommand,
-        )
+        consent?.outbound === true
       ) {
         jobs.push(row);
         continue;
@@ -897,6 +821,7 @@ export function applyHighRiskActionGate(
     speakerNames,
     stripped,
     snap,
+    consent,
   );
   const listsIn = listsAfterNested;
   const listsKept: LlmListAction[] = [];
@@ -916,11 +841,11 @@ export function applyHighRiskActionGate(
           return typeof raw === "string" ? [raw] : [];
         });
         const names = unshareNames.length > 0 ? unshareNames : row.targets;
-        if (signalAllowsUnshare(names, ctx, speakerNames)) {
+        if (signalAllowsUnshare(names, ctx, speakerNames, consent)) {
           listsKept.push(row);
           continue;
         }
-      } else if (signalAllowsShare(row.targets, ctx, speakerNames)) {
+      } else if (signalAllowsShare(row.targets, ctx, speakerNames, consent)) {
         listsKept.push(row);
         continue;
       }
@@ -949,11 +874,11 @@ export function applyHighRiskActionGate(
           (row.unshareWith ?? []).filter((n) => n.trim()).length > 0
             ? (row.unshareWith ?? [])
             : row.targets;
-        if (signalAllowsUnshare(names, ctx, speakerNames)) {
+        if (signalAllowsUnshare(names, ctx, speakerNames, consent)) {
           filingKept.push(row);
           continue;
         }
-      } else if (signalAllowsShare(row.targets, ctx, speakerNames)) {
+      } else if (signalAllowsShare(row.targets, ctx, speakerNames, consent)) {
         filingKept.push(row);
         continue;
       }
@@ -989,7 +914,7 @@ export function applyHighRiskActionGate(
         ...op.addParticipants,
         ...op.removeParticipants,
       ];
-      if (signalAllowsShare(participantNames, ctx, speakerNames)) {
+      if (signalAllowsShare(participantNames, ctx, speakerNames, consent)) {
         listOps.push(op);
         continue;
       }
@@ -1008,7 +933,7 @@ export function applyHighRiskActionGate(
   const directory: LlmDirectoryAction[] = [];
   for (const row of directoryIn) {
     if (row.action === "share_book") {
-      if (signalAllowsShare(row.targets, ctx, speakerNames)) {
+      if (signalAllowsShare(row.targets, ctx, speakerNames, consent)) {
         directory.push(row);
         continue;
       }
@@ -1021,7 +946,7 @@ export function applyHighRiskActionGate(
       continue;
     }
     if ((row.unshareWith ?? []).some((n) => n.trim())) {
-      if (signalAllowsUnshare(row.unshareWith ?? [], ctx, speakerNames)) {
+      if (signalAllowsUnshare(row.unshareWith ?? [], ctx, speakerNames, consent)) {
         directory.push(row);
         continue;
       }
@@ -1039,7 +964,7 @@ export function applyHighRiskActionGate(
         directory.push(row);
         continue;
       }
-      if (signalAllowsShare(row.targets, ctx, speakerNames)) {
+      if (signalAllowsShare(row.targets, ctx, speakerNames, consent)) {
         directory.push(row);
         continue;
       }
@@ -1152,6 +1077,7 @@ function gateNestedRemindsInLists(
   speakerNames: string[],
   stripped: HighRiskStripReason[],
   snap: LlmMetadata,
+  consent: LlmHighRiskConsent | null,
 ): LlmListAction[] {
   const out: LlmListAction[] = [];
   for (const row of listsIn) {
@@ -1211,7 +1137,7 @@ function gateNestedRemindsInLists(
           keptReminds.push(remind);
           continue;
         }
-        if (signalAllowsOutbound(pingTargets, ctx, speakerNames)) {
+        if (signalAllowsOutbound(pingTargets, ctx, speakerNames, consent)) {
           keptReminds.push(remind);
           continue;
         }

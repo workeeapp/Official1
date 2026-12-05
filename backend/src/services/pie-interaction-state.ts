@@ -39,11 +39,10 @@ export const PIE_DECLINED_CAPABILITY_MS = 30 * 24 * 60 * 60 * 1000;
 /** Marker for explicit «אל תציעי X» ledger / declined-from-offered — not a regular decline. */
 export const PIE_EXPLICIT_SUPPRESS_ENTITY_REF = "pie:explicit_suppress";
 
-const SCOPED_SUPPRESS_UTTERANCE_RE =
-  /אל תציע[י]?(?:\s+לי)?\s+את\s+(?:זה|ההצעה(?:\s+הזאת)?|התזכורת(?:\s+הזאת)?)/u;
-
-const LIFT_SCOPED_SUPPRESS_RE =
-  /(?:אפשר|תוכלי?|תציע[י]?)\s+(?:שוב\s+)?(?:להציע|תזכורת)|תציע[י]?\s+שוב/u;
+/** @deprecated NL scoped suppress removed — use opportunity.decline_kind / lift. */
+const SCOPED_SUPPRESS_UTTERANCE_RE = /(?!)/u;
+/** @deprecated See SCOPED_SUPPRESS_UTTERANCE_RE. */
+const LIFT_SCOPED_SUPPRESS_RE = /(?!)/u;
 
 export type PiePreferenceState = {
   mode: InitiativePreferenceMode;

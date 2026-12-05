@@ -749,6 +749,17 @@ export interface LlmMetadata {
    * only when the tip slot is free. accept ties a later apply to that offer.
    */
   opportunity?: LlmOpportunity | null;
+  /**
+   * Global PIE cadence preference for this speaker×worker.
+   * Model-emitted only — server persists InitiativePreference.
+   */
+  initiativePreference?: LlmInitiativePreferenceMode | null;
+  /**
+   * High-risk Gate consent for THIS speaker turn only (model-emitted).
+   * outbound/share true only when THIS message explicitly authorized that kind.
+   * Never inherited from history / known targets / mere ACTION presence.
+   */
+  highRiskConsent?: LlmHighRiskConsent | null;
 }
 
 export const OPPORTUNITY_CAPABILITIES = [
@@ -914,6 +925,8 @@ export interface LlmWeatherAction {
    * engine keeps cities at/above this height.
    */
   minWaveM?: number | null;
+  /** Explicit refresh — bypass ExternalDataCache (model-emitted only). */
+  forceRefresh?: boolean;
 }
 
 export type LlmMarketAspect = "summary" | "price" | "change" | "range";
@@ -922,7 +935,29 @@ export interface LlmMarketAction {
   /** Tickers or names (1–5). */
   queries: string[];
   aspects: LlmMarketAspect[];
+  /** Explicit refresh — bypass ExternalDataCache (model-emitted only). */
+  forceRefresh?: boolean;
 }
+
+/** Global PIE cadence preference (model-emitted; server persists). */
+export const INITIATIVE_PREFERENCE_MODES = [
+  "quiet",
+  "balanced",
+  "proactive",
+] as const;
+export type LlmInitiativePreferenceMode =
+  (typeof INITIATIVE_PREFERENCE_MODES)[number];
+
+/**
+ * Structured HighRisk Gate consent (THIS turn only).
+ * Gate reads these booleans — never speaker free text.
+ */
+export type LlmHighRiskConsent = {
+  /** Explicit send / remind-other / external job notify this turn. */
+  outbound?: boolean;
+  /** Explicit share / assign / unshare this turn. */
+  share?: boolean;
+};
 
 export type LlmMashovAspect =
   | "grades"
@@ -1064,6 +1099,8 @@ export interface LlmPlacesAction {
    * the ask (no second select call).
    */
   requireLiveSelect: boolean;
+  /** Explicit refresh — bypass ExternalDataCache (model-emitted only). */
+  forceRefresh?: boolean;
 }
 
 /** Normalize metadata.places.geo_mode — default soft_place. */
@@ -1408,6 +1445,8 @@ export interface LlmFlightsAction {
    * the ask (no second select call).
    */
   requireLiveSelect: boolean;
+  /** Explicit refresh — bypass ExternalDataCache (model-emitted only). */
+  forceRefresh?: boolean;
 }
 
 /**
@@ -1724,6 +1763,8 @@ export function parseLlmMetadata(metadata: unknown): LlmMetadata {
   const tips = parseTipKeys(meta);
   const awaiting = parseAwaitingClarify(meta);
   const opportunity = parseOpportunity(meta);
+  const initiativePreference = parseInitiativePreference(meta);
+  const highRiskConsent = parseHighRiskConsent(meta);
   return {
     messages,
     reminders,
@@ -1802,6 +1843,8 @@ export function parseLlmMetadata(metadata: unknown): LlmMetadata {
       : {}),
     ...(tips.length > 0 ? { tips } : {}),
     ...(opportunity ? { opportunity } : {}),
+    ...(initiativePreference ? { initiativePreference } : {}),
+    ...(highRiskConsent ? { highRiskConsent } : {}),
   };
 }
 
@@ -4296,12 +4339,14 @@ export function parseWeatherAction(
       minWaveM = Math.max(0, Math.min(20, n));
     }
   }
+  const forceRefresh = parseForceRefreshFlag(row);
   return {
     place,
     near,
     date,
     aspects: aspects.length > 0 ? aspects : ["summary"],
     ...(minWaveM != null ? { minWaveM } : {}),
+    ...(forceRefresh ? { forceRefresh: true } : {}),
   };
 }
 
@@ -4359,9 +4404,11 @@ export function parseMarketAction(
       }
     }
   }
+  const forceRefresh = parseForceRefreshFlag(row);
   return {
     queries,
     aspects: aspects.length > 0 ? aspects : ["summary"],
+    ...(forceRefresh ? { forceRefresh: true } : {}),
   };
 }
 
@@ -4585,6 +4632,69 @@ function parseOptionalCoord(raw: unknown): number | null {
   return null;
 }
 
+/** True only for explicit boolean/1/"true"/"yes"/"כן" force_refresh flags. */
+export function parseForceRefreshFlag(row: Record<string, unknown>): boolean {
+  const forceRaw = row.force_refresh ?? row.forceRefresh ?? row.refresh;
+  return (
+    forceRaw === true ||
+    forceRaw === 1 ||
+    (typeof forceRaw === "string" &&
+      ["1", "true", "yes", "כן"].includes(forceRaw.trim().toLowerCase()))
+  );
+}
+
+export function parseInitiativePreference(
+  meta: Record<string, unknown>,
+): LlmInitiativePreferenceMode | null {
+  const raw =
+    meta.initiative_preference ??
+    meta.initiativePreference ??
+    meta.pie_preference ??
+    meta.piePreference;
+  const v = String(raw ?? "")
+    .trim()
+    .toLowerCase();
+  if (
+    (INITIATIVE_PREFERENCE_MODES as readonly string[]).includes(v)
+  ) {
+    return v as LlmInitiativePreferenceMode;
+  }
+  return null;
+}
+
+/** True only for explicit boolean/1/"true"/"yes"/"כן" consent flags. */
+function parseConsentFlag(raw: unknown): boolean {
+  return (
+    raw === true ||
+    raw === 1 ||
+    (typeof raw === "string" &&
+      ["1", "true", "yes", "כן"].includes(raw.trim().toLowerCase()))
+  );
+}
+
+/**
+ * High-risk consent for THIS turn only. omit/false → null (Gate keeps Class V).
+ * Never invents flags from other metadata fields.
+ */
+export function parseHighRiskConsent(
+  meta: Record<string, unknown>,
+): LlmHighRiskConsent | null {
+  const raw = meta.high_risk_consent ?? meta.highRiskConsent;
+  if (raw == null || typeof raw !== "object" || Array.isArray(raw)) {
+    return null;
+  }
+  const row = raw as Record<string, unknown>;
+  const outbound = parseConsentFlag(row.outbound);
+  const share = parseConsentFlag(row.share ?? row.unshare);
+  if (!outbound && !share) {
+    return null;
+  }
+  return {
+    ...(outbound ? { outbound: true } : {}),
+    ...(share ? { share: true } : {}),
+  };
+}
+
 /** Semantic ExternalDataCache hint for inline web_lookup (server-enforced). */
 export type LlmWebLookupCacheScope = "global" | "user" | "none";
 
@@ -4647,12 +4757,7 @@ export function parseWebLookupAction(
   if (!query && !canonicalQuery) {
     return null;
   }
-  const forceRaw = row.force_refresh ?? row.forceRefresh ?? row.refresh;
-  const forceRefresh =
-    forceRaw === true ||
-    forceRaw === 1 ||
-    (typeof forceRaw === "string" &&
-      ["1", "true", "yes", "כן"].includes(forceRaw.trim().toLowerCase()));
+  const forceRefresh = parseForceRefreshFlag(row);
   const scope = readText(row, ["scope", "kind", "domain"]).slice(0, 64);
   const cacheScope = normalizeWebLookupCacheScope(
     row.cache_scope ?? row.cacheScope,
@@ -4827,6 +4932,7 @@ export function parsePlacesAction(
       row.semantic_select ??
       row.semanticSelect,
   );
+  const forceRefresh = parseForceRefreshFlag(row);
   return {
     query,
     place,
@@ -4842,6 +4948,7 @@ export function parsePlacesAction(
     radiusMeters,
     parkingCost,
     requireLiveSelect,
+    ...(forceRefresh ? { forceRefresh: true } : {}),
   };
 }
 
@@ -5477,6 +5584,7 @@ export function parseFlightsAction(
       row.semantic_select ??
       row.semanticSelect,
   );
+  const forceRefresh = parseForceRefreshFlag(row);
   return {
     airport,
     direction,
@@ -5490,6 +5598,7 @@ export function parseFlightsAction(
     timeTo,
     aspects: aspects.length > 0 ? aspects : ["summary"],
     requireLiveSelect,
+    ...(forceRefresh ? { forceRefresh: true } : {}),
   };
 }
 

@@ -82,16 +82,12 @@ function emptyDecision(
 /** Inbound spacing for Balanced: initiative on turn T → next at T+3 or later. */
 export const PIE_BALANCED_INBOUND_GAP = 3;
 
-/**
- * Global Quiet preference utterances.
- * Scoped «אל תציעי לי את זה» is handled separately (opportunityKey suppress) —
- * do not treat it as Quiet here.
- */
-const QUIET_UTTERANCE_RE =
-  /תפסיק[י]? להציע|פחות הצעות|בלי הצעות|די עם ההצעות|תפסיק[י]? עם ההצעות|אל תציע[י]?\s+יותר/u;
-
-const PROACTIVE_UTTERANCE_RE = /תציע[י]?\s+יותר|יותר הצעות/u;
-const BALANCED_UTTERANCE_RE = /^(רגיל|חזרה לרגיל|הצעות רגילות)$/u;
+/** @deprecated NL PIE prefs removed — use metadata.initiative_preference. */
+const QUIET_UTTERANCE_RE = /(?!)/u;
+/** @deprecated See QUIET_UTTERANCE_RE. */
+const PROACTIVE_UTTERANCE_RE = /(?!)/u;
+/** @deprecated See QUIET_UTTERANCE_RE. */
+const BALANCED_UTTERANCE_RE = /(?!)/u;
 
 /**
  * Primary raise actions (overdue / stale OPEN_JOBS raises).
@@ -128,12 +124,8 @@ export function resetPieArbitrationStateForTests(): void {
 }
 
 export function isExplicitQuietUtterance(text: string): boolean {
-  const t = String(text ?? "").trim();
-  // Scoped suppress is not Quiet.
-  if (/אל תציע[י]?(?:\s+לי)?\s+את\s+/u.test(t)) {
-    return false;
-  }
-  return QUIET_UTTERANCE_RE.test(t);
+  // NL Quiet lexicon retired — Quiet only via metadata.initiative_preference.
+  return QUIET_UTTERANCE_RE.test(String(text ?? "").trim());
 }
 
 export function isExplicitProactiveUtterance(text: string): boolean {
@@ -355,9 +347,8 @@ export function decidePieArbitration(input: {
   reminderOpportunityKey?: string | null;
 }): PieArbitrationDecision {
   const inboundTurnCount = Math.max(1, input.inboundTurnCount);
-  if (isExplicitQuietUtterance(input.inboundUserText)) {
-    markSessionQuiet(input.conversationId);
-  }
+  // Quiet is set only via model metadata.initiative_preference → chat markSessionQuiet.
+  // Do not detect Quiet from speaker wording here.
   const quietDiscovery = discoveryQuiet({
     conversationId: input.conversationId,
     preferenceMode: input.preferenceMode,

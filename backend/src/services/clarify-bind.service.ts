@@ -179,10 +179,6 @@ export function tryCreateClarifyBind(input: {
   if (!instruction) {
     return null;
   }
-  // Mixed summary/analysis envelopes: no bind even with trusted_control.
-  if (isSummaryEnvelopeInstruction(instruction)) {
-    return null;
-  }
   if (!input.proposal) {
     return null;
   }
@@ -190,43 +186,25 @@ export function tryCreateClarifyBind(input: {
   const visible = new Set(
     [...input.visibleItemIds].map((id) => id.trim()).filter(Boolean),
   );
+  const known = new Set(
+    input.knownTargetNames
+      .map((n) => n.trim().toLowerCase())
+      .filter((n) => n.length >= 2),
+  );
 
   let targets: string[] = [];
   let itemIds: string[] = [];
 
   if (input.proposal.kind === "remind_when") {
-    // Server scope: names that appear in instruction AND are known.
-    // Proposal may only narrow, never expand beyond instruction∩known.
-    const fromInstruction = input.knownTargetNames.filter((name) => {
-      const n = name.trim();
-      if (n.length < 2) return false;
-      return instruction.toLowerCase().includes(n.toLowerCase());
-    });
-    if (fromInstruction.length === 0) {
-      return null;
-    }
+    // Deterministic: proposal targets ∩ known book/thread labels only.
+    // No NL remind lexicon and no "name appears in instruction" SEM scan.
     const proposed = input.proposal.targets.map((t) => t.trim()).filter(Boolean);
-    targets =
-      proposed.length > 0
-        ? fromInstruction.filter((t) =>
-            proposed.some((p) => p.toLowerCase() === t.toLowerCase()),
-          )
-        : fromInstruction;
-    // Require an outbound/remind cue in instruction (EIS), not name-only.
-    if (!/\bתזכיר|\bתזכירי|\bהזכירי|remind\b/i.test(instruction)) {
-      // Hebrew verbs without word boundaries:
-      if (!/תזכירי|תזכיר|הזכירי|תזכור|remind/i.test(instruction)) {
-        return null;
-      }
-    }
+    targets = proposed.filter((t) => known.has(t.toLowerCase()));
     if (targets.length === 0) {
       return null;
     }
   } else {
-    // delete_scope: proposal ids ∩ visible; instruction must show delete intent.
-    if (!/תמחק|תמחקי|תסירי|תסיר|מחק|delete|remove/i.test(instruction)) {
-      return null;
-    }
+    // delete_scope: proposal ids ∩ visible only (no NL delete lexicon).
     const proposed = input.proposal.itemIds.map((id) => id.trim()).filter(Boolean);
     itemIds = proposed.filter((id) => visible.has(id));
     if (itemIds.length === 0) {
@@ -239,6 +217,8 @@ export function tryCreateClarifyBind(input: {
     targets,
     itemIds,
   });
+  // Dry-Gate ENF only: trusted_control mint already implies THIS-turn
+  // authorization for the synthetic remind shape (no NL consent scan).
   const dryCtx: HighRiskGateContext = {
     speaker: input.speaker,
     speakerNames: input.speakerNames,
@@ -246,6 +226,9 @@ export function tryCreateClarifyBind(input: {
     speakerText: instruction,
     instructionText: instruction,
     knownTargetNames: input.knownTargetNames,
+    ...(input.proposal.kind === "remind_when"
+      ? { highRiskConsent: { outbound: true as const } }
+      : {}),
   };
   const dry = applyHighRiskActionGate(synthetic, dryCtx);
   if (dry.didStrip) {

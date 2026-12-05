@@ -15,7 +15,6 @@ import { createHash } from "node:crypto";
 import { getEnv } from "../config/env.js";
 import {
   burnExternalLookupQuota,
-  detectForceRefreshIntent,
 } from "./external-lookup.service.js";
 import {
   getExternalLookupProviderConfig,
@@ -1784,9 +1783,8 @@ export async function resolvePlacesReplyDetailed(input: {
       areaRestrict,
       areaViewport,
       userId: input.userId,
-      forceRefresh:
-        input.forceRefresh === true ||
-        detectForceRefreshIntent(input.speakerAsk ?? ""),
+      // Model-emitted force_refresh only — never NL speakerAsk detection.
+      forceRefresh: input.forceRefresh === true,
     });
     let finalFacts = facts;
     let text: string;

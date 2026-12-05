@@ -70,11 +70,12 @@ export type CachedWebSearchResult = WithExternalCacheResult<CachedWebSearchPaylo
   cacheSkipped?: boolean;
 };
 
-const FORCE_REFRESH_RE =
-  /(?:תבדקי?\s*מחדש|תבדוק\s*מחדש|תרעננ[יו]|רענון|force\s*refresh|check\s*again|search\s*again)/iu;
-
-export function detectForceRefreshIntent(text: string): boolean {
-  return FORCE_REFRESH_RE.test(text.trim());
+/**
+ * @deprecated NL force-refresh removed — model emits force_refresh on live ACTION.
+ * Always false so leftover callers cannot bypass cache from speaker wording.
+ */
+export function detectForceRefreshIntent(_text: string): boolean {
+  return false;
 }
 
 /** Heuristic TTL for web lookups by query shape. */
@@ -433,9 +434,8 @@ export async function resolveInlineWebLookup(input: {
     }
   }
 
-  const forceRefresh =
-    input.forceRefresh === true ||
-    detectForceRefreshIntent(input.speakerMessage ?? "");
+  // Model-emitted force_refresh only — never NL speakerMessage detection.
+  const forceRefresh = input.forceRefresh === true;
   const cached = await cachedHostedWebSearch({
     query,
     userId: input.userId,

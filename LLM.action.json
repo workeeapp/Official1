@@ -541,6 +541,10 @@
                             "type": "boolean",
                             "description": "lists.update on a one-off tasks item only: true ONLY when the speaker explicitly asked to reschedule the task but keep the linked one-shot reminder(s) at their exact original fireAt (date+time). Omit or false = default Task→Reminder sync (server shifts linked one-shot clocks by the same wall offset). FORBIDDEN inventing true from ambiguity; FORBIDDEN on standing/recurring task moves; FORBIDDEN inferring from free text on the server — model emits this structured field."
                           },
+                          "move_occurrence": {
+                            "type": "boolean",
+                            "description": "lists.update on a past one-off timed task: true ONLY when the speaker explicitly asked to move/reschedule THAT existing occurrence to a new calendar day (not a new chore reusing the title). Omit/false → engine treats a past-date rewrite as a NEW occurrence (update→add). FORBIDDEN server inference from free text — model emits this structured field."
+                          },
                           "filing_id": {
                             "type": "string",
                             "description": "list_type filing: copy exactly from EMPLOYEE_SAVED_DATA filing[].filing_id. Required on remove/update — omitting it skips the mutate."
@@ -1351,6 +1355,13 @@
                       "null"
                     ],
                     "description": "Optional minimum wave height in meters. «גלים מעל מטר» → 1. With place ישראל/חופי ישראל + aspects[waves] server scans main coasts; with a city it says above/below. null/omit when no threshold."
+                  },
+                  "force_refresh": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ],
+                    "description": "true when they ask to re-check («תבדקי מחדש») — bypass ExternalDataCache. Model emits; server never infers from free text."
                   }
                 },
                 "required": []
@@ -1384,6 +1395,13 @@
                       ]
                     },
                     "description": "Bare quote → [summary]; מחיר → [price]; כמה עלתה/ירדה → [change]; גבוה/נמוך → [range]. Can combine."
+                  },
+                  "force_refresh": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ],
+                    "description": "true when they ask to re-check («תבדקי מחדש») — bypass ExternalDataCache. Model emits; server never infers from free text."
                   }
                 },
                 "required": [
@@ -1605,6 +1623,13 @@
                       "null"
                     ],
                     "description": "Preferred locationBias circle radius in meters when near=speaker / pin (default engine 1500). Bias only — NOT a hard boundary. Clamp 200–50000 on server."
+                  },
+                  "force_refresh": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ],
+                    "description": "true when they ask to re-check («תבדקי מחדש») — bypass ExternalDataCache. Model emits; server never infers from free text."
                   }
                 },
                 "required": [
@@ -1913,6 +1938,13 @@
                       ]
                     },
                     "description": "Board list → [board]; הקרובה / next → [next]; status/gate/delay → those; default [summary]."
+                  },
+                  "force_refresh": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ],
+                    "description": "true when they ask to re-check («תבדקי מחדש») — bypass ExternalDataCache. Model emits; server never infers from free text."
                   }
                 }
               },
@@ -1976,6 +2008,43 @@
                   "maxLength": 64
                 },
                 "description": "H1b sole selector: catalog tip keys from THIS turn's AVAILABLE_TIPS when a Tip truly helps and Soft Try is not the better channel (action/model/general keys listed there). Engine appends exact catalog text after responses; never auto-picks on silence. null/[] when none fit. Never invent keys; never put tip copy in responses."
+              },
+              "initiative_preference": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "quiet",
+                  "balanced",
+                  "proactive",
+                  null
+                ],
+                "description": "Global PIE cadence preference for this speaker×worker. quiet=fewer initiatives; balanced=default; proactive=more offers. Emit when the speaker explicitly asks to change how often Lucy offers help («תפסיקי להציע» / «יותר הצעות» / «רגיל»). null/omit when unchanged. Server persists InitiativePreference — never infers from free-text regex."
+              },
+              "high_risk_consent": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "THIS speaker message only — explicit authorization for high-risk outbound/share ACTION you emit this turn. outbound:true when they explicitly ask to send/tell/remind someone else / notify externally (incl. jobs that deliver to a third party). share:true when they explicitly ask to share/assign/unshare. omit/null/false → server keeps Class V even if targets are known. FORBIDDEN true from history, prior context, known partner alone, or mere presence of messages/lists ACTION. Server never reads free text for this.",
+                "properties": {
+                  "outbound": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ],
+                    "description": "true ONLY when THIS message explicitly authorizes send / remind-other / external job notify. null/omit/false otherwise."
+                  },
+                  "share": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ],
+                    "description": "true ONLY when THIS message explicitly authorizes share / assign / unshare. null/omit/false otherwise."
+                  }
+                },
+                "additionalProperties": false
               }
             }
           }

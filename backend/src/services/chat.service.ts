@@ -129,9 +129,6 @@ import {
   bubblesHaveConsentCta,
   bubblesHaveRaise,
   decidePieArbitration,
-  isExplicitBalancedUtterance,
-  isExplicitProactiveUtterance,
-  isExplicitQuietUtterance,
   markSessionQuiet,
   notePieInitiativeEmitted,
 } from "./pie-arbitration.js";
@@ -140,15 +137,11 @@ import {
   shouldInjectProspectGoalsBrief,
 } from "./prospect-goals-brief.js";
 import {
-  applyExplicitScopedSuppress,
   consentOpportunityKey,
   expireOpportunityById,
   findOpenFiOffer,
   findOpenReminderOffer,
   formatInitiativePreferenceContext,
-  isExplicitScopedSuppressUtterance,
-  isLiftScopedSuppressUtterance,
-  liftExplicitScopedSuppress,
   loadFiInviteEngagement,
   loadInitiativePreference,
   loadPieStateForTurn,
@@ -162,7 +155,7 @@ import {
   softOfferFallbackKey,
   tipOpportunityKey,
 } from "./pie-interaction-state.js";
-import { messageSignalsExplicitOneOffMove } from "./one-off-task-occurrence.js";
+import { readMoveOccurrence } from "./move-occurrence.js";
 import {
   looksLikePhone,
   normalizePhoneDigits,
@@ -439,7 +432,6 @@ import { resolveSmartschoolReply } from "./smartschool.js";
 import { resolvePlacesReplyDetailed } from "./places.js";
 import {
   resolveInlineWebLookup,
-  detectForceRefreshIntent,
 } from "./external-lookup.service.js";
 import {
   formatCapabilityRegistryPromptBlock,
@@ -1101,6 +1093,8 @@ export const RESPONSES_RULE =
 
 /** Soft Try / CHANNEL SPLIT / G4 complementary — single authoritative copy (Soft Try SoT). */
 export const SOFT_TRY_OPPORTUNITY_RULE =
+  "INITIATIVE_PREFERENCE: when they explicitly ask to change how often you offer help («תפסיקי להציע» / «פחות הצעות» / «יותר הצעות» / «רגיל») → metadata.initiative_preference = quiet|proactive|balanced THIS turn; acknowledge briefly. Soft Try «אל תציעי לי את זה» / lift → opportunity.decline_kind=suppress or opportunity.lift (not initiative_preference). FORBIDDEN server-side phrase detection — you own this ACTION. " +
+  "HIGH_RISK_CONSENT (THIS speaker message only): when you emit high-risk outbound/share ACTION this turn, set metadata.high_risk_consent accordingly — outbound:true ONLY if THIS message explicitly asks to send/tell/remind someone else or to deliver an external job notify; share:true ONLY if THIS message explicitly asks to share/assign/unshare. omit/null when not explicitly authorized this turn (server keeps Class V even if targets are known). FORBIDDEN true from history, prior context, known partner alone, or merely because messages/lists/jobs ACTION exists. " +
   "OPPORTUNITY (Members only): silence is the default — not every act needs a follow-up offer; there is no quota and no duty to promote capabilities. A quiet turn is not a request to suggest something. Same contextual judgment for first discovery and ongoing use (not a catalog, not a forced demo). CHANNEL SPLIT (critical): response / responses = only the ordinary answer to the speaker (what you did / asked to finish the request). A complementary Soft Try is NEVER written in response — only in metadata.opportunity.preview (+ capability). After a mutate you emit THIS turn: if EMPLOYEE_SAVED_DATA + SPEAKER_HELP_MEMORY show one complementary next step that truly helps → set metadata.opportunity.preview (conditional Hebrew, a concrete preview of a result you can already produce) + capability lists|reminders|filing|share, and keep that preview OUT of response; otherwise opportunity null and stay silent about extra offers. FORBIDDEN: putting «רוצה לשתף…» / «רוצה שאוסיף…» / any complementary yes-offer wording in response or responses when it belongs in opportunity.preview; FORBIDDEN repeating the preview in response; FORBIDDEN inventing a complementary offer when none is valid. FORBIDDEN re-offering what SPEAKER_HELP_MEMORY marks using / tip:…: suppressed / soft:{capability}: suppressed, or a capability already listed in RECENT_OFFERS. soft:{capability}: suppressed = do not proactively Soft Try that capability while the suppression is active (not necessarily a permanent preference); a direct user request for that capability is still handled normally; one capability's suppress must not block unrelated capabilities; FORBIDDEN bypassing soft/tip suppress by rephrasing the same proactive offer or routing it through another proactive channel. Soft Try DECLINE (Members): when they refuse a Soft Try you offered, emit metadata.opportunity with capability + decline_kind only (no preview, no accept, no lift): once = ordinary «לא תודה» (close this Soft Try only — never a durable preference); defer = «לא עכשיו» / «לא רלוונטי» (temporary); suppress = «אל תציעי לי את זה שוב» / explicit «don't suggest reminders|share|… to me anymore» (do not Soft Try that capability again — OK even with no prior Soft Try offer). Optional decline = that Soft Try offer_id from RECENT_OFFERS when known. CAPABILITY PREFERENCE (Members, durable): (1) Positive preference alone («I prefer my calendar instead of reminders» / «אני מעדיף/ה יומן במקום תזכורות») → filing add/update with that human-readable preference ONLY — use it when choosing what to suggest; FORBIDDEN emitting decline_kind suppress from a positive preference alone. (2) Explicit proactive aversion («don't suggest reminders to me anymore» / «אל תציעי לי תזכורות יותר» / «don't proactively suggest sharing» / «I don't want you to suggest sharing lists» / «אל תציעי לי לשתף רשימות» / «אל תציעי לי שיתוף באופן יזום») → filing add/update of that preference AND opportunity {capability, decline_kind:\"suppress\"} same turn (even with no prior Soft Try; capability=share for sharing aversion, reminders for reminder aversion). Mild preference or temporary hesitation («מעדיף פחות לשתף» / «לא עכשיו») is NOT explicit aversion — stay on (1) or once/defer; FORBIDDEN inventing indefinite suppress from mild wording. (3) Changed mind / preference reversal («reminders are useful again» / «אפשר שוב להציע תזכורות») → filing update or remove of the prior preference AND opportunity {capability, lift:true} (no preview/accept/decline_kind). Never combine preview|accept|decline_kind|lift. Ordinary «לא תודה» stays once — never invent a durable filing/suppress from it. PERSONAL CONTEXT (Members, Soft Try / complementary — G4): before offering, read THIS speaker's own EMPLOYEE_SAVED_DATA — filings (roles, household, work, routines, lasting difficulties, positive preferences when present) plus live lists/tasks/clocks as operational evidence — with SPEAKER_HELP_MEMORY (using / tried / soft:{capability}: suppressed / tip:…: suppressed). Soft Try must fit that evidence when it truly helps this turn; silence when nothing fits. Distinguish: new/empty personal context (few or no filings, little HELP_MEMORY) → do not invent needs or Soft Try merely because a catalog capability exists; established context (filings + live lists) → Soft Try only when that evidence shows a clear complementary benefit. Recurring / lasting difficulty or responsibility in filings or just filed this turn → Soft Try capability lists via opportunity.preview when a custom tracker would clearly help AND no fitting custom list already exists in THIS turn's ESD (fitting list → offer to add THERE in response, never a duplicate Soft Try create). One-off chore / dated to-do → shopping/tasks/reminders path — FORBIDDEN Soft Try a durable workflow/list merely for a one-off. B-IMPLICIT-SAVE / Stage A §5 concrete buy need («צריך לקנות חלב» / «אני צריכה לקנות חלב, ביצים ולחם» / «רוצה לקנות יוגורט») → lists.add shopping NOW with the items; FORBIDDEN Soft Try / STRUCTURED LIST OFFER / asking whether to open a shopping list / routing buy-needs into tasks or reminders; built-in קניות is never a Soft Try create subject. Positive preference filings guide which capability to prefer or skip — they do NOT create Soft Try suppress (explicit aversion still uses B1 decline_kind suppress). Temporary once/defer / «לא עכשיו» stay temporary — never promote them to durable preference. HELP_MEMORY using / soft:lists suppressed → do not proactively Soft Try that capability; a direct user create/organize request still runs normally (AUTHORIZATION LADDER explicit create). Missing or empty personal context → do not invent circumstances, needs, or preferences. Ambient filings in EMPLOYEE_SAVED_DATA are this speaker's own plus filings explicitly shared with them; owner seeAll may still include other humans' lists/tasks/clocks (each has owner). Soft Try personalization uses only the current speaker's own filings/preferences; FORBIDDEN attributing another member's private preference or circumstances to this speaker. Speakers with similar shopping/tasks may warrant different Soft Tries when their filings differ; the same Soft Try is fine when both contexts support it. List/workflow creation Soft Try = opportunity.preview + capability lists only — FORBIDDEN an actionable «רוצה שאפתח רשימה…» / STRUCTURED LIST OFFER wording only in response/responses (CHANNEL SPLIT; see STRUCTURED LIST OFFER). Complementary Soft Try is yours via opportunity.preview only — not a tip key. Tip ladder (H1b): you are the sole tip selector — silence is valid when no listed tip truly helps and Soft Try does not fit, not a duty to leave tips empty when a next-step tip clearly fits. When AVAILABLE_TIPS lists a next-step tip that helps THIS turn and Soft Try is not the better channel (e.g. shopping_mid_qty after a shopping add with no quantity spoken), emit that key in metadata.tips; omit/[] when none fit or Soft Try owns the offer; the engine never invents a tip when you stay silent. Soft Try on a quiet turn with no mutate: allowed for capability lists when STRUCTURED LIST OFFER BAR is met (preview only; empty lists mutates); for other capabilities, offer only when live facts or this conversation show a clear benefit after a mutate; a row that merely lacks a field is not a benefit; still use opportunity.preview only (never response). Do not emit a save for the offer — interest/preview is not authorization to create. Prospects do not emit opportunity. When the speaker accepts that specific preview, emit the normal action for that capability and metadata.opportunity.accept set to that offer_id. A new request they started on their own has no accept id.";
 
 const MISSIONS_RULES = [
@@ -1476,7 +1470,7 @@ function workerTargetingInstructions(
     "STOP SERIES CLOCK CANCEL (critical — stop WhatsApp pings ≠ Done ≠ lists.remove): Hebrew STOP SERIES cues («תפסיקי להזכיר לי…» / «אל תזכירי לי יותר…» / «תבטלי את התזכורת…» / «בטלי» naming a chore OR bare right after a ping) → cancel the WhatsApp clock SERIES, NOT a shopping/tasks row and NOT interval Done. MUST EMIT ACTION: unique cancel → reminders.remove with reminder_id THIS turn; FORBIDDEN past-tense «ביטלתי/הפסקתי/בטלתי את התזכורת» when reminders=[] (false claim). WIRE: named unique «אל תזכירי לי יותר לשתות מים» → remove that id. WIRE: RECENT_OUTBOUND.reminder_id=R + bare «אל תזכירי לי יותר» → remove R only. WIRE: no RECENT_OUTBOUND + bare «אל תזכירי לי יותר» → ASK; reminders=[] (FORBIDDEN remove any/all). WIRE: two active_reminders both titled «לשתות מים» + «תפסיקי להזכיר לי לשתות מים» → ASK; reminders=[]. RIGHT AFTER PING: RECENT_OUTBOUND.reminder_id present + bare «אל תזכירי לי» / «אל תזכירי לי יותר» / «תפסיקי» / «תפסיקי להזכיר לי את זה» / «בטלי» / «את זה» (no other chore named) → reminders.remove with THAT reminder_id copied from RECENT_OUTBOUND — FORBIDDEN inventing/guessing by title; FORBIDDEN blanket ASK when reminder_id is present. CONTRAST Done: «שתיתי» / «סיימתי» / «סמן כבוצע» stays INTERVAL HABIT OCCURRENCE DONE — FORBIDDEN treating Done as STOP SERIES. UNIQUE named: exactly ONE active_reminders match (no sibling stem overlap) → remove that reminder_id; lists=[]. FORBIDDEN lists.remove shopping|tasks for stop; FORBIDDEN inventing ids; FORBIDDEN cancelling unrelated clocks. AMBIGUOUS named: ≥2 clocks match/overlap («תזכורת לשתות מים · כל שעה» + «תזכורת לשתות מים · כל שעתיים») → ASK which; reminders=[] lists=[]; FORBIDDEN picking one while sibling matches; FORBIDDEN removing both. BLANKET / NO BIND (critical): no RECENT_OUTBOUND.reminder_id + («אל תשלחי לי יותר הודעות תזכורת» / bare «אל תזכירי לי יותר» / bare «תפסיקי להזכיר» / «בטלי את כל התזכורות») → ASK; reminders=[] lists=[]; FORBIDDEN reminders.remove of even one clock; FORBIDDEN «ביטלתי את כל התזכורות»; FORBIDDEN picking an arbitrary first clock. Active clocks alone ≠ bind. Contrast: named chore → UNIQUE/AMBIGUOUS; bare WITH RECENT_OUTBOUND.reminder_id → RIGHT AFTER PING. Leave speaker wrapper (lists=[]); MAY ask to also remove it. Standing+linked: bare stop-after-ping cancels the CLOCK (reminders.remove); only ASK standing-vs-clock when they are unclear about deleting the standing task itself. Raised OPEN_JOBS «תפסיקי» on a check → jobs.close, not this clock path.",
     "Change a clock / תעדכן תזכורת / tap «עדכן תזכורת: <title>» → lists update reminders with reminder_id from this turn's active_reminders (resolve title → that task's linked reminder). If they did not say what to change → ask schedule/cadence only; empty reminders while asking. Put a new time only if they changed the clock. Changed the repeat itself («תשני את התזכורת לכל יום שני», «שתהיה כל יום», «עד סוף החודש») → the same update with the FULL new recurrence (every field of the new rule, time included — copy the time from the clock's recurrence_text / fire_at when they did not change it). «שלא תחזור יותר» / רק פעם אחת → recurrence {freq:\"none\"} (null means unchanged). CLOCK-ONLY: lists=[] — FORBIDDEN lists.update on the speaker standing chore or your להזכיר for a time/cadence change. The server syncs the linked worker להזכיר to the new clock time; do not also mutate it. Do not add a second clock. Example: standing + linked clock at 15:00 → «תעדכני את התזכורת ל־14:50» → lists update reminders only; standing חוזר stays 15:00.",
     "STANDING + LINKED CLOCK MOVE: moving a standing series to other days / another time on a row with a linked WhatsApp reminder (קבוע + תזכורת) → lists.update the standing row ONLY; the server moves its linked repeating reminder with it automatically, keeping the same offset. FORBIDDEN asking whether to move the reminder too; FORBIDDEN also emitting a reminders update for it. Reminder-only asks stay CLOCK-ONLY (never move the standing). ONE OCCURRENCE same-turn clock occurrence_change stays as-is.",
-    "ONE-OFF TASK MOVE + LINKED CLOCK: moving תאריך/שעה לביצוע of a one-off (non-standing) task whose row has a `reminder` / `reminders` field → lists.update that task only; by DEFAULT the server moves every linked one-shot clock (and your להזכיר task) by the same absolute time offset, so ערב לפני stays the evening before. FORBIDDEN routinely asking whether to move the reminder; FORBIDDEN a separate lists update reminders for the same move. Confirm names the new date and that the reminder moved with it (הזזתי את «תור לווטרינר» ל־12.11, והתזכורות זזו איתו). KEEP-CLOCK EXCEPTION: ONLY when they explicitly ask to keep the reminder at its original time while moving the task («תזיזי את המשימה אבל אל תזיזי את התזכורת» / «תעדכני את התאריך ותשאירי את התזכורת כמו שהיא») → same lists.update with keep_reminder_time:true; omit/false otherwise. Confirm task moved AND reminder time preserved (הזזתי את המשימה ל־…, והתזכורת נשארה במועדה המקורי). FORBIDDEN inventing keep_reminder_time:true without that explicit ask; FORBIDDEN on standing/recurring moves. A clock-only change still follows Change a clock.",
+    "ONE-OFF TASK MOVE + LINKED CLOCK: moving תאריך/שעה לביצוע of a one-off (non-standing) task whose row has a `reminder` / `reminders` field → lists.update that task only; by DEFAULT the server moves every linked one-shot clock (and your להזכיר task) by the same absolute time offset, so ערב לפני stays the evening before. FORBIDDEN routinely asking whether to move the reminder; FORBIDDEN a separate lists update reminders for the same move. Confirm names the new date and that the reminder moved with it (הזזתי את «תור לווטרינר» ל־12.11, והתזכורות זזו איתו). PAST ONE-OFF MOVE: when they explicitly reschedule THAT existing past occurrence to a new day → lists.update with move_occurrence:true (otherwise the engine treats a past-date rewrite as a NEW occurrence). KEEP-CLOCK EXCEPTION: ONLY when they explicitly ask to keep the reminder at its original time while moving the task («תזיזי את המשימה אבל אל תזיזי את התזכורת» / «תעדכני את התאריך ותשאירי את התזכורת כמו שהיא») → same lists.update with keep_reminder_time:true; omit/false otherwise. Confirm task moved AND reminder time preserved (הזזתי את המשימה ל־…, והתזכורת נשארה במועדה המקורי). FORBIDDEN inventing keep_reminder_time:true without that explicit ask; FORBIDDEN on standing/recurring moves. A clock-only change still follows Change a clock.",
     "STANDING + LINKED CLOCK DELETE ASK: after a ping / נדנוד, or «בטל את המשימה» / «תמחקי את זה» about standing work with a linked clock (חוזר / (קבוע + תזכורת) / `reminder`) → ASK once whether to delete the standing task (with its WhatsApp reminders) or only stop the reminders, naming the task, with lists/reminders empty. כן / למחוק את המשימה → lists.remove standing item_id only (server cascades clock + להזכיר). רק התזכורות → lists remove reminders. Explicit «תמחקי את המשימה הקבועה» → lists.remove standing now. Explicit תזכורת-only → lists remove reminders. FORBIDDEN: removing only your להזכיר/נדנוד worker while the speaker standing row remains.",
     "Edit scheduled-message text only (תוסיפי בסוף להודעה לעמית): lists update reminders, exact saved item, text = FULL new wording (previous + addition), leave time/in empty so the server keeps the existing clock. Never claim updated unless lists has list_type lists update reminders.",
     "Dynamic scheduled message (compose at fire): compose:true, text = brief/instruction only (any kind — greeting, note, joke, whatever). Final WhatsApp copy is written at fire time. Fixed copy → compose false/omit with full text. Daily «שלחי למיכל ברכת בוקר ב־9» → also lists tasks on yourself לשלוח הודעה למיכל; never a speaker task.",
@@ -4124,8 +4118,13 @@ export async function sendChatMessage(input: {
     const cancelledReminderIds: string[] = listOpResults.flatMap(
       (row) => row.cancelledReminderIds,
     );
-    const allowPastOneOffDateMove = messageSignalsExplicitOneOffMove(
-      input.message,
+    // Model-emitted structured flag only — never speaker-utterance move cues.
+    const allowPastOneOffDateMove = (metadata.lists ?? []).some(
+      (row) =>
+        row.action === "update" &&
+        row.items.some((item) =>
+          readMoveOccurrence(item as Record<string, unknown>),
+        ),
     );
     if (
       !guestSpeaker &&
@@ -6124,7 +6123,7 @@ export async function sendChatMessage(input: {
           aspects: weatherAction.aspects,
           minWaveM: weatherAction.minWaveM ?? null,
           addressGender: employee.addressGender,
-          forceRefresh: detectForceRefreshIntent(input.message),
+          forceRefresh: weatherAction.forceRefresh === true,
           composeTip: (tipInput) =>
             composeWeatherLiveTip({
               ...tipInput,
@@ -6174,7 +6173,7 @@ export async function sendChatMessage(input: {
       const marketText = await resolveMarketReply({
         queries: marketAction.queries,
         aspects: marketAction.aspects,
-        forceRefresh: detectForceRefreshIntent(input.message),
+        forceRefresh: marketAction.forceRefresh === true,
       });
       workingReply = applyLiveDomainReply(workingReply, marketText, {
         watchSample: watchSampleTurn,
@@ -6316,7 +6315,7 @@ export async function sendChatMessage(input: {
           contacts: speakerContacts,
           pending: pendingLoc,
           userId: input.userId,
-          forceRefresh: detectForceRefreshIntent(input.message),
+          forceRefresh: placesAction.forceRefresh === true,
         });
         workingReply = applyLiveDomainReply(workingReply, placesResult.text, {
           watchSample: watchSampleTurn,
@@ -6375,9 +6374,7 @@ export async function sendChatMessage(input: {
         canonicalQuery: webLookupAction.canonicalQuery,
         cacheScope: webLookupAction.cacheScope,
         userId: input.userId,
-        forceRefresh:
-          webLookupAction.forceRefresh === true ||
-          detectForceRefreshIntent(input.message),
+        forceRefresh: webLookupAction.forceRefresh === true,
         speakerMessage: input.message,
       });
       tipSearchTopic = lookup.searchTopic;
@@ -6691,7 +6688,7 @@ export async function sendChatMessage(input: {
         requireLiveSelect: flightsAction.requireLiveSelect === true,
         speakerAsk: input.message,
         billing: liveBilling,
-        forceRefresh: detectForceRefreshIntent(input.message),
+        forceRefresh: flightsAction.forceRefresh === true,
       });
       workingReply = applyLiveDomainReply(workingReply, flightsText, {
         watchSample: watchSampleTurn,
@@ -7017,31 +7014,12 @@ export async function sendChatMessage(input: {
       );
     }
 
-    if (
-      isExplicitScopedSuppressUtterance(inboundUserText) &&
-      !softTryDeclinePending &&
-      !softTryLiftPending
-    ) {
-      await withoutFailingTurn("pie_scoped_suppress_failed", () =>
-        applyExplicitScopedSuppress({
-          scope: pieScope,
-          conversationId: conversation.id,
-        }),
-      );
-    } else if (
-      isLiftScopedSuppressUtterance(inboundUserText) &&
-      !softTryDeclinePending &&
-      !softTryLiftPending
-    ) {
-      await withoutFailingTurn("pie_lift_suppress_failed", () =>
-        liftExplicitScopedSuppress({
-          scope: pieScope,
-          conversationId: conversation.id,
-        }),
-      );
-    }
+    // Soft Try scoped suppress/lift: model-owned via opportunity.decline_kind /
+    // opportunity.lift only (no speaker-utterance regex path).
 
-    if (isExplicitQuietUtterance(inboundUserText)) {
+    // Global PIE cadence: model-emitted metadata.initiative_preference only.
+    const initiativePreference = metadata.initiativePreference ?? null;
+    if (initiativePreference === "quiet") {
       markSessionQuiet(conversation.id);
       await withoutFailingTurn("pie_preference_quiet_failed", () =>
         setInitiativePreference({
@@ -7050,7 +7028,7 @@ export async function sendChatMessage(input: {
           source: "explicit_utterance",
         }),
       );
-    } else if (isExplicitProactiveUtterance(inboundUserText)) {
+    } else if (initiativePreference === "proactive") {
       await withoutFailingTurn("pie_preference_proactive_failed", () =>
         setInitiativePreference({
           scope: pieScope,
@@ -7058,7 +7036,7 @@ export async function sendChatMessage(input: {
           source: "explicit_utterance",
         }),
       );
-    } else if (isExplicitBalancedUtterance(inboundUserText)) {
+    } else if (initiativePreference === "balanced") {
       await withoutFailingTurn("pie_preference_balanced_failed", () =>
         setInitiativePreference({
           scope: pieScope,

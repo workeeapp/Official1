@@ -7,6 +7,7 @@ import {
   buttonIsRaiseAction,
   decidePieArbitration,
   isExplicitQuietUtterance,
+  markSessionQuiet,
   notePieInitiativeEmitted,
   pieCadenceAllowsInitiative,
   resetPieArbitrationStateForTests,
@@ -28,8 +29,9 @@ describe("PIE-1 arbitration", () => {
   });
 
   it("detects explicit Quiet utterances", () => {
-    expect(isExplicitQuietUtterance("תפסיקי להציע בבקשה")).toBe(true);
-    expect(isExplicitQuietUtterance("פחות הצעות")).toBe(true);
+    // NL Quiet retired — model emits metadata.initiative_preference.
+    expect(isExplicitQuietUtterance("תפסיקי להציע בבקשה")).toBe(false);
+    expect(isExplicitQuietUtterance("פחות הצעות")).toBe(false);
     expect(isExplicitQuietUtterance("תוסיפי חלב לקניות")).toBe(false);
   });
 
@@ -377,14 +379,8 @@ describe("PIE-1 arbitration", () => {
   });
 
   it("session Quiet blocks discovery tips but allows act_followup reminder", () => {
-    decidePieArbitration({
-      conversationId: CONV,
-      inboundTurnCount: 1,
-      inboundUserText: "תפסיקי להציע",
-      bubbles: [{ text: "בסדר" }],
-      reminderOfferEligible: false,
-      tipCandidateAvailable: false,
-    });
+    // Quiet is model→ACTION→markSessionQuiet (not NL utterance detection).
+    markSessionQuiet(CONV);
     const tipBlocked = decidePieArbitration({
       conversationId: CONV,
       inboundTurnCount: 2,
@@ -469,7 +465,7 @@ describe("PIE-1 arbitration", () => {
 
   it("scoped «אל תציעי לי את זה» is not Quiet", () => {
     expect(isExplicitQuietUtterance("אל תציעי לי את זה")).toBe(false);
-    expect(isExplicitQuietUtterance("תפסיקי להציע")).toBe(true);
+    expect(isExplicitQuietUtterance("תפסיקי להציע")).toBe(false);
   });
 
   it("enforces Balanced cadence: 1 initiative per 3 inbound", () => {
