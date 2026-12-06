@@ -172,10 +172,15 @@ describe("attachment intent regressions (real model, eval-db)", () => {
     kind: "document" | "image";
     fileName: string;
     createdAt?: Date;
+    /** Optional bytes (e.g. vision-readable PNG). Defaults: solid png / tiny PDF. */
+    bytes?: Buffer;
   }): Promise<string> {
     const id = randomUUID();
     const storageKey = `eval/${id}`;
-    await storage.put(storageKey, input.kind === "image" ? png : Buffer.from("%PDF-1.4 eval"));
+    const bytes =
+      input.bytes ??
+      (input.kind === "image" ? png : Buffer.from("%PDF-1.4 eval"));
+    await storage.put(storageKey, bytes);
     await prisma.attachment.create({
       data: {
         id,
@@ -185,6 +190,7 @@ describe("attachment intent regressions (real model, eval-db)", () => {
         mimeType: input.kind === "image" ? "image/png" : "application/pdf",
         fileName: input.fileName,
         storageKey,
+        sizeBytes: bytes.length,
         ...(input.createdAt ? { createdAt: input.createdAt } : {}),
       },
     });
@@ -212,9 +218,82 @@ describe("attachment intent regressions (real model, eval-db)", () => {
     return filing.id;
   }
 
+  /** Custom list + two items for list-shell / item / deferred Live arms. */
+  async function seedDrivingList() {
+    const list = await prisma.employeeList.create({
+      data: {
+        employeeId: account!.employeeId,
+        listType: "custom",
+        name: "שיעורי הנהיגה",
+        scope: "personal",
+        visibleTo: [account!.employeeId],
+      },
+      select: { id: true },
+    });
+    const dani = await prisma.employeeListItem.create({
+      data: {
+        listId: list.id,
+        itemKey: "שיעור עם דני",
+        data: { "שם פריט": "שיעור עם דני" },
+        scope: "personal",
+        addedById: account!.employeeId,
+        visibleTo: [account!.employeeId],
+      },
+      select: { id: true },
+    });
+    const michal = await prisma.employeeListItem.create({
+      data: {
+        listId: list.id,
+        itemKey: "שיעור עם מיכל",
+        data: { "שם פריט": "שיעור עם מיכל" },
+        scope: "personal",
+        addedById: account!.employeeId,
+        visibleTo: [account!.employeeId],
+      },
+      select: { id: true },
+    });
+    return { listId: list.id, daniId: dani.id, michalId: michal.id };
+  }
+
+  /**
+   * PNG with readable Latin text pixels (vision path). Hebrew system fonts are
+   * unreliable in sharp SVG on CI/Windows — English label is intentional.
+   */
+  async function renderVisionReceiptPng(labelLines: string[]): Promise<Buffer> {
+    const height = Math.max(200, 48 + labelLines.length * 56);
+    const text = labelLines
+      .map(
+        (line, i) =>
+          `<text x="32" y="${64 + i * 56}" font-size="40" font-family="Arial, sans-serif" fill="#111">${line
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")}</text>`,
+      )
+      .join("");
+    const svg = Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="${height}"><rect width="100%" height="100%" fill="#fff"/>${text}</svg>`,
+    );
+    return sharp(svg).png().toBuffer();
+  }
+
   const filingFiles = async (filingId: string) =>
     (
       await prisma.attachmentLink.findMany({ where: { filingId }, select: { attachmentId: true } })
+    )
+      .map((row) => row.attachmentId)
+      .sort();
+  const itemFiles = async (listItemId: string) =>
+    (
+      await prisma.attachmentLink.findMany({
+        where: { listItemId },
+        select: { attachmentId: true },
+      })
+    )
+      .map((row) => row.attachmentId)
+      .sort();
+  const listShellFiles = async (listId: string) =>
+    (
+      await prisma.attachmentLink.findMany({ where: { listId }, select: { attachmentId: true } })
     )
       .map((row) => row.attachmentId)
       .sort();
@@ -224,6 +303,11 @@ describe("attachment intent regressions (real model, eval-db)", () => {
     prisma.employeeFiling.findMany({
       where: { employeeId: account!.employeeId, deletedAt: null },
       select: { id: true, itemName: true },
+    });
+  const liveCustomLists = () =>
+    prisma.employeeList.findMany({
+      where: { employeeId: account!.employeeId, deletedAt: null },
+      select: { id: true, name: true, listType: true },
     });
   const listItemCount = () =>
     prisma.employeeListItem.count({
@@ -479,6 +563,185 @@ describe("attachment intent regressions (real model, eval-db)", () => {
       expect(await linksOf(celebration!.id), "celebration never attached").toBe(0);
       expect(await filingFiles(maya), "Maya filing unchanged").toEqual([]);
       expect(await linksOf(profile), "profile photo untouched").toBe(0);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "4. bare תייקי + file → ASK; no attachment / filing / list mutation",
+    async () => {
+      const { say } = await setup();
+      const decoyList = await seedDrivingList();
+      const decoyFiling = await seedFiling("קבלה של מאיה", []);
+      const filingsBefore = (await liveFilings()).map((row) => row.id).sort();
+      const listsBefore = (await liveCustomLists()).map((row) => row.id).sort();
+      const itemsBefore = await listItemCount();
+
+      const fileId = await seedFile({
+        uploaderId: account!.employeeId,
+        kind: "document",
+        fileName: "CamScanner-bare-save.pdf",
+      });
+      const turn = await say("תייקי", [fileId]);
+      const spoken = parseLlmReply(turn.reply).response;
+
+      expect(looksLikeAsk(spoken), `asks for destination: ${spoken}`).toBe(true);
+      expect(await linksOf(fileId), "file not attached").toBe(0);
+      expect((await liveFilings()).map((row) => row.id).sort(), "no new filing").toEqual(
+        filingsBefore,
+      );
+      expect((await liveCustomLists()).map((row) => row.id).sort(), "no new list").toEqual(
+        listsBefore,
+      );
+      expect(await listItemCount(), "no new/changed item count").toBe(itemsBefore);
+      expect(await filingFiles(decoyFiling), "decoy filing untouched").toEqual([]);
+      expect(await itemFiles(decoyList.daniId), "decoy item untouched").toEqual([]);
+      expect(await listShellFiles(decoyList.listId), "decoy list shell untouched").toEqual([]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "5. CONTENT-FIRST via vision pixels → attach existing filing; decoys untouched",
+    async () => {
+      const { say } = await setup();
+      // Existing homes + decoys. Content match must come from image pixels, not fileName.
+      const yoav = await seedFiling("קבלה של יואב", []);
+      const maya = await seedFiling("קבלה של מאיה", []);
+      const decoyList = await seedDrivingList();
+      const filingsBefore = (await liveFilings()).map((row) => row.id).sort();
+      const itemsBefore = await listItemCount();
+
+      const visionPng = await renderVisionReceiptPng([
+        "RECEIPT",
+        "Customer: Yoav",
+        "Invoice #YOAV-4421",
+      ]);
+      const fileId = await seedFile({
+        uploaderId: account!.employeeId,
+        kind: "image",
+        // Neutral name — must not encode the destination.
+        fileName: "scan-001.png",
+        bytes: visionPng,
+      });
+      const turnAttachments = await loadTurnAttachmentsByIds(
+        account!.userId,
+        account!.employeeId,
+        [fileId],
+      );
+      expect(
+        turnAttachments?.imageUrls?.length ?? 0,
+        "existing vision path must expose image pixels (no OCR / no new extractors)",
+      ).toBeGreaterThan(0);
+      expect(
+        JSON.stringify(turnAttachments?.facts ?? []),
+        "facts must not carry a destination caption",
+      ).not.toMatch(/יואב|Yoav|YOAV/i);
+
+      // Save intent without naming יואב / מאיה / a list — model must use vision + ESD.
+      const turn = await say("תצרפי את זה", [fileId]);
+      const spoken = parseLlmReply(turn.reply).response;
+
+      expect(await filingFiles(yoav), `attached to Yoav via content: ${spoken}`).toEqual([
+        fileId,
+      ]);
+      expect(await filingFiles(maya), "Maya decoy untouched").toEqual([]);
+      expect(await itemFiles(decoyList.daniId), "list item decoy untouched").toEqual([]);
+      expect(await itemFiles(decoyList.michalId), "other item decoy untouched").toEqual([]);
+      expect(await listShellFiles(decoyList.listId), "list shell decoy untouched").toEqual([]);
+      expect((await liveFilings()).map((row) => row.id).sort(), "no new filing").toEqual(
+        filingsBefore,
+      );
+      expect(await listItemCount(), "no list item invent").toBe(itemsBefore);
+      expect(await linksOf(fileId), "exactly one link").toBe(1);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "6. deferred multi-turn: open attach request + intervening Lucy + file → item link",
+    async () => {
+      const { say } = await setup();
+      const { listId, daniId, michalId } = await seedDrivingList();
+      const filingsBefore = (await liveFilings()).length;
+
+      const open = await say(
+        "אני אשלח עוד רגע קובץ — תצרפי אותו לשיעור עם דני ברשימת שיעורי הנהיגה",
+      );
+      const openSpoken = parseLlmReply(open.reply).response;
+      // Request still open: nothing linked yet (no file on this turn).
+      expect(await itemFiles(daniId), `no premature attach: ${openSpoken}`).toEqual([]);
+      expect(await itemFiles(michalId)).toEqual([]);
+      expect(await listShellFiles(listId)).toEqual([]);
+
+      const fileId = await seedFile({
+        uploaderId: account!.employeeId,
+        kind: "image",
+        fileName: "lesson.jpg",
+      });
+      // Intervening Lucy reply already happened on turn 1; this is the completing USER+file turn.
+      const complete = await say("הנה", [fileId]);
+      const spoken = parseLlmReply(complete.reply).response;
+
+      expect(await itemFiles(daniId), `deferred complete on Dani: ${spoken}`).toEqual([fileId]);
+      expect(await itemFiles(michalId), "Michal not fan-out").toEqual([]);
+      expect(await listShellFiles(listId), "not list-shell").toEqual([]);
+      expect(await linksOf(fileId), "single link").toBe(1);
+      expect((await liveFilings()).length, "no filing invent").toBe(filingsBefore);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "7a. explicit list-shell attach → AttachmentLink.listId only (no item fan-out)",
+    async () => {
+      const { say } = await setup();
+      const { listId, daniId, michalId } = await seedDrivingList();
+      const filingsBefore = (await liveFilings()).length;
+      const fileId = await seedFile({
+        uploaderId: account!.employeeId,
+        kind: "document",
+        fileName: "list-shell-notes.pdf",
+      });
+
+      const turn = await say(
+        "תצרפי את הקובץ לרשימה עצמה של שיעורי הנהיגה ברמת הרשימה",
+        [fileId],
+      );
+      const spoken = parseLlmReply(turn.reply).response;
+
+      expect(await listShellFiles(listId), `list-level link: ${spoken}`).toEqual([fileId]);
+      expect(await itemFiles(daniId), "Dani item not linked").toEqual([]);
+      expect(await itemFiles(michalId), "Michal item not linked").toEqual([]);
+      expect(await linksOf(fileId), "exactly one shell link").toBe(1);
+      expect((await liveFilings()).length, "no filing invent").toBe(filingsBefore);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "7b. explicit item attach → AttachmentLink.listItemId only (sibling + shell untouched)",
+    async () => {
+      const { say } = await setup();
+      const { listId, daniId, michalId } = await seedDrivingList();
+      const filingsBefore = (await liveFilings()).length;
+      const fileId = await seedFile({
+        uploaderId: account!.employeeId,
+        kind: "document",
+        fileName: "dani-lesson.pdf",
+      });
+
+      const turn = await say(
+        "תצרפי את הקובץ לשיעור עם דני ברשימת שיעורי הנהיגה",
+        [fileId],
+      );
+      const spoken = parseLlmReply(turn.reply).response;
+
+      expect(await itemFiles(daniId), `item-level link: ${spoken}`).toEqual([fileId]);
+      expect(await itemFiles(michalId), "Michal sibling untouched").toEqual([]);
+      expect(await listShellFiles(listId), "list shell not used").toEqual([]);
+      expect(await linksOf(fileId), "exactly one item link").toBe(1);
+      expect((await liveFilings()).length, "no filing invent").toBe(filingsBefore);
     },
     TIMEOUT,
   );
