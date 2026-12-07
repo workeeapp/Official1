@@ -237,6 +237,49 @@ describe("decideReplyFromApplyResult", () => {
     expect(decided.spoken).not.toMatch(/^\s*1\.\s/m);
   });
 
+  it("F19: partial forbidden delete names leftovers and does not claim full clear", () => {
+    const removed = "item-ok";
+    const blocked = "item-forbidden";
+    const requested = captureRequestedFromMetadata({
+      lists: [
+        remove("shopping", [
+          { item_id: removed },
+          { item_id: blocked },
+        ]),
+      ],
+    });
+    const result = buildApplyResult({
+      requested,
+      listMutations: [
+        {
+          action: "remove",
+          itemId: removed,
+          employeeId: "e1",
+          listType: "shopping",
+          itemKey: "חלב",
+          itemLabel: "חלב",
+          listName: "קניות",
+        },
+      ],
+      shareMisses: [
+        {
+          itemId: blocked,
+          reason: "forbidden",
+          label: "לחם",
+        },
+      ],
+    });
+    expect(result.completeness).toBe("partial");
+    const decided = decideReplyFromApplyResult({
+      applyResult: result,
+      modelDraft: draftJson("מחקתי את כל הקניות."),
+    });
+    expect(decided.keepDraft).toBe(false);
+    expect(decided.spoken).toContain("הסרתי את «חלב»");
+    expect(decided.spoken).toMatch(/לא הוסר/);
+    expect(decided.spoken).not.toContain("מחקתי את כל הקניות");
+  });
+
   it("partial range delete names the row that was not removed", () => {
     const kept = "task-kept";
     const missed = "task-missed";

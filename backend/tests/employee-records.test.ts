@@ -1012,6 +1012,272 @@ describe("employee records", () => {
     });
   });
 
+  describe("F19 shared-list shell household delete", () => {
+    const peerItemId = "99ea236b-9203-4a4f-be3f-69882dacf8ac";
+    const peerItemId2 = "a9ea236b-9203-4a4f-be3f-69882dacf8ac";
+    const sharedShopping = {
+      id: "household-shop",
+      employeeId,
+      listType: "shopping",
+      name: "",
+      scope: "shared",
+      visibleTo: [employeeId, talId],
+      titleField: "",
+    };
+    const peerOnlyVisible = (id: string, title: string) => ({
+      id,
+      listId: sharedShopping.id,
+      itemKey: title,
+      data: { "שם פריט": title },
+      scope: "personal",
+      addedById: employeeId,
+      visibleTo: [employeeId],
+      deletedAt: null,
+      reminderId: null,
+      list: sharedShopping,
+    });
+
+    beforeEach(() => {
+      listFindFirst.mockResolvedValue(sharedShopping);
+      itemFindMany.mockResolvedValue([]);
+      itemUpdate.mockImplementation(({ where }: { where: { id: string } }) =>
+        Promise.resolve({ id: where.id }),
+      );
+      reminderFindMany.mockResolvedValue([]);
+      employeeFindUnique.mockImplementation(
+        ({ where }: { where: { id: string } }) =>
+          Promise.resolve({
+            userId: "user-1",
+            kind: "human",
+            isOwner: false,
+            isGuest: false,
+            name: where.id === talId ? "טל" : "עמית",
+            nickname: null,
+            id: where.id,
+          }),
+      );
+    });
+
+    it("lets a household partner delete a peer item with owner-only item visibleTo", async () => {
+      itemFindFirst.mockResolvedValue(peerOnlyVisible(peerItemId, "חלב"));
+      const result = await applyEmployeeRecords(
+        employeeId,
+        {
+          lists: [
+            {
+              action: "remove",
+              listType: "shopping",
+              listName: "",
+              items: [{ item_id: peerItemId }],
+              targets: [],
+            },
+          ],
+          filing: [],
+        },
+        { scope: "personal", addedById: talId, visibleTo: [talId] },
+        talId,
+      );
+      expect(itemUpdate).toHaveBeenCalledWith({
+        where: { id: peerItemId },
+        data: { deletedAt: expect.any(Date), reminderId: null },
+      });
+      expect(result.shareMisses).toEqual([]);
+      expect(result.mutations).toEqual([
+        expect.objectContaining({ action: "remove", itemId: peerItemId }),
+      ]);
+      expect(listUpdate).not.toHaveBeenCalled();
+    });
+
+    it("lets a household partner clear all items without deleting the shell", async () => {
+      const byId: Record<string, ReturnType<typeof peerOnlyVisible>> = {
+        [peerItemId]: peerOnlyVisible(peerItemId, "חלב"),
+        [peerItemId2]: peerOnlyVisible(peerItemId2, "לחם"),
+      };
+      itemFindFirst.mockImplementation(
+        ({ where }: { where: { id?: string } }) => {
+          const id = where?.id;
+          return Promise.resolve(id && byId[id] ? byId[id] : null);
+        },
+      );
+      const result = await applyEmployeeRecords(
+        employeeId,
+        {
+          lists: [
+            {
+              action: "remove",
+              listType: "shopping",
+              listName: "",
+              items: [{ item_id: peerItemId }, { item_id: peerItemId2 }],
+              targets: [],
+            },
+          ],
+          filing: [],
+        },
+        { scope: "personal", addedById: talId, visibleTo: [talId] },
+        talId,
+      );
+      expect(itemUpdate).toHaveBeenCalledTimes(2);
+      expect(result.mutations).toHaveLength(2);
+      expect(result.shareMisses).toEqual([]);
+      expect(listUpdate).not.toHaveBeenCalled();
+    });
+
+    it("blocks a guest even when listed on shared shell visibleTo", async () => {
+      const guestId = "7cded1a2-c4c1-4edc-9d87-fe5ac740c1f7";
+      const guestShell = {
+        ...sharedShopping,
+        visibleTo: [employeeId, guestId],
+      };
+      itemFindFirst.mockResolvedValue({
+        ...peerOnlyVisible(peerItemId, "חלב"),
+        list: guestShell,
+      });
+      employeeFindUnique.mockImplementation(
+        ({ where }: { where: { id: string } }) =>
+          Promise.resolve({
+            userId: "user-1",
+            kind: "human",
+            isOwner: false,
+            isGuest: where.id === guestId,
+            name: where.id === guestId ? "אורח" : "עמית",
+            nickname: where.id === guestId ? "אורח" : null,
+            id: where.id,
+          }),
+      );
+      const result = await applyEmployeeRecords(
+        employeeId,
+        {
+          lists: [
+            {
+              action: "remove",
+              listType: "shopping",
+              listName: "",
+              items: [{ item_id: peerItemId }],
+              targets: [],
+            },
+          ],
+          filing: [],
+        },
+        { scope: "personal", addedById: guestId, visibleTo: [guestId] },
+        guestId,
+      );
+      expect(itemUpdate).not.toHaveBeenCalled();
+      expect(result.mutations).toEqual([]);
+      expect(result.shareMisses).toEqual([
+        expect.objectContaining({ itemId: peerItemId, reason: "forbidden" }),
+      ]);
+    });
+
+    it("fallback remove lets shared-shell partner delete owner-only item visibleTo", async () => {
+      const custom = {
+        id: "shared-custom",
+        employeeId,
+        listType: "custom",
+        name: "קניות בית",
+        scope: "shared",
+        visibleTo: [employeeId, talId],
+        titleField: "שם",
+        deletedAt: null,
+      };
+      const aviId = peerItemId;
+      listFindMany.mockResolvedValue([
+        {
+          ...custom,
+          items: [
+            {
+              id: aviId,
+              itemKey: "חלב",
+              data: { שם: "חלב" },
+              scope: "personal",
+              addedById: employeeId,
+              visibleTo: [employeeId],
+              deletedAt: null,
+              reminderId: null,
+            },
+          ],
+          employee: { id: employeeId, userId: "user-1" },
+        },
+      ]);
+      const result = await removeVisibleCustomItems({
+        userId: "user-1",
+        actorId: talId,
+        lists: [
+          {
+            action: "remove",
+            listType: "custom",
+            listName: custom.name,
+            items: [{ item_id: aviId }],
+            targets: [],
+          },
+        ],
+      });
+      expect(itemUpdate).toHaveBeenCalledWith({
+        where: { id: aviId },
+        data: { deletedAt: expect.any(Date), reminderId: null },
+      });
+      expect(result.mutations).toEqual([
+        expect.objectContaining({ action: "remove", itemId: aviId, employeeId }),
+      ]);
+    });
+
+    it("fallback remove blocks a guest on a shared custom shell", async () => {
+      const guestId = "7cded1a2-c4c1-4edc-9d87-fe5ac740c1f7";
+      const custom = {
+        id: "shared-custom",
+        employeeId,
+        listType: "custom",
+        name: "קניות בית",
+        scope: "shared",
+        visibleTo: [employeeId, guestId],
+        titleField: "שם",
+        deletedAt: null,
+      };
+      const aviId = peerItemId;
+      listFindMany.mockResolvedValue([
+        {
+          ...custom,
+          items: [
+            {
+              id: aviId,
+              itemKey: "חלב",
+              data: { שם: "חלב" },
+              scope: "personal",
+              addedById: employeeId,
+              visibleTo: [employeeId],
+              deletedAt: null,
+              reminderId: null,
+            },
+          ],
+          employee: { id: employeeId, userId: "user-1" },
+        },
+      ]);
+      employeeFindUnique.mockResolvedValue({
+        userId: "user-1",
+        kind: "human",
+        isOwner: false,
+        isGuest: true,
+        name: "אורח",
+        nickname: "אורח",
+        id: guestId,
+      });
+      const result = await removeVisibleCustomItems({
+        userId: "user-1",
+        actorId: guestId,
+        lists: [
+          {
+            action: "remove",
+            listType: "custom",
+            listName: custom.name,
+            items: [{ item_id: aviId }],
+            targets: [],
+          },
+        ],
+      });
+      expect(itemUpdate).not.toHaveBeenCalled();
+      expect(result.mutations).toEqual([]);
+    });
+  });
+
   describe("whole shopping list share via item fan-out (merge visible_to)", () => {
     const michalId = "a11ce000-0000-4000-8000-000000000011";
     const milkId = "11111111-1111-4111-8111-111111111101";

@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import {
+  isGuestEmployee,
   llmItemLabel,
   parseAttachmentIds,
   parseJobUrgency,
@@ -1620,6 +1621,7 @@ export async function updateEmployeeRecord(
       actorId,
       listItem,
       {},
+      listItem.list,
     );
     if (!allowed) {
       throw new ForbiddenError("Item access denied");
@@ -1661,6 +1663,7 @@ export async function deleteEmployeeRecord(
       actorId,
       listItem,
       {},
+      listItem.list,
     );
     if (!allowed) {
       throw new ForbiddenError("Item access denied");
@@ -2402,8 +2405,57 @@ export type NestedRemindTxnMiss = {
 
 type WorkerAccessCache = {
   ownerDigital?: boolean;
-  actor?: { kind: string; isOwner: boolean } | null;
+  actor?: {
+    kind: string;
+    isOwner: boolean;
+    name?: string | null;
+    nickname?: string | null;
+    isGuest?: boolean | null;
+  } | null;
 };
+
+/** Optional list shell for F19 shared-list item mutate rights. */
+type ListShellAccess = {
+  scope?: string | null;
+  visibleTo?: unknown;
+};
+
+const ACTOR_ACCESS_SELECT = {
+  kind: true,
+  isOwner: true,
+  name: true,
+  nickname: true,
+  isGuest: true,
+} as const;
+
+async function loadActorAccess(
+  actorId: string,
+  cache: WorkerAccessCache,
+): Promise<NonNullable<WorkerAccessCache["actor"]> | null> {
+  if (cache.actor === undefined) {
+    cache.actor = prisma.employee?.findUnique
+      ? await prisma.employee.findUnique({
+          where: { id: actorId },
+          select: ACTOR_ACCESS_SELECT,
+        })
+      : null;
+  }
+  return cache.actor;
+}
+
+function actorIsGuest(
+  actor: NonNullable<WorkerAccessCache["actor"]> | null,
+): boolean {
+  if (!actor || actor.kind === "digital") {
+    return false;
+  }
+  return isGuestEmployee({
+    kind: "human",
+    name: actor.name ?? "",
+    nickname: actor.nickname,
+    isGuest: actor.isGuest ?? undefined,
+  });
+}
 
 /**
  * Remove/update of a digital-worker task: anyone the task involves may act on it
@@ -2432,44 +2484,41 @@ async function workerTaskAccess(
   if (actorId === employeeId || involvedIds.includes(actorId)) {
     return { allowed: true, involvedIds };
   }
-  if (cache.actor === undefined) {
-    cache.actor = prisma.employee?.findUnique
-      ? await prisma.employee.findUnique({
-          where: { id: actorId },
-          select: { kind: true, isOwner: true },
-        })
-      : null;
-  }
-  const allowed =
-    cache.actor?.kind === "digital" || cache.actor?.isOwner === true;
+  const actor = await loadActorAccess(actorId, cache);
+  const allowed = actor?.kind === "digital" || actor?.isOwner === true;
   return { allowed, involvedIds };
 }
 
 /**
- * Update/remove of a row on another human's list: only people it is shared
- * with (visible_to / added_by), account owners, and server-side worker turns.
+ * Update/remove of a row on another human's list (F19):
+ * book owner / addedBy, item co-share visibleTo, shared-list shell visibleTo,
+ * account owners, and digital workers. Guests never gain rights via visibleTo.
  */
 async function humanItemAccessAllowed(
   employeeId: string,
   actorId: string,
   item: { addedById?: string | null; visibleTo?: unknown },
   cache: WorkerAccessCache,
+  list?: ListShellAccess | null,
 ): Promise<boolean> {
   if (actorId === employeeId || item.addedById === actorId) {
     return true;
   }
+  const actor = await loadActorAccess(actorId, cache);
+  if (actorIsGuest(actor)) {
+    return false;
+  }
   if (idList(item.visibleTo).includes(actorId)) {
     return true;
   }
-  if (cache.actor === undefined) {
-    cache.actor = prisma.employee?.findUnique
-      ? await prisma.employee.findUnique({
-          where: { id: actorId },
-          select: { kind: true, isOwner: true },
-        })
-      : null;
+  if (
+    list &&
+    list.scope === "shared" &&
+    idList(list.visibleTo).includes(actorId)
+  ) {
+    return true;
   }
-  return cache.actor?.kind === "digital" || cache.actor?.isOwner === true;
+  return actor?.kind === "digital" || actor?.isOwner === true;
 }
 
 export interface FilingMutation {
@@ -3359,6 +3408,7 @@ async function applyListAction(
           actorId,
           existing,
           accessCache,
+          existing.list,
         ))
       ) {
         shareMisses.push(
@@ -3503,6 +3553,7 @@ async function applyListAction(
         actorId,
         existing,
         accessCache,
+        existing.list,
       ))
     ) {
       shareMisses.push({ itemId: existing.id, reason: "forbidden" });
@@ -4431,6 +4482,8 @@ async function findLiveListItemById(itemId: string, employeeId: string) {
           name: true,
           titleField: true,
           employeeId: true,
+          scope: true,
+          visibleTo: true,
         },
       },
     },
@@ -4474,6 +4527,8 @@ async function resolveLiveListItemForMutate(
           name: true,
           titleField: true,
           employeeId: true,
+          scope: true,
+          visibleTo: true,
         },
       },
     },
@@ -4509,6 +4564,7 @@ export async function removeVisibleCustomItems(input: {
     return { events, mutations, cancelledReminders, cancelledReminderIds };
   }
 
+  const accessCache: WorkerAccessCache = {};
   const lists = await prisma.employeeList.findMany({
     where: {
       listType: "custom",
@@ -4550,6 +4606,18 @@ export async function removeVisibleCustomItems(input: {
           (list.scope === "shared" && visibleTo.includes(input.actorId)) ||
           idList(existing.visibleTo).includes(input.actorId);
         if (!canSee) {
+          continue;
+        }
+        // F19: same mutate ACL as primary Apply (guest deny + shared shell).
+        if (
+          !(await humanItemAccessAllowed(
+            list.employeeId,
+            input.actorId,
+            existing,
+            accessCache,
+            list,
+          ))
+        ) {
           continue;
         }
         if (mutations.some((row) => row.itemId === existing.id)) {

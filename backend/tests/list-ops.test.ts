@@ -381,6 +381,19 @@ describe("list ops", () => {
     expect(accountOwner.applied).toBe(true);
   });
 
+  it("F19: refuses non-owner delete_list even when participant on shared list", async () => {
+    listFindFirst.mockResolvedValueOnce(
+      bugsList({
+        scope: "shared",
+        visibleTo: [amitId, talId],
+      }),
+    );
+    const [partner] = await run([op({ action: "delete_list" })], tal);
+    expect(partner.refusal?.reason).toBe("not_owner");
+    expect(listUpdate).not.toHaveBeenCalled();
+    expect(itemUpdateMany).not.toHaveBeenCalled();
+  });
+
   it("deletes a custom list, its rows, and their linked clocks", async () => {
     listFindFirst.mockResolvedValueOnce(bugsList());
 

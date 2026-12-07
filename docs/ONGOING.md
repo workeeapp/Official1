@@ -3,7 +3,7 @@
 **Role:** Short execution mirror of `docs/LUCY_MASTER_ROADMAP.md` §7.  
 **Update rule:** §6.2 — sync on every completed work unit.
 
-**Last synced:** 2026-12-05 — **Model-led Tips Stage A+B** docs closure for Official1-live commit **`3bd6874`** (offline **69/69**; **not pushed / not deployed**; Live DB tip + Lucy prompt sync outstanding; tip-unit push **BLOCKED**). Prior: **P2** `ae8d461`; **P0c** `48c2101`; gate still **NOT COMPLETE**. Soft Try stale-show / F1 / Prospect still deferred WIP.
+**Last synced:** 2026-12-06 — Docs sync to Git reality after **Semantic Authority** `370896d` + **P-Out A/B** `b4a3fea` (**committed + pushed**; **not deployed**; **not Live-validated**). Origin = HEAD `b4a3fea`. Soft Try stale-show / F1 / Prospect + Soft Try WIP in `chat.service.ts` / `show-button-dump.ts` remain untouched deferred local WIP. Comprehensive Validation Gate still **NOT COMPLETE**.
 
 ---
 
@@ -11,18 +11,22 @@
 
 | Field | Value |
 |-------|--------|
-| **Branch** | `feat/reminder-recurrence` (**ahead of origin**; includes `c9dcd51` + `18529c6` + `48c2101`) |
-| **Latest completed milestone (on origin)** | **H1b Tip-Contract** `6aadcb6`; Keep-Clock `0775a8a`; A+B `b63991e`; WA-Invite `9d66e15`; Orch `04c62b1` |
-| **Latest local (not pushed)** | **Official1-live Tips A+B** `3bd6874`; **P2 Places+Weather** suite; **P0c** `48c2101`; **Hapoel/UWM** `18529c6`; CP1–CP3 gap-fix `c9dcd51`; Soft Try owner-only `23c83f6` |
-| **Audit** | Unified System-Wide Audit **accepted as baseline** (report reviewed); gap closure started |
+| **Branch** | `feat/reminder-recurrence` — **synced with** `origin/feat/reminder-recurrence` at **`b4a3fea`** |
+| **HEAD / origin** | `b4a3feace2332aa8fe7c4d652b3597343bce9cef` (**pushed**; **not deployed**; Live-running version **not** claimed) |
+| **Latest on origin (newest first)** | **P-Out A/B eval-db** `b4a3fea` · **Semantic Authority** `370896d` · Tips A+B docs `72a6c0b` · **P2** `ae8d461` · **P0c** `48c2101` · **F5b** `2319e15` · **Hapoel/UWM** `18529c6` · CP1–CP3 `c9dcd51` · … |
+| **Deploy / Live-validated** | **None of the above claimed deployed.** SEM / P-Out = eval-db stub evidence only (**not** Live model-in-loop). Hapoel Live 4/4 and P2 Live 3/3 were run pre-push on those commits — **not** re-proven on current Live tree. |
+| **Audit** | Unified System-Wide Audit **accepted as baseline**; gap closure continues one unit at a time |
 | **Pilot release gate** | **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** — **NOT COMPLETE**. Suite PASS ≠ Pilot Ready. Stage 6 **cannot override** incomplete Gate |
-| **This work unit** | **Docs closure — Model-led Tips Stage A+B** (`3bd6874` on Official1-live); offline **69/69**; push/deploy/DB/prompt sync **not** done |
-| **CP1–CP3** | **CLOSED** — harness `a4a4a25` + soft-try `ea48734` + shopping/g2/ei-p0 `c9dcd51`; CP1 remains **PARTIAL**; P2 artifacts `.tmp-ei-p2-pw-cp-*` retained locally |
-| **Additional closed local evidence** | **EI fault-injection T1–T6** (local; not committed); **F5b** `2319e15`; **P0c** `48c2101`; **Hapoel** `18529c6` |
+| **This work unit** | **F19 Shared Deletion Without Confirmation** — committed locally (ACL + prompts + offline tests). **Not** pushed/deployed. Soft Try WIP preserved unstaged |
+| **CP1–CP3** | **CLOSED** on origin (`c9dcd51` + harness/soft-try wirings); CP1 remains **PARTIAL**; local Live artifacts retained / not re-run this unit |
+| **EI / P0c / P2** | **P0c** `48c2101` on origin (Weather+Market; Flights Live **deferred**, not failed). **P2 Places+Weather** `ae8d461` on origin (Live 3/3 recorded). **Not** full EI-Pilot; gate still **NOT COMPLETE** |
+| **Hapoel / F5b** | **On origin** (`18529c6` · `2319e15`). **Not deployed.** Do **not** describe as pending commit |
 | **Soft Try S2 observability WIP (uncommitted)** | Offline S2 loss **fingerprint** case in `soft-try-settlement-observability.offline.test.ts` only — spies/Live scoring SoT already `ca7a96c` / `ea48734` |
-| **Deferred local WIP (not this unit)** | Soft Try stale-show; F1 reminder DeliveryAttempt sourceKey; Prospect cold first-value brief; prior uncommitted docs/WIP |
-| **Active gate** | Controlled gap closure (one unit at a time). Comprehensive Validation gate **documented / NOT COMPLETE**. Soft Try Share theme **not** fully closed. **WA-Templates-P0** deferred (cloud + template-capable WA account) |
-| **Single next action** | Approve docs commit (Tips A+B closure) — then tip-unit push strategy / Live Tip DB update / Lucy prompt sync / optional Live smoke (separate approvals). Else **P3 Memory contrastive** — or optional Act non-reg Live / Flights P0c Live. Soft Try/Hybrid WIP deferred. **Do not** tip-only-push Live branch (blocked). **Do not** start full EI-Pilot / Templates / Soft Try stale-show without new approval |
+| **Deferred local WIP (not this unit)** | Soft Try stale-show; F1 reminder DeliveryAttempt sourceKey; Prospect cold first-value brief; Soft Try hunks in `chat.service.ts` / `show-button-dump.ts` — **preserve untouched** |
+| **Explicitly DEFERRED (not Active next)** | **Model Selection & Runtime Routing** · **Excel** Pre-Pilot candidate (adopted earlier, **not** immediate queue) |
+| **OPEN (not next)** | **Dynamic Runtime Source Discovery** — separate from Model Routing; shadow-first research only; **not** the next implementation unit |
+| **Active gate** | Product bug triage → one focused fix. Comprehensive Validation gate **documented / NOT COMPLETE**. Soft Try Share theme **not** fully closed. **WA-Templates-P0** deferred (cloud + template-capable WA account) |
+| **Single next action** | After triage approval: fix **one** ranked product bug (מחיקה / קבצים-תמונות). **Do not** start Model Selection, Source Discovery, Excel, Templates, PostSave→SoftTry, Tips-P0b, Planner, TQ, or Comprehensive Validation suite expansion without explicit approval. Tip-unit-only push Official1-live remains **BLOCKED** |
 
 ---
 
@@ -42,9 +46,22 @@
 
 ---
 
-## Hapoel / UWM incident fix — NARROW-COMMITTED `18529c6` (not pushed)
+## Semantic Authority + P-Out A/B — COMMITTED + PUSHED (`370896d` · `b4a3fea`)
 
-**Status:** Implemented + validated + **narrow-committed locally** as **`18529c6`** (2026-12-01). **Not pushed / not deployed.** Push and deploy require **separate explicit approval** — not part of Active next as a re-commit.
+**Status:** **Committed and pushed** to `origin/feat/reminder-recurrence` (HEAD `b4a3fea`, 2026-12-06). **Not deployed.** **Not Live-validated** (P-Out A/B = `sendChatMessage` eval-db with stub LLM).
+
+| Commit | What |
+|--------|------|
+| `370896d` | Model sole SEM; Backend ENF; `high_risk_consent` THIS-turn; P-Mass structured (no NL mass lexicon) |
+| `b4a3fea` | P-Out A/B integration proofs via `high-risk-gate-sendchat.eval-db.test.ts` (+ P-Mass multi-id remove) |
+
+**Not claimed:** Deploy; Live model-in-loop SEM/P-Out; closing Comprehensive Validation Gate.
+
+---
+
+## Hapoel / UWM incident fix — ON ORIGIN `18529c6` (not deployed)
+
+**Status:** Implemented + validated + **on origin** as **`18529c6`** (pushed with later stack through `b4a3fea`). **Not deployed.** Do **not** describe as pending commit.
 
 **Architecture:** Model proposes structured event candidates from retrieval prose; Backend independently validates calendar/TZ/UTC and arms only on trusted `eventAt`. Hapoel multi-row listing = regression fixture only (no sports-specific production path).
 
@@ -61,13 +78,13 @@
 
 **Known Limitation — Regex-gate stale-single-summary:** If deterministic `extractEventAtFromRetrievalText` stamps any `eventAt`, model enrich is skipped. A stale single-prose “next event” summary can therefore win over multi-row truth. Multi-row Hapoel-like corpus left regex null (model ran). **Out of scope to fix in this unit.**
 
-**Not claimed:** Push/deploy; fixing the regex-gate limitation; unrelated post-commit WIP on `chat.service.ts` / `reminder-fire.ts`; complete EI track under the Comprehensive Validation gate.
+**Not claimed:** Deploy; fixing the regex-gate limitation; unrelated Soft Try / Hybrid WIP on `chat.service.ts` / `reminder-fire.ts`; complete EI track under the Comprehensive Validation gate.
 
 ---
 
-## CP1–CP3 Live evidence standardization — CLOSED (gap-fix `c9dcd51`)
+## CP1–CP3 Live evidence standardization — CLOSED (gap-fix `c9dcd51` — on origin)
 
-**Status:** **Committed** (not pushed this unit). Harness + offline helpers (`a4a4a25`); soft-try wiring (`ea48734`); shopping · g2 · ei-p0 wirings (`c9dcd51`). Offline helpers **14/14** (re-verified this closure). Existing local Live reports + `.tmp-*-cp-*` side files for all four first suites — **not newly re-run**.
+**Status:** **On origin** (ancestor of `b4a3fea`). Harness + offline helpers (`a4a4a25`); soft-try wiring (`ea48734`); shopping · g2 · ei-p0 wirings (`c9dcd51`). Existing local Live reports + `.tmp-*-cp-*` side files — **not newly re-run** this sync.
 
 **What:** Shared `captureLiveTurnCheckpoints` / `captureMainLiveTurnCheckpoints` on existing `createLlmCallRecorder` — CP1 liveFacts+instructions+utterance (**PARTIAL**), CP2 raw reply, CP3 final reply+applied; correlatable `correlationId`; privacy-safe JSON + gitignored side files under `backend/scripts/.tmp-*-cp-*`.
 
@@ -75,7 +92,7 @@
 
 **Gate mapping:** Standard for Types A/B/C under Comprehensive Validation — **Partial** coverage until more suites + stronger CP1.
 
-**Not claimed:** Full-wire CP1; PIE decision-time inputs; all Live suites upgraded; Live re-run this unit; push/deploy.
+**Not claimed:** Full-wire CP1; PIE decision-time inputs; all Live suites upgraded; Live re-run this unit; deploy.
 
 ---
 
@@ -94,9 +111,9 @@
 
 **T6 v1:** Deterministic, **test-only**, cue-based conversational honesty scoring (five classes + separate execution outcome). **No** LLM judge; **no** production runtime import.
 
-### F5b cross-domain compensate — COMMITTED locally (not pushed) — 2026-12-04
+### F5b cross-domain compensate — ON ORIGIN `2319e15` (not deployed) — 2026-12-04
 
-**Status:** Product fix **implemented + verified** in working tree. **Not pushed / not deployed.**
+**Status:** Product fix **on origin** as **`2319e15`** (pushed with later stack through `b4a3fea`). **Not deployed.**
 
 **Behavior:** When a later core domain (`reminders` | `directory`) throws after earlier same-ACTION list/reminder creates, engine soft-deletes eligible created rows (exact id allowlist; no itemKey dedupe; no filing/shell/nested), returns honest ApplyResult (`cross_domain_created_then_compensated` / `later_domain_failed`), and HTTP 200. Retry of the same ACTION then yields **one** shopping item + **one** reminder.
 
@@ -106,7 +123,7 @@
 
 **O4 update:** Partial-apply cross-domain **compensate path fixed** for lists→reminders/directory. Full cross-domain txn / general idempotency still **not** claimed.
 
-**Not claimed:** Live model-in-loop for F5b; filing compensate; shell/nested compensate; push/deploy.
+**Not claimed:** Live model-in-loop for F5b; filing compensate; shell/nested compensate; deploy.
 
 ---
 
@@ -255,21 +272,19 @@ Known+closed → marker + notice; unknown-only invite; body preserved. **No Temp
 
 ---
 
-## Proposed next (not approved)
+## Proposed next (priority lock — 2026-12-06)
 
-1. **A+B closure** — done `b63991e`  
-2. **Keep-Clock Exception** — done `0775a8a`  
-3. **H1b Tip-Contract** — done `6aadcb6`; **genuine-silence Live** — done (this closure)  
-4. **Soft Try / Tip Share Live unit** — closed with limitations (S1 PASS; S2 PASS after owner-only fix; S3 `pass_model_avoided`; Backend suppress Live + Live co-share/assign open; theme not fully closed)  
-5. **Unified System-Wide Audit & Verification** — **accepted as baseline**; gap closure continues one unit at a time  
-6. **Cloud migration and WhatsApp account upgrade**  
-7. **WA-Templates-P0** — mandatory before pilot; **deferred** until step 6  
-8. **WhatsApp E2E**  
-9. **TQ** (evidence contribution) → **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** (**NOT COMPLETE**; sole validation owner) → **שלב 6 Pilot Readiness** (ops checklist consuming Gate; **cannot override** incomplete Gate) only after explicit gate approval  
+1. **F19** — code ready for review/commit approval; then remaining product bugs (קבצים/תמונות / other מחיקה) one unit at a time  
+2. **Product bugs — קבצים/תמונות** — next after F19 commit close (unless re-prioritized)  
+3. **Semantic Authority / P-Out** — pushed `370896d`/`b4a3fea`; deploy + Live validation **separate** later  
+4. **Cloud migration + WhatsApp business account** → then **WA-Templates-P0** (mandatory before pilot; not immediate)  
+5. **WhatsApp E2E** → **TQ** → **Comprehensive Validation Gate** (**NOT COMPLETE**) → **שלב 6 Pilot Readiness** only after explicit gate approval  
 
-**Deferred (not sequence-blocking):** Soft Try stale-show · F1 DeliveryAttempt sourceKey · Prospect cold first-value.  
-**Not default next ahead of this sequence:** PostSave→SoftTry · Comprehensive Validation suite expansion before inventory/matrix authorization · treating Hapoel as still pending commit (`18529c6` already local).  
-**NO-GO:** Planner · Tips-P0b · H1b-with-fallback · Templates inside Invite-P0 · starting Templates before cloud + account upgrade · marking Pilot Ready without Comprehensive Validation gate approval · treating UWM/suite PASS as full EI or UPI proof · Stage 6 overriding an incomplete Gate  
+**Explicitly DEFERRED (not Active next):** **Model Selection & Runtime Routing**.  
+**OPEN but not next:** **Dynamic Runtime Source Discovery** (separate from Model Routing).  
+**Pre-Pilot candidate, not immediate queue:** **Excel** analysis.  
+**Deferred local WIP:** Soft Try stale-show · F1 DeliveryAttempt sourceKey · Prospect cold first-value · Soft Try hunks in chat/show-button-dump.  
+**NO-GO without new approval:** Planner · Tips-P0b · PostSave→SoftTry · Templates before cloud+account · marking Pilot Ready without Comprehensive Validation gate · tip-only-push Official1-live · treating suite/UWM PASS as Gate closure 
 
 ---
 
