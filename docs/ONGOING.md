@@ -3,7 +3,7 @@
 **Role:** Short execution mirror of `docs/LUCY_MASTER_ROADMAP.md` §7.  
 **Update rule:** §6.2 — sync on every completed work unit.
 
-**Last synced:** 2026-12-06 — Docs sync to Git reality after **Semantic Authority** `370896d` + **P-Out A/B** `b4a3fea` (**committed + pushed**; **not deployed**; **not Live-validated**). Origin = HEAD `b4a3fea`. Soft Try stale-show / F1 / Prospect + Soft Try WIP in `chat.service.ts` / `show-button-dump.ts` remain untouched deferred local WIP. Comprehensive Validation Gate still **NOT COMPLETE**.
+**Last synced:** 2026-12-08 — **File/Photo Intent P0+P1** recorded as **COMPLETED locally** (docs Unit 3; atop prior **M7 Live L1–L3 PASS** docs). Soft Try stale-show / F1 / Prospect + Soft Try WIP in `chat.service.ts` / `show-button-dump.ts` remain untouched deferred local WIP. Comprehensive Validation Gate still **NOT COMPLETE**.
 
 ---
 
@@ -11,13 +11,17 @@
 
 | Field | Value |
 |-------|--------|
-| **Branch** | `feat/reminder-recurrence` — **synced with** `origin/feat/reminder-recurrence` at **`b4a3fea`** |
-| **HEAD / origin** | `b4a3feace2332aa8fe7c4d652b3597343bce9cef` (**pushed**; **not deployed**; Live-running version **not** claimed) |
-| **Latest on origin (newest first)** | **P-Out A/B eval-db** `b4a3fea` · **Semantic Authority** `370896d` · Tips A+B docs `72a6c0b` · **P2** `ae8d461` · **P0c** `48c2101` · **F5b** `2319e15` · **Hapoel/UWM** `18529c6` · CP1–CP3 `c9dcd51` · … |
-| **Deploy / Live-validated** | **None of the above claimed deployed.** SEM / P-Out = eval-db stub evidence only (**not** Live model-in-loop). Hapoel Live 4/4 and P2 Live 3/3 were run pre-push on those commits — **not** re-proven on current Live tree. |
+| **Branch** | `feat/reminder-recurrence` — local **ahead 3** of origin (`a790601` F19 · `0711ae7` File/Photo P1 · `358f72a` File/Photo P0 harness); origin tip **`c64b89c`** (attachments Live sendChat coverage) — verified at Unit 3 edit |
+| **HEAD / origin** | Local HEAD **`358f72a1a7e5cb50a9faddf13b9bf07c78388f08`** (P0 harness; **not pushed**). Origin **`c64b89c9bf3994c0ee76a2e6030accf013830104`**. Neither claimed **deployed**. Live-running build **not** claimed equal to either tip |
+| **Latest on origin (newest first)** | Attachments Live sendChat `c64b89c` · **P-Out A/B** `b4a3fea` · **Semantic Authority** `370896d` · Tips A+B docs `72a6c0b` · **P2** `ae8d461` · **P0c** `48c2101` · **F5b** `2319e15` · **Hapoel/UWM** `18529c6` · CP1–CP3 `c9dcd51` · … |
+| **Deploy / Live-validated** | **M7 L1–L3** = **Live backend behavioral validation PASS** on Official1-live (2026-12-08) — see M7 section below. File/Photo P0/P1 evidence = prior Live/offline runs (**not** re-run this docs unit). SEM / P-Out remain eval-db stub only (**not** Live model-in-loop). Hapoel Live 4/4 and P2 Live 3/3 were run pre-push on those commits — **not** re-proven on current Live tree. **No** origin tip claimed deployed |
 | **Audit** | Unified System-Wide Audit **accepted as baseline**; gap closure continues one unit at a time |
 | **Pilot release gate** | **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** — **NOT COMPLETE**. Suite PASS ≠ Pilot Ready. Stage 6 **cannot override** incomplete Gate |
-| **This work unit** | **F19 Shared Deletion Without Confirmation** — committed locally (ACL + prompts + offline tests). **Not** pushed/deployed. Soft Try WIP preserved unstaged |
+| **This work unit** | **Unit 3 — documentation only** — record File/Photo P0+P1 local completion + preserve M7 docs WIP. **No** stage/commit/push/deploy/sync/Live re-run in this unit |
+| **File/Photo P1** | Same-turn create-and-file — committed locally **`0711ae787dfb699ea982f09ae89a77217d28e9e0`**. **Not** pushed/deployed. **`lucy:sync-prompt` not run** |
+| **File/Photo P0** | Five-arm Live Coverage Matrix harness — committed locally **`358f72a1a7e5cb50a9faddf13b9bf07c78388f08`**. **Not** pushed/deployed |
+| **F19 (prior)** | Shared-list delete ACL — committed locally **`a790601`**. **Not** pushed/deployed. Soft Try WIP preserved unstaged |
+| **M7** | Flag **on** Official1-live only; offline/eval-db accepted earlier; **L1–L3 Live backend behavioral PASS** (2026-12-08). **Not** WhatsApp Desktop. Hard batch-open cap **15s** |
 | **CP1–CP3** | **CLOSED** on origin (`c9dcd51` + harness/soft-try wirings); CP1 remains **PARTIAL**; local Live artifacts retained / not re-run this unit |
 | **EI / P0c / P2** | **P0c** `48c2101` on origin (Weather+Market; Flights Live **deferred**, not failed). **P2 Places+Weather** `ae8d461` on origin (Live 3/3 recorded). **Not** full EI-Pilot; gate still **NOT COMPLETE** |
 | **Hapoel / F5b** | **On origin** (`18529c6` · `2319e15`). **Not deployed.** Do **not** describe as pending commit |
@@ -25,8 +29,8 @@
 | **Deferred local WIP (not this unit)** | Soft Try stale-show; F1 reminder DeliveryAttempt sourceKey; Prospect cold first-value brief; Soft Try hunks in `chat.service.ts` / `show-button-dump.ts` — **preserve untouched** |
 | **Explicitly DEFERRED (not Active next)** | **Model Selection & Runtime Routing** · **Excel** Pre-Pilot candidate (adopted earlier, **not** immediate queue) |
 | **OPEN (not next)** | **Dynamic Runtime Source Discovery** — separate from Model Routing; shadow-first research only; **not** the next implementation unit |
-| **Active gate** | Product bug triage → one focused fix. Comprehensive Validation gate **documented / NOT COMPLETE**. Soft Try Share theme **not** fully closed. **WA-Templates-P0** deferred (cloud + template-capable WA account) |
-| **Single next action** | After triage approval: fix **one** ranked product bug (מחיקה / קבצים-תמונות). **Do not** start Model Selection, Source Discovery, Excel, Templates, PostSave→SoftTry, Tips-P0b, Planner, TQ, or Comprehensive Validation suite expansion without explicit approval. Tip-unit-only push Official1-live remains **BLOCKED** |
+| **Active gate** | Comprehensive Validation gate **documented / NOT COMPLETE**. Soft Try Share theme **not** fully closed. **WA-Templates-P0** deferred (cloud + template-capable WA account) |
+| **Single next action** | **Pending explicit approval.** Tip-unit-only push Official1-live remains **BLOCKED** |
 
 ---
 
@@ -46,9 +50,48 @@
 
 ---
 
+## M7 — WhatsApp send-time media grouping — Live backend behavioral L1–L3 PASS (2026-12-08)
+
+**Status:** **Live backend behavioral validation PASS** on **Official1-live** (docs closure this unit). Engine already existed; flag enabled earlier on Live `.env` only (`WHATSAPP_MEDIA_GROUP_BY_SENT_AT=true`, `WHATSAPP_MEDIA_GROUP_WINDOW_SECONDS=10`). **Not** a git commit of the flag. **Not** WhatsApp Desktop UI validation. Hard batch-open cap remains **15 seconds** (`MEDIA_BATCH_MAX_MS`).
+
+**Method:** Graph API media uploads → HMAC-signed (`X-Hub-Signature-256`) POSTs to Live `http://127.0.0.1:3003/api/whatsapp/webhook` as speaker `טל` (`…5812`). Same production path: webhook → `inboundBatcher` / `mediaBatchHoldUntil` → download → `sendChatMessage`.
+
+| Arm | Result | Key evidence |
+|-----|--------|----------------|
+| **L1** co-sent (same `sentAt`, delivered ~5s apart) | **PASS** | Wall sends `23:56:27.819Z` / `+5.031s` / `+5.017s` + text `23:56:38.925Z`; logs `media_batch pending=1→2→3→4`; one `chat_start … files=3`; **3** Attachments (`9f78c087`, `6c1265e1`, `8bfaa070`) + **3** AttachmentLinks → **1** filing `67415f8d` (`בדיקת M7L1-1796687783019`); no dups |
+| **L2** after grouping window | **PASS** | New send `23:58:25.832Z`; separate `chat_start … files=1`; **1** Attachment `e3c02a0d` → filing `8c6036d2` (`M7L2-…`); L1 filing **still exactly 3** links |
+| **L3** single file | **PASS** | Send `23:59:15.722Z`; `files=1`; **1** Attachment `322ae128` → filing `07162ae8` (`M7L3-…`); ordinary path preserved |
+
+**Prior evidence (unchanged):** offline `whatsapp-media-grouping` + multi-file batch suites; eval-db M7 real-path grouping (flag-on harness).
+
+**Not claimed:** WhatsApp Desktop / consumer Graph multi-select album E2E; album-ID parser; File/Photo **intent** product bugs; deploy of any new commit for M7; Official1 (dev) `.env` flag-on.
+
+**Canonical product note:** `docs/features.md` §16.
+
+---
+
+## File/Photo Intent — P0+P1 COMPLETED locally (2026-12-08)
+
+**Status:** **COMPLETED locally** on `feat/reminder-recurrence`. **Not pushed. Not deployed.** `lucy:sync-prompt` **not run**. Comprehensive Validation Gate remains **NOT COMPLETE**. Canonical detail: roadmap §7 «File/Photo Intent».
+
+| Unit | Commit | Notes |
+|------|--------|--------|
+| **P1** | `0711ae787dfb699ea982f09ae89a77217d28e9e0` | SAME-TURN CREATE+FILE — `LLM.config.json` + `LLM.action.json` + runtime `ATTACHMENTS_RULE` |
+| **P0** | `358f72a1a7e5cb50a9faddf13b9bf07c78388f08` | Five-arm regression harness `attachment-intent-regressions.live-sendchat.eval-db.test.ts` |
+
+**Production path:** `ATTACHMENTS_RULE` is **runtime-critical**; JSON prompt files are SoT/seed alignment; `LLM.action.json` `systemMessage` prose is **not** the runtime instruction path; DB Lucy instructions lag until authorized sync.
+
+**Evidence previously obtained (not re-run during Unit 3 docs):** P0 **5/5** (incl. post-P1 P0-3) · full attachment-intent **13/13** · destination-ladder offline **4/4**.
+
+**Limitation (P0-1):** DB contact/attachment link may succeed while spoken verification reports failure.
+
+**Not claimed:** push; deploy; prompt sync; Gate closure.
+
+---
+
 ## Semantic Authority + P-Out A/B — COMMITTED + PUSHED (`370896d` · `b4a3fea`)
 
-**Status:** **Committed and pushed** to `origin/feat/reminder-recurrence` (HEAD `b4a3fea`, 2026-12-06). **Not deployed.** **Not Live-validated** (P-Out A/B = `sendChatMessage` eval-db with stub LLM).
+**Status:** **Committed and pushed** to `origin/feat/reminder-recurrence` (on origin; local tip may be ahead with F19). **Not deployed.** **Not Live-validated** (P-Out A/B = `sendChatMessage` eval-db with stub LLM).
 
 | Commit | What |
 |--------|------|
@@ -272,19 +315,24 @@ Known+closed → marker + notice; unknown-only invite; body preserved. **No Temp
 
 ---
 
-## Proposed next (priority lock — 2026-12-06)
+## Proposed next (priority lock — 2026-12-08)
 
-1. **F19** — code ready for review/commit approval; then remaining product bugs (קבצים/תמונות / other מחיקה) one unit at a time  
-2. **Product bugs — קבצים/תמונות** — next after F19 commit close (unless re-prioritized)  
-3. **Semantic Authority / P-Out** — pushed `370896d`/`b4a3fea`; deploy + Live validation **separate** later  
-4. **Cloud migration + WhatsApp business account** → then **WA-Templates-P0** (mandatory before pilot; not immediate)  
-5. **WhatsApp E2E** → **TQ** → **Comprehensive Validation Gate** (**NOT COMPLETE**) → **שלב 6 Pilot Readiness** only after explicit gate approval  
+**Active next:** **Pending explicit approval.**
+
+**Background (not authorized as next):**
+- **File/Photo Intent P0+P1** — **COMPLETED locally** (`0711ae7` · `358f72a`); **not** pushed/deployed; sync **not** run
+- **F19** — local `a790601` (push/deploy = separate approvals only if later authorized)
+- **M7** — Live backend L1–L3 **PASS**; do **not** reopen without new evidence
+- **Semantic Authority / P-Out** — on origin `370896d`/`b4a3fea`; deploy + Live validation **separate** later
+- **Cloud + WA business account** → then **WA-Templates-P0** (mandatory before pilot; not immediate)
+- **WhatsApp E2E** → **TQ** → **Comprehensive Validation Gate** (**NOT COMPLETE**) → **שלב 6 Pilot Readiness** only after explicit gate approval
 
 **Explicitly DEFERRED (not Active next):** **Model Selection & Runtime Routing**.  
 **OPEN but not next:** **Dynamic Runtime Source Discovery** (separate from Model Routing).  
 **Pre-Pilot candidate, not immediate queue:** **Excel** analysis.  
 **Deferred local WIP:** Soft Try stale-show · F1 DeliveryAttempt sourceKey · Prospect cold first-value · Soft Try hunks in chat/show-button-dump.  
-**NO-GO without new approval:** Planner · Tips-P0b · PostSave→SoftTry · Templates before cloud+account · marking Pilot Ready without Comprehensive Validation gate · tip-only-push Official1-live · treating suite/UWM PASS as Gate closure 
+**NO-GO without new approval:** Planner · Tips-P0b · PostSave→SoftTry · Templates before cloud+account · marking Pilot Ready without Comprehensive Validation gate · tip-only-push Official1-live · treating suite/UWM PASS as Gate closure · nominating F19 push / product-bug triage / deploy without explicit approval
+
 
 ---
 

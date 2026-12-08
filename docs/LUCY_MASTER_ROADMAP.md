@@ -793,7 +793,7 @@ Validation of Understand / Remember / ESD / EI / Act / Soft Try / Tips / PIE / B
 
 ## 7. סטטוס נוכחי
 
-**שער פעיל:** System-Wide Audit **accepted as baseline**; controlled gap closure **one unit at a time**. **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** = **mandatory before Pilot** · status **NOT COMPLETE** (docs entry + review corrections — **do not** mark Pilot Ready; **do not** expand suites for this gate yet; Stage 6 **cannot override** an incomplete gate). **Hapoel/UWM incident fix** `18529c6` — **narrow-committed locally; not pushed** (offline **58/58** · eval-db **2/2** · Live **4/4**; Known Limitation: Regex-gate stale-single-summary — see `docs/ONGOING.md`). **CP1–CP3 gap-fix CLOSED** (`c9dcd51` — harness + four suite wirings committed; local Live CP evidence retained / not re-run; CP1 PARTIAL) — **separate** from EI fault. **EI fault-injection T1–T6** evidence **accepted** (local offline + eval-db stub-LLM; not committed) — see §7 «EI fault-injection T1–T6». Soft Try / Tip Share Live unit **closed with limitations** (owner-only familiarity `23c83f6` on HEAD; S1 PASS; S2 PASS; S3 `pass_model_avoided` — not Backend `soft_try_suppressed` Live proof; Soft Try settlement spies/Live scoring SoT committed `ca7a96c`/`ea48734`; S2 loss fingerprint offline test **uncommitted WIP**). H1b Tip-Contract `6aadcb6` + genuine-silence Live **closed**. **Model-led Tips Stage A+B** — **`3bd6874`** on **Official1-live** `live/feat/reminder-recurrence` (offline **69/69**); **not pushed / not deployed**; Live Tip DB + Lucy prompt sync **outstanding**; tip-unit-only push **BLOCKED** (12 prior commits + PIE/familiarity deps). A+B `b63991e` + Keep-Clock `0775a8a` + WA-Invite `9d66e15` + Orch `04c62b1` **on origin**. **Task–Reminder Synchronization Policy** locked. Product lock: **any** business WhatsApp outside open 24h window → Meta-approved **Template** (known **and** unknown/acquisition). **WA-Templates-P0 = mandatory before pilot** but **deferred** until cloud + template-capable WhatsApp business account. Planner / Tips-P0b = **NO-GO**. Do **not** start multiple gaps in parallel. **Deferred local WIP:** Soft Try stale-show · F1 DeliveryAttempt sourceKey · Prospect cold first-value.
+**שער פעיל:** System-Wide Audit **accepted as baseline**; controlled gap closure **one unit at a time**. **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** = **mandatory before Pilot** · status **NOT COMPLETE** (docs entry + review corrections — **do not** mark Pilot Ready; **do not** expand suites for this gate yet; Stage 6 **cannot override** an incomplete gate). **M7** send-time media grouping — Official1-live flag **on**; **Live backend behavioral L1–L3 PASS** (2026-12-08; Graph uploads + HMAC-signed Live webhook; **not** WhatsApp Desktop; hard batch-open cap **15s**) — see §7 «M7». **File/Photo Intent P0+P1** — **COMPLETED locally** (P1 `0711ae787dfb699ea982f09ae89a77217d28e9e0` · P0 harness `358f72a1a7e5cb50a9faddf13b9bf07c78388f08`); **not pushed / not deployed**; `lucy:sync-prompt` **not** run — see §7 «File/Photo Intent». **F19** household shared-list delete — local commit `a790601` (**not** pushed). **Hapoel/UWM** `18529c6` + **F5b** `2319e15` + **P0c** `48c2101` + **P2** `ae8d461` + **SEM** `370896d` + **P-Out** `b4a3fea` **on origin** (**not deployed**). **CP1–CP3 gap-fix CLOSED** (`c9dcd51` — harness + four suite wirings; local Live CP evidence retained / not re-run; CP1 PARTIAL) — **separate** from EI fault. **EI fault-injection T1–T6** evidence **accepted** (local offline + eval-db stub-LLM; not committed) — see §7 «EI fault-injection T1–T6». Soft Try / Tip Share Live unit **closed with limitations** (owner-only familiarity `23c83f6`; S1 PASS; S2 PASS; S3 `pass_model_avoided` — not Backend `soft_try_suppressed` Live proof; Soft Try settlement spies/Live scoring SoT committed `ca7a96c`/`ea48734`; S2 loss fingerprint offline test **uncommitted WIP**). H1b Tip-Contract `6aadcb6` + genuine-silence Live **closed**. **Model-led Tips Stage A+B** — **`3bd6874`** on **Official1-live** `live/feat/reminder-recurrence` (offline **69/69**); **not pushed / not deployed**; Live Tip DB + Lucy prompt sync **outstanding**; tip-unit-only push **BLOCKED**. A+B `b63991e` + Keep-Clock `0775a8a` + WA-Invite `9d66e15` + Orch `04c62b1` **on origin**. **Task–Reminder Synchronization Policy** locked. Product lock: **any** business WhatsApp outside open 24h window → Meta-approved **Template** (known **and** unknown/acquisition). **WA-Templates-P0 = mandatory before pilot** but **deferred** until cloud + template-capable WhatsApp business account. Planner / Tips-P0b = **NO-GO**. Do **not** start multiple gaps in parallel. **Deferred local WIP:** Soft Try stale-show · F1 DeliveryAttempt sourceKey · Prospect cold first-value · Soft Try hunks in `chat.service.ts` / `show-button-dump.ts`. **Active next:** **Pending explicit approval.**
 
 **הושלם:**
 
@@ -822,6 +822,52 @@ Validation of Understand / Remember / ESD / EI / Act / Soft Try / Tips / PIE / B
 - **H1a Compact Capability Knowledge inject (סגור, committed `9858c80`, 2026-11-28)** — ראה §7 «H1a».
 - **§1.3 Bounded Intelligence Architecture (מתועד docs-only, 2026-11-28)** — עקרון מחייב; ראה §1.3.
 - **Prompt Architecture & Token Efficiency Audit (סגור read-only, 2026-11-28)** — ראה §7 «Prompt Architecture Audit». **לא מאשר יישום.**
+- **M7 — WhatsApp send-time media grouping Live backend behavioral L1–L3 (PASS, 2026-12-08)** — ראה §7 «M7».
+- **File/Photo Intent P0+P1 (COMPLETED locally, 2026-12-08)** — P1 `0711ae7` · P0 harness `358f72a`; **not pushed / not deployed**; ראה §7 «File/Photo Intent».
+
+### File/Photo Intent — P0 Live Coverage Matrix + P1 SAME-TURN CREATE+FILE (COMPLETED locally, 2026-12-08)
+
+**סטטוס:** **COMPLETED locally** on `feat/reminder-recurrence`. **Not pushed. Not deployed.** `lucy:sync-prompt` **was not run**. Comprehensive Validation Gate remains **NOT COMPLETE**.
+
+| Unit | Commit | Scope |
+|------|--------|--------|
+| **P1** | `0711ae787dfb699ea982f09ae89a77217d28e9e0` | Same-turn create-and-file prompt/runtime fix (`LLM.config.json` + `LLM.action.json` + `ATTACHMENTS_RULE` in `chat.service.ts`) |
+| **P0** | `358f72a1a7e5cb50a9faddf13b9bf07c78388f08` | Five-arm Live Coverage Matrix harness (`attachment-intent-regressions.live-sendchat.eval-db.test.ts`) |
+
+**Production instruction path (critical):**
+- Runtime **`ATTACHMENTS_RULE`** (appended for Lucy engine turns) is **required** for production-path SAME-TURN CREATE+FILE behavior — JSON-only prompt edits are **not** sufficient alone.
+- `LLM.config.json` / related prompt JSON remain **SoT / seed alignment** (new Lucy / after explicit sync).
+- `LLM.action.json` **`systemMessage` prose is not** the runtime instruction path (response_format / schema only for that surface).
+- **`lucy:sync-prompt` was not performed** in this unit stream — Live/prod Lucy DB instructions may still lag local SoT until an authorized sync.
+
+**Evidence previously obtained (not re-run during Unit 3 docs):**
+- P0 five-arm matrix **5/5** (includes post-P1 **P0-3** SAME-TURN create+file).
+- Full attachment-intent Live suite **13/13**.
+- Destination-ladder offline **4/4**.
+
+**Known limitation (P0-1):** contact/attachment **DB link can succeed** while spoken verification may still **report failure** — UX quirk retained; not claimed fixed.
+
+**Not claimed:** push; deploy; prompt sync; closing Comprehensive Validation Gate; WhatsApp Desktop / album E2E.
+
+**תיעוד ביצוע:** `docs/ONGOING.md` «File/Photo Intent».
+
+### M7 — WhatsApp send-time media grouping (Live backend behavioral L1–L3 PASS, 2026-12-08)
+
+**מה זה:** אופציונלי `WHATSAPP_MEDIA_GROUP_BY_SENT_AT` — קיבוץ לפי `sentAt` + חלון (ברירת מחדל 10s) מעבר ל־idle 3s, בלי לעבור את תקרת **15s** מפתיחת ה־batch (`MEDIA_BATCH_MAX_MS`).
+
+**סטטוס:** Official1-live רץ עם הדגל **on** (`.env` חי בלבד — **לא** ב־git). Offline + eval-db (harness flag-on) התקבלו קודם. **Live backend behavioral validation L1–L3 = PASS** (2026-12-08).
+
+**שיטת Live:** Graph media uploads + בקשות webhook חתומות HMAC (`X-Hub-Signature-256`) ל־Live API (`/api/whatsapp/webhook`) — אותו נתיב webhook → batcher → download → `sendChatMessage`. **לא** בוצעה בדיקה דרך WhatsApp Desktop.
+
+| Arm | תוצאה | ראיות מספריות |
+|-----|--------|----------------|
+| **L1** | **PASS** | שלוש תמונות אותו `sentAt`, הגעה ~5s זו מזו; `pending=1→2→3→4`; `chat_start … files=3`; **3** Attachments + **3** links → **1** filing (`67415f8d` / `M7L1-…`); בלי כפילויות |
+| **L2** | **PASS** | קובץ אחרי חלון הקיבוץ; `files=1`; filing נפרד (`8c6036d2`); L1 נשאר עם **3** links |
+| **L3** | **PASS** | קובץ יחיד; `files=1`; **1** Attachment + **1** link → filing (`07162ae8`) |
+
+**לא נטען:** album-ID parser; WhatsApp Desktop / consumer multi-select E2E; File/Photo **intent** product bugs; deploy של commit חדש ל־M7.
+
+**תיעוד מוצר:** `docs/features.md` §16 · `docs/ONGOING.md` «M7».
 
 ### Prompt Architecture & Token Efficiency Audit — (**CLOSED read-only, 2026-11-28**)
 
@@ -2419,6 +2465,9 @@ Acceptance לכל שלב: ראיות offline + Live `sendChatMessage`; הבחנ�
 3. **H1b Tip-Contract + genuine-silence Live** — Tip-Contract `6aadcb6` on origin; silence Live **closed this closure**.
 4. **Soft Try / Tip Share Live unit** — **closed with limitations** (S1 PASS; S2 PASS — owner-only ≠ `list_share` using + Soft Try delivered; S3 `pass_model_avoided`; Backend `soft_try_suppressed` Live + Live co-share/assign re-seed still open; theme not fully closed).
 5. **Unified System-Wide Audit & Verification** — **mandatory**; **accepted as baseline**; controlled gap closure one unit at a time. Feeds — does **not** close — the Comprehensive Validation gate.
+5a. **Controlled gap closure (on origin, not deployed)** — CP1–CP3 / Hapoel / F5b / P0c / P2 / SEM+P-Out.
+5b. **M7 Live backend behavioral L1–L3** — **PASS** (2026-12-08); docs closed; do **not** reopen without new evidence.
+5c. **File/Photo Intent P0+P1** — **COMPLETED locally** (P1 `0711ae787dfb699ea982f09ae89a77217d28e9e0` · P0 `358f72a1a7e5cb50a9faddf13b9bf07c78388f08`); **not pushed / not deployed**; prompt sync **not** run. **Active next:** **Pending explicit approval.**
 6. **Cloud migration and WhatsApp account upgrade** (infra prerequisites for Templates) — may proceed when approved; Templates still deferred until ready.
 7. **WA-Templates-P0** — still **mandatory before pilot**; **deferred** until step 6 (cloud + template-capable WhatsApp business account) is ready.
 8. **WhatsApp E2E**.
