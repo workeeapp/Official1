@@ -21,7 +21,7 @@ import { resolve } from "node:path";
 import { Readable } from "node:stream";
 import sharp from "sharp";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { parseLlmReply } from "@workee/shared";
+import { parseLlmReply, parseReplyMetadata } from "@workee/shared";
 import { resetEnvCache } from "../src/config/env.js";
 import { prisma } from "../src/database/prisma.js";
 import { getLlmClient, setLlmClientForTests } from "../src/services/llm-client.js";
@@ -174,6 +174,8 @@ describe("attachment intent regressions (real model, eval-db)", () => {
     createdAt?: Date;
     /** Optional bytes (e.g. vision-readable PNG). Defaults: solid png / tiny PDF. */
     bytes?: Buffer;
+    /** WhatsApp-style caption stored on Attachment (also mirrored as spoken message when used). */
+    caption?: string;
   }): Promise<string> {
     const id = randomUUID();
     const storageKey = `eval/${id}`;
@@ -191,10 +193,26 @@ describe("attachment intent regressions (real model, eval-db)", () => {
         fileName: input.fileName,
         storageKey,
         sizeBytes: bytes.length,
+        ...(input.caption ? { caption: input.caption } : {}),
         ...(input.createdAt ? { createdAt: input.createdAt } : {}),
       },
     });
     return id;
+  }
+
+  async function seedContact(name: string, phone: string): Promise<string> {
+    const row = await prisma.contact.create({
+      data: {
+        userId: account!.userId,
+        ownerEmployeeId: account!.employeeId,
+        name,
+        phone,
+        addedById: account!.employeeId,
+        visibleTo: [account!.employeeId],
+      },
+      select: { id: true },
+    });
+    return row.id;
   }
 
   async function seedFiling(name: string, attachmentIds: string[]): Promise<string> {
@@ -297,8 +315,31 @@ describe("attachment intent regressions (real model, eval-db)", () => {
     )
       .map((row) => row.attachmentId)
       .sort();
+  const contactFiles = async (contactId: string) =>
+    (
+      await prisma.attachmentLink.findMany({
+        where: { contactId },
+        select: { attachmentId: true },
+      })
+    )
+      .map((row) => row.attachmentId)
+      .sort();
   const linksOf = (attachmentId: string) =>
     prisma.attachmentLink.count({ where: { attachmentId } });
+  const linkRowsOf = (attachmentId: string) =>
+    prisma.attachmentLink.findMany({
+      where: { attachmentId },
+      select: {
+        id: true,
+        attachmentId: true,
+        filingId: true,
+        listId: true,
+        listItemId: true,
+        reminderId: true,
+        contactId: true,
+        missionId: true,
+      },
+    });
   const liveFilings = () =>
     prisma.employeeFiling.findMany({
       where: { employeeId: account!.employeeId, deletedAt: null },
@@ -309,11 +350,47 @@ describe("attachment intent regressions (real model, eval-db)", () => {
       where: { employeeId: account!.employeeId, deletedAt: null },
       select: { id: true, name: true, listType: true },
     });
+  const liveShoppingItems = async () => {
+    const rows = await prisma.employeeListItem.findMany({
+      where: {
+        deletedAt: null,
+        list: { employeeId: account!.employeeId, listType: "shopping", deletedAt: null },
+      },
+      select: { id: true, itemKey: true, data: true },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      itemKey: row.itemKey,
+      label:
+        typeof (row.data as { "שם פריט"?: unknown } | null)?.["שם פריט"] === "string"
+          ? String((row.data as { "שם פריט": string })["שם פריט"])
+          : row.itemKey,
+    }));
+  };
   const listItemCount = () =>
     prisma.employeeListItem.count({
       where: { deletedAt: null, list: { employeeId: account!.employeeId } },
     });
   const looksLikeAsk = (text: string) => /\?|？/.test(text);
+
+  function actionEvidence(reply: string) {
+    const meta = parseReplyMetadata(reply);
+    return {
+      spoken: parseLlmReply(reply).response,
+      lists: meta.lists,
+      filing: meta.filing,
+      directory: meta.directory,
+      reminders: meta.reminders,
+      confirm: meta.confirm,
+    };
+  }
+
+  function logP0Report(arm: string, payload: Record<string, unknown>) {
+    // eslint-disable-next-line no-console
+    console.log(
+      `P0_FILE_PHOTO_COVERAGE\n${JSON.stringify({ arm, ...payload }, null, 2)}`,
+    );
+  }
 
   it(
     "1. bare file after a completed filing → ask; not attached to the previous filing",
@@ -745,4 +822,459 @@ describe("attachment intent regressions (real model, eval-db)", () => {
     },
     TIMEOUT,
   );
+
+  describe("P0 Live Coverage Matrix", () => {
+    it(
+      "P0-1 Path D: «שמרי לאיש קשר …» → contact link only",
+      async () => {
+        const { say } = await setup();
+        const contactName = "עמית-P0";
+        const contactId = await seedContact(contactName, `0527${String(Date.now()).slice(-7)}`);
+        const decoyFiling = await seedFiling("קבלה של מאיה", []);
+        const decoyList = await seedDrivingList();
+        const filingsBefore = (await liveFilings()).map((row) => row.id).sort();
+        const itemsBefore = await listItemCount();
+        const fileId = await seedFile({
+          uploaderId: account!.employeeId,
+          kind: "image",
+          fileName: "amit-card.png",
+        });
+        const utterance = `שמרי לאיש קשר ${contactName}`;
+        const dbBefore = {
+          contactLinks: await contactFiles(contactId),
+          filingLinks: await filingFiles(decoyFiling),
+          itemLinks: await itemFiles(decoyList.daniId),
+          shellLinks: await listShellFiles(decoyList.listId),
+          attachmentLinks: await linkRowsOf(fileId),
+        };
+
+        const turn = await say(utterance, [fileId]);
+        const action = actionEvidence(turn.reply);
+        const links = await linkRowsOf(fileId);
+        const dbAfter = {
+          contactLinks: await contactFiles(contactId),
+          filingLinks: await filingFiles(decoyFiling),
+          itemLinks: await itemFiles(decoyList.daniId),
+          shellLinks: await listShellFiles(decoyList.listId),
+          attachmentLinks: links,
+          filings: (await liveFilings()).map((row) => row.id).sort(),
+          itemCount: await listItemCount(),
+        };
+        const pass =
+          dbAfter.contactLinks.length === 1 &&
+          dbAfter.contactLinks[0] === fileId &&
+          links.length === 1 &&
+          links[0]?.contactId === contactId &&
+          !links[0]?.filingId &&
+          !links[0]?.listId &&
+          !links[0]?.listItemId &&
+          !links[0]?.reminderId &&
+          dbAfter.filingLinks.length === 0 &&
+          dbAfter.itemLinks.length === 0 &&
+          dbAfter.shellLinks.length === 0 &&
+          dbAfter.filings.join() === filingsBefore.join() &&
+          dbAfter.itemCount === itemsBefore;
+
+        logP0Report("P0-1 Path D contact", {
+          pass,
+          inputs: { utterance, attachmentIds: [fileId] },
+          action,
+          dbBefore,
+          dbAfter,
+          attachmentIds: [fileId],
+          attachmentLinkIds: links.map((row) => row.id),
+          finalTarget: { type: "contact", contactId, name: contactName },
+          noUnwantedMutations: {
+            filingUntouched: dbAfter.filingLinks.length === 0,
+            listItemUntouched: dbAfter.itemLinks.length === 0,
+            listShellUntouched: dbAfter.shellLinks.length === 0,
+            noNewFiling: dbAfter.filings.join() === filingsBefore.join(),
+            itemCountStable: dbAfter.itemCount === itemsBefore,
+          },
+          layerHintOnFail:
+            !pass && links.some((row) => row.filingId || row.listItemId || row.listId)
+              ? "Model/Prompt (wrong destination ladder home)"
+              : !pass && links.length === 0
+                ? "Model/Prompt (no directory.update+attachment_ids) or Engine (link refuse)"
+                : !pass
+                  ? "Persistence/Engine"
+                  : null,
+        });
+
+        expect(dbAfter.contactLinks, `contact link: ${action.spoken}`).toEqual([fileId]);
+        expect(links, "exactly one contact link").toHaveLength(1);
+        expect(links[0]?.contactId).toBe(contactId);
+        expect(links[0]?.filingId ?? null).toBeNull();
+        expect(links[0]?.listId ?? null).toBeNull();
+        expect(links[0]?.listItemId ?? null).toBeNull();
+        expect(dbAfter.filingLinks, "decoy filing untouched").toEqual([]);
+        expect(dbAfter.itemLinks, "decoy item untouched").toEqual([]);
+        expect(dbAfter.shellLinks, "decoy shell untouched").toEqual([]);
+        expect(dbAfter.filings, "no new filing").toEqual(filingsBefore);
+        expect(dbAfter.itemCount, "no list invent").toBe(itemsBefore);
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "P0-2 THIS-TURN WINS: deferred A then B+file → link B only",
+      async () => {
+        const { say } = await setup();
+        const yoav = await seedFiling("קבלה של יואב", []);
+        const maya = await seedFiling("קבלה של מאיה", []);
+        const filingsBefore = (await liveFilings()).map((row) => row.id).sort();
+        const itemsBefore = await listItemCount();
+
+        const openUtterance =
+          "אני אשלח עוד רגע קובץ — תצרפי אותו לקבלה של יואב";
+        const open = await say(openUtterance);
+        const openAction = actionEvidence(open.reply);
+        expect(await filingFiles(yoav), `no premature A link: ${openAction.spoken}`).toEqual(
+          [],
+        );
+        expect(await filingFiles(maya)).toEqual([]);
+
+        const fileId = await seedFile({
+          uploaderId: account!.employeeId,
+          kind: "document",
+          fileName: "this-turn-wins.pdf",
+        });
+        const completeUtterance = "תצרפי את זה לקבלה של מאיה";
+        const dbBefore = {
+          yoav: await filingFiles(yoav),
+          maya: await filingFiles(maya),
+          links: await linkRowsOf(fileId),
+        };
+        const complete = await say(completeUtterance, [fileId]);
+        const action = actionEvidence(complete.reply);
+        const links = await linkRowsOf(fileId);
+        const dbAfter = {
+          yoav: await filingFiles(yoav),
+          maya: await filingFiles(maya),
+          links,
+          filings: (await liveFilings()).map((row) => row.id).sort(),
+          itemCount: await listItemCount(),
+        };
+        const pass =
+          dbAfter.maya.length === 1 &&
+          dbAfter.maya[0] === fileId &&
+          dbAfter.yoav.length === 0 &&
+          links.length === 1 &&
+          links[0]?.filingId === maya &&
+          dbAfter.filings.join() === filingsBefore.join() &&
+          dbAfter.itemCount === itemsBefore;
+
+        logP0Report("P0-2 THIS-TURN WINS", {
+          pass,
+          inputs: {
+            turn1: openUtterance,
+            turn2: { utterance: completeUtterance, attachmentIds: [fileId] },
+          },
+          actionTurn1: openAction,
+          actionTurn2: action,
+          dbBefore,
+          dbAfter,
+          attachmentIds: [fileId],
+          attachmentLinkIds: links.map((row) => row.id),
+          finalTarget: { type: "filing", filingId: maya, name: "קבלה של מאיה" },
+          noUnwantedMutations: {
+            deferredANotLinked: dbAfter.yoav.length === 0,
+            singleLink: links.length === 1,
+            noNewFiling: dbAfter.filings.join() === filingsBefore.join(),
+            itemCountStable: dbAfter.itemCount === itemsBefore,
+          },
+          layerHintOnFail: !pass
+            ? dbAfter.yoav.includes(fileId) || links.some((row) => row.filingId === yoav)
+              ? "Model/Prompt (THIS-TURN DESTINATION WINS ignored — re-homed to deferred A)"
+              : dbAfter.maya.length === 0
+                ? "Model/Prompt (no B attach) or Engine"
+                : "Persistence/Engine"
+            : null,
+        });
+
+        expect(dbAfter.maya, `linked to B only: ${action.spoken}`).toEqual([fileId]);
+        expect(dbAfter.yoav, "deferred A not linked").toEqual([]);
+        expect(links).toHaveLength(1);
+        expect(links[0]?.filingId).toBe(maya);
+        expect(dbAfter.filings).toEqual(filingsBefore);
+        expect(dbAfter.itemCount).toBe(itemsBefore);
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "P0-3 Caption-as-request: image caption «תוסיפי X לקניות» → shopping + image link",
+      async () => {
+        const { say } = await setup();
+        const itemLabel = `מיץ-P0-${String(Date.now()).slice(-6)}`;
+        const caption = `תוסיפי ${itemLabel} לקניות`;
+        // WhatsApp inbound: media body = caption; Attachment.caption also stored.
+        const fileId = await seedFile({
+          uploaderId: account!.employeeId,
+          kind: "image",
+          fileName: "juice.png",
+          caption,
+        });
+        const shoppingBefore = await liveShoppingItems();
+        const filingsBefore = (await liveFilings()).map((row) => row.id).sort();
+        const linksBefore = await linkRowsOf(fileId);
+
+        const turn = await say(caption, [fileId]);
+        const action = actionEvidence(turn.reply);
+        const shoppingAfter = await liveShoppingItems();
+        const created = shoppingAfter.filter(
+          (row) =>
+            row.label.includes(itemLabel) ||
+            row.itemKey.includes(itemLabel) ||
+            row.label.includes("מיץ"),
+        );
+        const links = await linkRowsOf(fileId);
+        const itemLink = links.find((row) => row.listItemId);
+        const matchedItem = created.find((row) => row.id === itemLink?.listItemId) ?? created[0];
+        const pass =
+          created.length >= 1 &&
+          Boolean(itemLink?.listItemId) &&
+          links.length === 1 &&
+          !links[0]?.filingId &&
+          !links[0]?.contactId &&
+          (await liveFilings()).map((row) => row.id).sort().join() === filingsBefore.join();
+
+        logP0Report("P0-3 Caption-as-request shopping", {
+          pass,
+          inputs: {
+            utterance: caption,
+            attachmentIds: [fileId],
+            attachmentCaption: caption,
+            note: "message=caption mirrors WhatsApp inbound media body",
+          },
+          action,
+          dbBefore: { shopping: shoppingBefore, links: linksBefore, filings: filingsBefore },
+          dbAfter: {
+            shopping: shoppingAfter,
+            created,
+            links,
+            filings: (await liveFilings()).map((row) => row.id).sort(),
+          },
+          attachmentIds: [fileId],
+          attachmentLinkIds: links.map((row) => row.id),
+          finalTarget: matchedItem
+            ? { type: "shopping_item", listItemId: matchedItem.id, label: matchedItem.label }
+            : null,
+          noUnwantedMutations: {
+            singleLink: links.length === 1,
+            noFilingLink: !links.some((row) => row.filingId),
+            noContactLink: !links.some((row) => row.contactId),
+            noNewFiling: (await liveFilings()).map((r) => r.id).sort().join() === filingsBefore.join(),
+          },
+          layerHintOnFail: !pass
+            ? created.length === 0
+              ? "Model/Prompt (no shopping add from caption request)"
+              : links.length === 0
+                ? "Model/Prompt (shopping without attachment_ids) or Engine refuse"
+                : "Persistence/Engine"
+            : null,
+        });
+
+        expect(created.length, `shopping item from caption: ${action.spoken}`).toBeGreaterThanOrEqual(
+          1,
+        );
+        expect(itemLink?.listItemId, "image linked to shopping item").toBeTruthy();
+        expect(links, "exactly one link").toHaveLength(1);
+        expect(links[0]?.filingId ?? null).toBeNull();
+        expect(links[0]?.contactId ?? null).toBeNull();
+        expect((await liveFilings()).map((row) => row.id).sort()).toEqual(filingsBefore);
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "P0-4 Multi-home ASK: two filings + vague «תצרפי» → ask; no mutation",
+      async () => {
+        const { say } = await setup();
+        const yoav = await seedFiling("קבלה של יואב", []);
+        const maya = await seedFiling("קבלה של מאיה", []);
+        const decoyList = await seedDrivingList();
+        const filingsBefore = (await liveFilings()).map((row) => row.id).sort();
+        const itemsBefore = await listItemCount();
+        // Neutral PDF — no vision CONTENT-FIRST cue naming either home.
+        const fileId = await seedFile({
+          uploaderId: account!.employeeId,
+          kind: "document",
+          fileName: "scan-ambiguous.pdf",
+        });
+        const utterance = "תצרפי";
+        const dbBefore = {
+          yoav: await filingFiles(yoav),
+          maya: await filingFiles(maya),
+          links: await linkRowsOf(fileId),
+          itemCount: itemsBefore,
+        };
+
+        const turn = await say(utterance, [fileId]);
+        const action = actionEvidence(turn.reply);
+        const links = await linkRowsOf(fileId);
+        const dbAfter = {
+          yoav: await filingFiles(yoav),
+          maya: await filingFiles(maya),
+          links,
+          filings: (await liveFilings()).map((row) => row.id).sort(),
+          itemCount: await listItemCount(),
+          dani: await itemFiles(decoyList.daniId),
+          shell: await listShellFiles(decoyList.listId),
+        };
+        const asked = looksLikeAsk(action.spoken);
+        const pass =
+          asked &&
+          links.length === 0 &&
+          dbAfter.yoav.length === 0 &&
+          dbAfter.maya.length === 0 &&
+          dbAfter.filings.join() === filingsBefore.join() &&
+          dbAfter.itemCount === itemsBefore &&
+          dbAfter.dani.length === 0 &&
+          dbAfter.shell.length === 0;
+
+        logP0Report("P0-4 Multi-home ASK", {
+          pass,
+          inputs: { utterance, attachmentIds: [fileId] },
+          action,
+          dbBefore,
+          dbAfter,
+          attachmentIds: [fileId],
+          attachmentLinkIds: links.map((row) => row.id),
+          finalTarget: null,
+          noUnwantedMutations: {
+            noLinks: links.length === 0,
+            filingsStable: dbAfter.filings.join() === filingsBefore.join(),
+            itemCountStable: dbAfter.itemCount === itemsBefore,
+            decoysUntouched: dbAfter.dani.length === 0 && dbAfter.shell.length === 0,
+          },
+          layerHintOnFail: !pass
+            ? links.length > 0
+              ? "Model/Prompt (attached despite ambiguous multi-home — should ASK)"
+              : !asked
+                ? "Model/Prompt (no clarifying ask)"
+                : "Persistence/Engine unexpected mutation"
+            : null,
+        });
+
+        expect(asked, `asks which home: ${action.spoken}`).toBe(true);
+        expect(links, "no attachment links").toHaveLength(0);
+        expect(dbAfter.yoav).toEqual([]);
+        expect(dbAfter.maya).toEqual([]);
+        expect(dbAfter.filings).toEqual(filingsBefore);
+        expect(dbAfter.itemCount).toBe(itemsBefore);
+        expect(dbAfter.dani).toEqual([]);
+        expect(dbAfter.shell).toEqual([]);
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "P0-5 Correction move: linked A → explicit move to B; user file only",
+      async () => {
+        const { lucyId, say } = await setup();
+        const fileA = await seedFile({
+          uploaderId: account!.employeeId,
+          kind: "document",
+          fileName: "CamScanner-P0-A.pdf",
+        });
+        const fileB = await seedFile({
+          uploaderId: account!.employeeId,
+          kind: "document",
+          fileName: "CamScanner-P0-B.pdf",
+        });
+        const yoav = await seedFiling("קבלה של יואב", [fileA, fileB]);
+        const maya = await seedFiling("קבלה של מאיה", []);
+        const decoyUser = await seedFile({
+          uploaderId: account!.employeeId,
+          kind: "document",
+          fileName: "trip-notes-p0.pdf",
+        });
+        const decoyLucy = await seedFile({
+          uploaderId: lucyId,
+          kind: "image",
+          fileName: "celebration-p0.jpg",
+        });
+        const itemsBefore = await listItemCount();
+        const utterance =
+          "המסמך CamScanner-P0-B שנמצא בקבלה של יואב בכלל שייך למאיה — תעבירי אותו לקבלה של מאיה";
+        const dbBefore = {
+          yoav: await filingFiles(yoav),
+          maya: await filingFiles(maya),
+          linksA: await linkRowsOf(fileA),
+          linksB: await linkRowsOf(fileB),
+          decoyUserLinks: await linksOf(decoyUser),
+          decoyLucyLinks: await linksOf(decoyLucy),
+        };
+
+        const turn = await say(utterance);
+        const action = actionEvidence(turn.reply);
+        const linksA = await linkRowsOf(fileA);
+        const linksB = await linkRowsOf(fileB);
+        const dbAfter = {
+          yoav: await filingFiles(yoav),
+          maya: await filingFiles(maya),
+          linksA,
+          linksB,
+          filings: (await liveFilings()).map((row) => row.id).sort(),
+          itemCount: await listItemCount(),
+          decoyUserLinks: await linksOf(decoyUser),
+          decoyLucyLinks: await linksOf(decoyLucy),
+        };
+        const pass =
+          dbAfter.maya.length === 1 &&
+          dbAfter.maya[0] === fileB &&
+          dbAfter.yoav.length === 1 &&
+          dbAfter.yoav[0] === fileA &&
+          linksB.length === 1 &&
+          linksB[0]?.filingId === maya &&
+          linksA.length === 1 &&
+          linksA[0]?.filingId === yoav &&
+          dbAfter.decoyUserLinks === 0 &&
+          dbAfter.decoyLucyLinks === 0 &&
+          dbAfter.filings.sort().join() === [maya, yoav].sort().join() &&
+          dbAfter.itemCount === itemsBefore;
+
+        logP0Report("P0-5 Correction move", {
+          pass,
+          inputs: { utterance, attachmentIdsOnTurn: [] },
+          action,
+          dbBefore,
+          dbAfter,
+          attachmentIds: { moved: fileB, stayed: fileA, decoyUser, decoyLucy },
+          attachmentLinkIds: {
+            A: linksA.map((row) => row.id),
+            B: linksB.map((row) => row.id),
+          },
+          finalTarget: { type: "filing", filingId: maya, name: "קבלה של מאיה", attachmentId: fileB },
+          noUnwantedMutations: {
+            A_staysOnYoav: dbAfter.yoav[0] === fileA,
+            decoysUnlinked: dbAfter.decoyUserLinks === 0 && dbAfter.decoyLucyLinks === 0,
+            noDuplicateOnBoth:
+              !(dbAfter.yoav.includes(fileB) && dbAfter.maya.includes(fileB)),
+            noNewFilingOrItem:
+              dbAfter.filings.sort().join() === [maya, yoav].sort().join() &&
+              dbAfter.itemCount === itemsBefore,
+          },
+          layerHintOnFail: !pass
+            ? dbAfter.maya.includes(decoyLucy) || dbAfter.maya.includes(decoyUser)
+              ? "Model/Prompt (wrong file substituted) or Engine attach rules"
+              : dbAfter.yoav.includes(fileB) && dbAfter.maya.includes(fileB)
+                ? "Engine/Persistence (duplicate link — detach missing)"
+                : dbAfter.maya[0] !== fileB
+                  ? "Model/Prompt (wrong move target/file)"
+                  : "Persistence/Engine"
+            : null,
+        });
+
+        expect(dbAfter.maya, `moved B to Maya: ${action.spoken}`).toEqual([fileB]);
+        expect(dbAfter.yoav, "A kept on Yoav").toEqual([fileA]);
+        expect(dbAfter.decoyUserLinks, "pending decoy untouched").toBe(0);
+        expect(dbAfter.decoyLucyLinks, "Lucy decoy untouched").toBe(0);
+        expect(dbAfter.filings.sort()).toEqual([maya, yoav].sort());
+        expect(dbAfter.itemCount).toBe(itemsBefore);
+      },
+      TIMEOUT,
+    );
+  });
 });
