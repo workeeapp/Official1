@@ -27,17 +27,8 @@ export type EventAtExtraction = {
     | "user_default";
 };
 
-/** True when `timeZone` is a valid IANA id accepted by Intl. */
-export function isValidIanaTimeZone(timeZone: string | null | undefined): boolean {
-  const zone = String(timeZone ?? "").trim();
-  if (!zone) return false;
-  try {
-    Intl.DateTimeFormat("en-US", { timeZone: zone }).format(new Date());
-    return true;
-  } catch {
-    return false;
-  }
-}
+import { isValidIanaTimeZone } from "@workee/shared";
+export { isValidIanaTimeZone };
 
 /** Absolute UTC/offset datetime — not date-only, not timezone-less local. */
 const ABSOLUTE_ISO_RE =

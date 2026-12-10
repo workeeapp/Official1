@@ -115,6 +115,15 @@ export type UwmMonitorState = {
   boundSources?: Array<{ url: string; sourceId: string; failCount: number }>;
   /** Dual-schedule precise arm (Phase 4). */
   nextPrecise?: UwmNextPrecise | null;
+  /** Generic count of accepted notifications sent (independent of check poll count). */
+  notificationsSent?: number;
+  /**
+   * Cross-item per-event dedupe ledger (`<eventBucket>:<phase>` → ISO).
+   * Prevents duplicate alerts even if legacy/fragmented items share the same event.
+   */
+  notifiedEventKeys?: Record<string, string>;
+  /** ISO timestamp of last event-driven trigger evaluation. */
+  lastEventTriggeredAt?: string;
 };
 
 export type UwmPollNotify = {

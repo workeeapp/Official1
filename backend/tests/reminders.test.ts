@@ -495,6 +495,62 @@ describe("toReminderSnapshotRow", () => {
       about_ids: ["amit-1"],
     });
   });
+
+  it("conditional watch ESD exposes next_check_at and does not invent notify from pending", () => {
+    const fireAt = new Date("2026-12-04T14:54:00.000Z");
+    const snap = toReminderSnapshotRow(
+      {
+        id: "uwm-1",
+        itemLabel: "מעקב הפועל",
+        listType: "tasks",
+        fireAt,
+        repeat: "3:hours",
+        pingIds: [tal.id],
+        ownerId: tal.id,
+        messageText: "brief",
+        status: "active",
+        sendStatus: "pending",
+        sentAt: null,
+        composeCondition: { type: "web_monitor", intent: "test" },
+        composeAtFire: true,
+      },
+      new Map([[tal.id, "טל"]]),
+    );
+    expect(snap.sent).toBe(false);
+    expect(snap.sent_at).toBeNull();
+    expect(snap.notify_status).toBe("pending");
+    expect(snap.notify_sent_at).toBeNull();
+    expect(snap.next_check_at).toBeTruthy();
+    expect(snap.next_check_at).toBe(snap.fire_at);
+  });
+
+  it("conditional watch ESD notify_* mirrors last real notify only", () => {
+    const fireAt = new Date("2026-12-04T14:54:00.000Z");
+    const sentAt = new Date("2026-11-30T05:55:00.000Z");
+    const snap = toReminderSnapshotRow(
+      {
+        id: "uwm-1",
+        itemLabel: "מעקב הפועל",
+        listType: "tasks",
+        fireAt,
+        repeat: "3:hours",
+        pingIds: [tal.id],
+        ownerId: tal.id,
+        messageText: "brief",
+        status: "active",
+        sendStatus: "sent",
+        sentAt,
+        composeCondition: { type: "web_monitor" },
+        composeAtFire: true,
+      },
+      new Map([[tal.id, "טל"]]),
+    );
+    expect(snap.sent).toBe(true);
+    expect(snap.notify_status).toBe("sent");
+    expect(snap.notify_sent_at).toBe(snap.sent_at);
+    expect(snap.next_check_at).toBe(snap.fire_at);
+    expect(snap.sent_at).not.toBe(snap.next_check_at);
+  });
 });
 
 describe("formatActiveRemindersReply", () => {

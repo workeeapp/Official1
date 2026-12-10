@@ -1,6 +1,7 @@
 /**
- * Asia/Jerusalem wall-clock arithmetic. Israel moves between UTC+2 and UTC+3, so a
- * fixed offset drifts by an hour twice a year; every conversion goes through Intl.
+ * Generic IANA wall-clock arithmetic + Asia/Jerusalem convenience wrappers.
+ * Named time zones move across DST transitions, so fixed offsets drift twice a year;
+ * every conversion goes through Intl.
  */
 export const JERUSALEM_TIME_ZONE = "Asia/Jerusalem";
 
@@ -26,26 +27,64 @@ const WEEKDAY_INDEX: Record<string, number> = {
   Sat: 6,
 };
 
-let formatter: Intl.DateTimeFormat | null = null;
+const partsFormatters = new Map<string, Intl.DateTimeFormat>();
+const validZoneCache = new Map<string, boolean>();
 
-function partsFormatter(): Intl.DateTimeFormat {
-  formatter ??= new Intl.DateTimeFormat("en-US", {
-    timeZone: JERUSALEM_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    weekday: "short",
-    hourCycle: "h23",
-  });
-  return formatter;
+/** Validate an IANA time zone name using Intl (cached). */
+export function isValidIanaTimeZone(zone: string | null | undefined): boolean {
+  const z = String(zone ?? "").trim();
+  if (!z || z.length > 64) return false;
+  const cached = validZoneCache.get(z);
+  if (cached !== undefined) return cached;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: z }).format(new Date(0));
+    validZoneCache.set(z, true);
+    return true;
+  } catch {
+    validZoneCache.set(z, false);
+    return false;
+  }
 }
 
-export function jerusalemParts(value: Date): JerusalemParts {
+/** Return `timeZone` when valid IANA, else `fallback` (default Asia/Jerusalem). */
+export function normalizeIanaTimeZone(
+  timeZone: string | null | undefined,
+  fallback = JERUSALEM_TIME_ZONE,
+): string {
+  const trimmed = String(timeZone ?? "").trim();
+  if (trimmed && isValidIanaTimeZone(trimmed)) {
+    return trimmed;
+  }
+  return isValidIanaTimeZone(fallback) ? fallback : JERUSALEM_TIME_ZONE;
+}
+
+function partsFormatterForZone(timeZone: string): Intl.DateTimeFormat {
+  const zone = normalizeIanaTimeZone(timeZone);
+  let dtf = partsFormatters.get(zone);
+  if (!dtf) {
+    dtf = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      weekday: "short",
+      hourCycle: "h23",
+    });
+    partsFormatters.set(zone, dtf);
+  }
+  return dtf;
+}
+
+/** Civil wall-clock parts in any valid IANA time zone (defaults to Asia/Jerusalem). */
+export function zonedParts(
+  value: Date,
+  timeZone: string | null | undefined = JERUSALEM_TIME_ZONE,
+): JerusalemParts {
   const parts: Record<string, string> = {};
-  for (const part of partsFormatter().formatToParts(value)) {
+  for (const part of partsFormatterForZone(normalizeIanaTimeZone(timeZone)).formatToParts(value)) {
     if (part.type !== "literal") {
       parts[part.type] = part.value;
     }
@@ -61,11 +100,43 @@ export function jerusalemParts(value: Date): JerusalemParts {
   };
 }
 
-/** Milliseconds Jerusalem is ahead of UTC at that instant (2h or 3h). */
-export function jerusalemOffsetMs(value: Date): number {
-  const p = jerusalemParts(value);
+export function jerusalemParts(value: Date): JerusalemParts {
+  return zonedParts(value, JERUSALEM_TIME_ZONE);
+}
+
+/** Milliseconds `timeZone` is ahead of UTC at that instant. */
+export function zonedOffsetMs(
+  value: Date,
+  timeZone: string | null | undefined = JERUSALEM_TIME_ZONE,
+): number {
+  const p = zonedParts(value, timeZone);
   const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
   return asUtc - Math.floor(value.getTime() / 1000) * 1000;
+}
+
+/** Milliseconds Jerusalem is ahead of UTC at that instant (2h or 3h). */
+export function jerusalemOffsetMs(value: Date): number {
+  return zonedOffsetMs(value, JERUSALEM_TIME_ZONE);
+}
+
+/**
+ * The instant clocks in `timeZone` show this wall time. Out-of-range day/month values
+ * roll over like Date.UTC. A time skipped by a spring-forward transition lands an hour later.
+ */
+export function zonedWallTimeToDate(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  second = 0,
+  timeZone: string | null | undefined = JERUSALEM_TIME_ZONE,
+): Date {
+  const zone = normalizeIanaTimeZone(timeZone);
+  const wall = Date.UTC(year, month - 1, day, hour, minute, second);
+  const firstGuess = wall - zonedOffsetMs(new Date(wall), zone);
+  const offset = zonedOffsetMs(new Date(firstGuess), zone);
+  return new Date(wall - offset);
 }
 
 /**
@@ -80,33 +151,68 @@ export function jerusalemWallTimeToDate(
   minute: number,
   second = 0,
 ): Date {
-  const wall = Date.UTC(year, month - 1, day, hour, minute, second);
-  const firstGuess = wall - jerusalemOffsetMs(new Date(wall));
-  const offset = jerusalemOffsetMs(new Date(firstGuess));
-  return new Date(wall - offset);
+  return zonedWallTimeToDate(year, month, day, hour, minute, second, JERUSALEM_TIME_ZONE);
+}
+
+/** Same wall-clock time in `timeZone`, `days` calendar days later (DST-safe). */
+export function addZonedDays(
+  value: Date,
+  days: number,
+  timeZone: string | null | undefined = JERUSALEM_TIME_ZONE,
+): Date {
+  const zone = normalizeIanaTimeZone(timeZone);
+  const p = zonedParts(value, zone);
+  return zonedWallTimeToDate(
+    p.year,
+    p.month,
+    p.day + days,
+    p.hour,
+    p.minute,
+    p.second,
+    zone,
+  );
 }
 
 /** Same Jerusalem wall-clock time, `days` calendar days later. */
 export function addJerusalemDays(value: Date, days: number): Date {
-  const p = jerusalemParts(value);
-  return jerusalemWallTimeToDate(p.year, p.month, p.day + days, p.hour, p.minute, p.second);
+  return addZonedDays(value, days, JERUSALEM_TIME_ZONE);
 }
 
-/** Same Jerusalem wall-clock time and day of month, clamped to the target month's length. */
-export function addJerusalemMonths(value: Date, months: number): Date {
-  const p = jerusalemParts(value);
+/** Same wall-clock time and day of month in `timeZone`, clamped to target month length. */
+export function addZonedMonths(
+  value: Date,
+  months: number,
+  timeZone: string | null | undefined = JERUSALEM_TIME_ZONE,
+): Date {
+  const zone = normalizeIanaTimeZone(timeZone);
+  const p = zonedParts(value, zone);
   const target = new Date(Date.UTC(p.year, p.month - 1 + months, 1));
   const lastDay = new Date(
     Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0),
   ).getUTCDate();
-  return jerusalemWallTimeToDate(
+  return zonedWallTimeToDate(
     target.getUTCFullYear(),
     target.getUTCMonth() + 1,
     Math.min(p.day, lastDay),
     p.hour,
     p.minute,
     p.second,
+    zone,
   );
+}
+
+/** Same Jerusalem wall-clock time and day of month, clamped to the target month's length. */
+export function addJerusalemMonths(value: Date, months: number): Date {
+  return addZonedMonths(value, months, JERUSALEM_TIME_ZONE);
+}
+
+/** YYYY-MM-DD in `timeZone` (defaults to Asia/Jerusalem). */
+export function formatZonedYmd(
+  value: Date,
+  timeZone: string | null | undefined = JERUSALEM_TIME_ZONE,
+): string {
+  const p = zonedParts(value, timeZone);
+  return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
 }
 
 /**

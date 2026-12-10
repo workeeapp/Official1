@@ -1,11 +1,21 @@
 import { createHash } from "node:crypto";
-import type { LlmComposeCondition } from "@workee/shared";
-import { parseComposeCondition } from "@workee/shared";
+import type {
+  LlmComposeCondition,
+  WatchLifecycleMode,
+  WatchNotifyMode,
+} from "@workee/shared";
 import {
+  formatZonedYmd,
+  JERUSALEM_TIME_ZONE,
+  parseComposeCondition,
+} from "@workee/shared";
+import {
+  collectConditionFieldRefs,
   compareWatchExpr,
   encodeFieldValueSha,
   evalWatchExprNode,
   watchFieldKey,
+  type WatchFieldRef,
 } from "./watch-expr.js";
 
 /** Structured signals from compose facts for condition evaluation. */
@@ -30,6 +40,13 @@ export type ComposeEvalFacts = {
   /** Fingerprint of the flight ETA sample (sha). */
   flightEtaFingerprint?: string;
   /** Fingerprint of flight status (status/delay/gate/times). */
+  /**
+   * Source-agnostic facts for the shared evaluator.
+   * Adapters fill these from retrieved rows. Model prose is not a source.
+   */
+  structuredFacts?: StructuredEvalFact[];
+  /** Event ids already notified for this watch (from monitorState). */
+  satisfiedEventIds?: string[];
   flightChangedFingerprint?: string;
   /** Minutes until sports kickoff. */
   sportsMatchEtaMinutes?: number | null;
@@ -37,6 +54,15 @@ export type ComposeEvalFacts = {
   sportsMatchFingerprint?: string;
   /** Resolved catalog field values for expr / field_changed. */
   exprFieldValues?: Record<string, number | null>;
+  /** Internal Lucy data watch facts (tasks/shopping/custom_list/filings/reminders). */
+  internalData?: {
+    count: number;
+    fingerprint: string;
+    overdueCount?: number;
+    summaryHe?: string;
+  };
+  /** Optional per-child facts for composite multi-source conditions. */
+  compositeSubFacts?: ComposeEvalFacts[];
   /** UWM Phase 3–5 gate payload from pollWebMonitor. */
   webMonitor?: {
     shouldNotify: boolean;
@@ -54,6 +80,116 @@ export type ComposeEvalFacts = {
   };
 };
 
+export interface ResolvedWatchLifecycle {
+  mode: WatchLifecycleMode;
+  until?: string;
+  maxNotifications?: number;
+}
+
+/**
+ * Resolve notification semantics (edge vs level) independently of lifecycle.
+ * Explicit condition.notifyMode always wins; otherwise preserves legacy
+ * watchOnce === false → level backward compatibility for existing watches.
+ */
+export function resolveWatchNotifyMode(input: {
+  condition: LlmComposeCondition;
+  watchOnce: boolean;
+}): WatchNotifyMode {
+  if (input.condition.notifyMode === "edge" || input.condition.notifyMode === "level") {
+    return input.condition.notifyMode;
+  }
+  return input.watchOnce === false ? "level" : "edge";
+}
+
+/**
+ * Resolve watch lifecycle (one_time | continuous | bounded) independently of check interval.
+ */
+export function resolveWatchLifecycle(input: {
+  condition: LlmComposeCondition;
+  watchOnce: boolean;
+  recurrence?: { until?: string; count?: number } | null;
+}): ResolvedWatchLifecycle {
+  const lc = input.condition.lifecycle;
+  if (lc) {
+    const until = lc.until ?? input.recurrence?.until;
+    const maxNotifications =
+      lc.maxNotifications ??
+      (lc.mode === "one_time" ? 1 : input.recurrence?.count);
+    return {
+      mode: lc.mode,
+      ...(until ? { until } : {}),
+      ...(maxNotifications ? { maxNotifications } : {}),
+    };
+  }
+  if (input.watchOnce) {
+    return { mode: "one_time", maxNotifications: 1 };
+  }
+  if (input.recurrence?.until || input.recurrence?.count) {
+    return {
+      mode: "bounded",
+      ...(input.recurrence.until ? { until: input.recurrence.until } : {}),
+      ...(input.recurrence.count ? { maxNotifications: input.recurrence.count } : {}),
+    };
+  }
+  return { mode: "continuous" };
+}
+
+/**
+ * Whether a conditional watch has reached its lifecycle termination boundary
+ * after an accepted notification or date bound.
+ */
+export function shouldCompleteWatchLifecycle(input: {
+  lifecycle: ResolvedWatchLifecycle;
+  notificationsSent: number;
+  now: Date;
+  timeZone?: string | null;
+}): boolean {
+  const tz = input.timeZone ?? JERUSALEM_TIME_ZONE;
+  if (input.lifecycle.until) {
+    const todayYmd = formatZonedYmd(input.now, tz);
+    if (todayYmd > input.lifecycle.until) {
+      return true;
+    }
+  }
+  if (input.lifecycle.mode === "one_time") {
+    return input.notificationsSent >= (input.lifecycle.maxNotifications ?? 1);
+  }
+  if (input.lifecycle.mode === "bounded") {
+    if (
+      input.lifecycle.maxNotifications != null &&
+      input.notificationsSent >= input.lifecycle.maxNotifications
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export type StructuredEvalFactStatus =
+  | "grounded"
+  | "missing"
+  | "non_numeric"
+  | "ambiguous"
+  | "conflict";
+
+/** Typed fact the condition engine can evaluate. Source adapters produce these. */
+export type StructuredEvalFact = {
+  source: string;
+  field: string;
+  entity?: string;
+  qualifier?: string;
+  valueNumber: number | null;
+  valueText?: string;
+  eventId: string;
+  observedAt: string;
+  provenance: {
+    sourceId: string;
+    kind: "api";
+    fetchedAt: string;
+  };
+  status: StructuredEvalFactStatus;
+};
+
 export type ComposeConditionFireGate = {
   /** When true, skip WhatsApp (clock still advances via settle). */
   skipSend: boolean;
@@ -61,6 +197,13 @@ export type ComposeConditionFireGate = {
   immediateSha?: string;
   /** Write to lastReportSha only after a successful WhatsApp send (mashov/weather). */
   shaAfterSend?: string;
+  /** Observability only — why skipSend (or empty when sending). */
+  skipReason?: string;
+  /**
+   * Grounded fact events that satisfied an expr this evaluation.
+   * Distinct from the boolean holding token. Empty when not instance-based.
+   */
+  matchedEventIds?: string[];
 };
 
 export type MarketPriceOp = "lt" | "lte" | "gt" | "gte" | "eq";
@@ -146,6 +289,7 @@ export function normalizeMarketPriceForLiveQuote(input: {
       op = "gte";
     }
     const next = {
+      ...input.condition,
       type: "market_price" as const,
       op: op as "lt" | "lte" | "gt" | "gte" | "eq",
       value,
@@ -181,7 +325,9 @@ export function isHoldingEdgeSha(sha: string | null | undefined): boolean {
   return (
     token === "market:below" ||
     token === "expr:hold" ||
-    token === "weather:wet"
+    token === "weather:wet" ||
+    token === "internal:hold" ||
+    token === "composite:hold"
   );
 }
 
@@ -195,6 +341,108 @@ function shouldSendHolding(
   alertWhileHolding: boolean,
 ): boolean {
   return alertWhileHolding ? holding : holding && !prevHolding;
+}
+
+export function readSatisfiedEventIds(raw: unknown): string[] {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
+  const ids = (raw as { satisfiedEventIds?: unknown }).satisfiedEventIds;
+  if (!Array.isArray(ids)) return [];
+  return ids
+    .map((id) => String(id ?? "").trim())
+    .filter(Boolean)
+    .slice(0, 64);
+}
+
+function normToken(value: string | undefined): string {
+  return String(value ?? "").trim().toLowerCase();
+}
+
+function factMatchesRef(
+  fact: StructuredEvalFact,
+  ref: WatchFieldRef,
+): boolean {
+  if (fact.field !== ref.field) return false;
+  if (ref.entity && normToken(fact.entity) !== normToken(ref.entity)) {
+    return false;
+  }
+  if (ref.qualifier && normToken(fact.qualifier) !== normToken(ref.qualifier)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * When an expr leaf points at structured facts, evaluate each grounded
+ * instance with the shared compare. Returns null when this expr has no
+ * structured instances and the scalar path should run.
+ */
+function evaluateExprInstances(input: {
+  condition: Extract<LlmComposeCondition, { type: "expr" }>;
+  facts: ComposeEvalFacts;
+  alertWhileHolding: boolean;
+}): ComposeConditionFireGate | null {
+  const facts = input.facts.structuredFacts ?? [];
+  if (facts.length === 0) return null;
+  const refs = collectConditionFieldRefs(input.condition).filter((ref) =>
+    facts.some((fact) => fact.field === ref.field),
+  );
+  if (refs.length === 0) return null;
+  if (refs.length !== 1) {
+    return { skipSend: true, skipReason: "expr_fact_alignment" };
+  }
+  const ref = refs[0]!;
+  const matched = facts.filter((fact) => factMatchesRef(fact, ref));
+  if (matched.length === 0) {
+    return { skipSend: true, skipReason: "expr_fact_missing" };
+  }
+  if (
+    matched.some(
+      (fact) => fact.status === "conflict" || fact.status === "ambiguous",
+    )
+  ) {
+    return { skipSend: true, skipReason: "expr_fact_unusable" };
+  }
+  const key = watchFieldKey(ref);
+  const seen = new Set(input.facts.satisfiedEventIds ?? []);
+  const matchedIds: string[] = [];
+  for (const fact of matched) {
+    if (fact.status !== "grounded" || fact.valueNumber == null) {
+      continue;
+    }
+    const values = {
+      ...(input.facts.exprFieldValues ?? {}),
+      [key]: fact.valueNumber,
+    };
+    const left = evalWatchExprNode(input.condition.left, values);
+    const right = evalWatchExprNode(input.condition.right, values);
+    if (left == null || right == null) continue;
+    const holds = compareWatchExpr(
+      left,
+      input.condition.compare,
+      right,
+      input.condition.tol ?? 0.5,
+    );
+    if (holds) matchedIds.push(fact.eventId);
+  }
+  if (matchedIds.length === 0) {
+    return { skipSend: true, skipReason: "expr_not_holding" };
+  }
+  const fresh = matchedIds.filter((id) => !seen.has(id));
+  // Per-fact event identity stays edge-triggered even when the watch's
+  // boolean notify mode is level. Level still applies to scalar expr.
+  void input.alertWhileHolding;
+  if (fresh.length === 0) {
+    return {
+      skipSend: true,
+      skipReason: "expr_events_already_seen",
+      matchedEventIds: matchedIds,
+    };
+  }
+  return {
+    skipSend: false,
+    matchedEventIds: fresh,
+    shaAfterSend: fresh[0]!.slice(0, 64),
+  };
 }
 
 /**
@@ -215,7 +463,7 @@ export function evaluateComposeCondition(input: {
     const price = input.facts.marketPrice;
     if (price == null || !Number.isFinite(price)) {
       // Cannot evaluate — skip quietly; leave edge state unchanged.
-      return { skipSend: true };
+      return { skipSend: true, skipReason: "market_price_missing" };
     }
     const holding = comparePrice(
       price,
@@ -232,6 +480,13 @@ export function evaluateComposeCondition(input: {
     return {
       skipSend: !shouldSend,
       immediateSha,
+      ...(shouldSend
+        ? {}
+        : {
+            skipReason: holding
+              ? "market_edge_already_holding"
+              : "market_not_holding",
+          }),
     };
   }
 
@@ -292,10 +547,13 @@ export function evaluateComposeCondition(input: {
   if (input.condition.type === "mashov_new") {
     const fp = String(input.facts.mashovFingerprint ?? "").trim();
     if (!fp) {
-      return { skipSend: true };
+      return { skipSend: true, skipReason: "mashov_fingerprint_missing" };
     }
     if (fp === last) {
-      return { skipSend: true };
+      return {
+        skipSend: true,
+        skipReason: "mashov_fingerprint_unchanged",
+      };
     }
     return {
       skipSend: false,
@@ -400,6 +658,14 @@ export function evaluateComposeCondition(input: {
   }
 
   if (input.condition.type === "expr") {
+    const instanced = evaluateExprInstances({
+      condition: input.condition,
+      facts: input.facts,
+      alertWhileHolding,
+    });
+    if (instanced) {
+      return instanced;
+    }
     const values = input.facts.exprFieldValues ?? {};
     const left = evalWatchExprNode(input.condition.left, values);
     const right = evalWatchExprNode(input.condition.right, values);
@@ -448,6 +714,110 @@ export function evaluateComposeCondition(input: {
     return {
       skipSend: false,
       shaAfterSend: encoded,
+    };
+  }
+
+  // Internal Lucy data watch (tasks / shopping / custom_list / filings / reminders).
+  if (input.condition.type === "internal_data") {
+    const data = input.facts.internalData;
+    if (!data) {
+      return { skipSend: true, skipReason: "internal_data_missing" };
+    }
+    if (input.condition.check === "changed") {
+      const fp = String(data.fingerprint ?? "").trim();
+      if (!fp) {
+        return { skipSend: true, skipReason: "internal_data_fingerprint_missing" };
+      }
+      if (fp === last) {
+        return { skipSend: true, skipReason: "internal_data_unchanged" };
+      }
+      return {
+        skipSend: false,
+        shaAfterSend: fp.slice(0, 64),
+      };
+    }
+    const count = data.count;
+    const thr = input.condition.threshold ?? 0;
+    let holding = false;
+    switch (input.condition.check) {
+      case "exists":
+        holding = count > 0;
+        break;
+      case "absent":
+        holding = count === 0;
+        break;
+      case "overdue_any":
+        holding = (data.overdueCount ?? 0) > 0;
+        break;
+      case "count_gt":
+        holding = count > thr;
+        break;
+      case "count_gte":
+        holding = count >= thr;
+        break;
+      case "count_lt":
+        holding = count < thr;
+        break;
+      case "count_eq":
+        holding = count === thr;
+        break;
+      default:
+        holding = false;
+    }
+    const prevHolding = last === "internal:hold";
+    const immediateSha = holding ? "internal:hold" : "internal:idle";
+    const shouldSend = shouldSendHolding(holding, prevHolding, alertWhileHolding);
+    return {
+      skipSend: !shouldSend,
+      immediateSha,
+      ...(shouldSend
+        ? {}
+        : {
+            skipReason: holding
+              ? "internal_edge_already_holding"
+              : "internal_not_holding",
+          }),
+    };
+  }
+
+  // Multi-source logical combinator across 2..4 child conditions (non-nested).
+  if (input.condition.type === "composite") {
+    const children = input.condition.conditions ?? [];
+    if (children.length < 2) {
+      return { skipSend: true, skipReason: "composite_invalid" };
+    }
+    const results = children.map((child, idx) => {
+      const childFacts = input.facts.compositeSubFacts?.[idx] ?? input.facts;
+      // Evaluate each child cleanly as a current predicate (level/presence).
+      const gate = evaluateComposeCondition({
+        condition: child,
+        facts: childFacts,
+        lastReportSha: "",
+        alertWhileHolding: true,
+      });
+      return {
+        child,
+        satisfied: !gate.skipSend,
+        fp: gate.shaAfterSend ?? gate.immediateSha ?? "",
+      };
+    });
+    const holding =
+      input.condition.combinator === "and"
+        ? results.every((r) => r.satisfied)
+        : results.some((r) => r.satisfied);
+    const prevHolding = last === "composite:hold";
+    const immediateSha = holding ? "composite:hold" : "composite:idle";
+    const shouldSend = shouldSendHolding(holding, prevHolding, alertWhileHolding);
+    return {
+      skipSend: !shouldSend,
+      immediateSha,
+      ...(shouldSend
+        ? {}
+        : {
+            skipReason: holding
+              ? "composite_edge_already_holding"
+              : "composite_not_holding",
+          }),
     };
   }
 
@@ -546,6 +916,16 @@ export function baselineShaForWatch(input: {
       return null;
     }
     return encodeFieldValueSha(current);
+  }
+  if (input.condition.type === "internal_data") {
+    if (input.condition.check === "changed") {
+      const fp = String(input.facts.internalData?.fingerprint ?? "").trim();
+      return fp ? fp.slice(0, 64) : null;
+    }
+    return gate.immediateSha ?? null;
+  }
+  if (input.condition.type === "composite") {
+    return gate.immediateSha ?? null;
   }
   if (input.condition.type === "web_monitor") {
     return null;

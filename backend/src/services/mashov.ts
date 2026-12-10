@@ -1781,6 +1781,14 @@ export async function resolveMashovReply(input: {
   dateBoundsInvalid?: boolean;
   now?: Date;
   fetchImpl?: typeof fetch;
+  /**
+   * Filled with structured grade rows before Hebrew formatting.
+   * Callers that only need prose can omit it.
+   */
+  structuredOut?: {
+    grades: MashovFacts["grades"];
+    childName: string;
+  };
 }): Promise<string> {
   const aspects = parseMashovAspects(input.aspects);
   const rangeResult = resolveMashovReplyRange({
@@ -1892,6 +1900,10 @@ export async function resolveMashovReply(input: {
     });
     const childName =
       `${picked.child.privateName}${picked.child.familyName ? ` ${picked.child.familyName}` : ""}`.trim();
+    if (input.structuredOut) {
+      input.structuredOut.grades = data.grades;
+      input.structuredOut.childName = childName;
+    }
     return formatMashovHebrew({
       childName,
       missingCreds: [],

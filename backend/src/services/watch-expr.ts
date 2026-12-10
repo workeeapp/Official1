@@ -1,8 +1,11 @@
-import type {
-  LlmComposeCondition,
-  WatchExprCompare,
-  WatchExprNode,
-  WatchExprOp,
+import {
+  addZonedDays,
+  formatZonedYmd,
+  JERUSALEM_TIME_ZONE,
+  type LlmComposeCondition,
+  type WatchExprCompare,
+  type WatchExprNode,
+  type WatchExprOp,
 } from "@workee/shared";
 import {
   fetchMarketFacts,
@@ -35,6 +38,10 @@ export type WatchFieldRef = {
   place?: string;
   symbol?: string;
   dayOffset?: number;
+  /** Source entity (child, account, row owner). Not a place name. */
+  entity?: string;
+  /** Field qualifier (subject, column, status). Not a ticker. */
+  qualifier?: string;
 };
 
 /** Stable map key for a field leaf. */
@@ -45,7 +52,9 @@ export function watchFieldKey(ref: WatchFieldRef): string {
     typeof ref.dayOffset === "number" && Number.isFinite(ref.dayOffset)
       ? String(Math.round(ref.dayOffset))
       : "0";
-  return `${ref.field}|${place}|${symbol}|${day}`;
+  const entity = (ref.entity ?? "").trim().toLowerCase();
+  const qualifier = (ref.qualifier ?? "").trim().toLowerCase();
+  return `${ref.field}|${place}|${symbol}|${day}|${entity}|${qualifier}`;
 }
 
 /** Collect all field leaves from an expr node. */
@@ -60,6 +69,8 @@ export function collectWatchFieldRefs(node: WatchExprNode): WatchFieldRef[] {
         ...(node.place ? { place: node.place } : {}),
         ...(node.symbol ? { symbol: node.symbol } : {}),
         ...(node.dayOffset != null ? { dayOffset: node.dayOffset } : {}),
+        ...(node.entity ? { entity: node.entity } : {}),
+        ...(node.qualifier ? { qualifier: node.qualifier } : {}),
       },
     ];
   }
@@ -115,14 +126,38 @@ async function resolveOneField(
   ref: WatchFieldRef,
   now: Date,
   fetchImpl: typeof fetch,
+  context?: { userId?: string; ownerId?: string; timeZone?: string | null },
 ): Promise<number | null> {
+  if (ref.field.startsWith("internal.")) {
+    if (!context?.userId || !context?.ownerId) {
+      return null;
+    }
+    const { resolveInternalNumericField } = await import("./monitoring-adapters.js");
+    return resolveInternalNumericField({
+      field: ref.field,
+      userId: context.userId,
+      ownerId: context.ownerId,
+      now,
+      timeZone: context.timeZone,
+    });
+  }
   if (ref.field.startsWith("weather.")) {
     const place = (ref.place ?? "").trim();
     if (!place) {
       return null;
     }
+    const dayOffset =
+      typeof ref.dayOffset === "number" && Number.isFinite(ref.dayOffset)
+        ? Math.max(0, Math.min(6, Math.round(ref.dayOffset)))
+        : 0;
+    const tz = context?.timeZone ?? JERUSALEM_TIME_ZONE;
+    const targetDate = formatZonedYmd(
+      dayOffset > 0 ? addZonedDays(now, dayOffset, tz) : now,
+      tz,
+    );
     const weather = await fetchWeatherFacts({
       place,
+      date: targetDate,
       aspects: ["temp", "summary"],
       now,
       fetchImpl,
@@ -130,11 +165,7 @@ async function resolveOneField(
     if (!weather) {
       return null;
     }
-    const dayOffset =
-      typeof ref.dayOffset === "number" && Number.isFinite(ref.dayOffset)
-        ? Math.max(0, Math.round(ref.dayOffset))
-        : 0;
-    const day = weather.days[dayOffset] ?? weather.days[0];
+    const day = weather.days[0];
     if (!day) {
       return null;
     }
@@ -178,7 +209,13 @@ async function resolveOneField(
 /** Resolve all unique field refs to numbers (null when unavailable). */
 export async function resolveWatchFieldValues(
   refs: WatchFieldRef[],
-  input?: { now?: Date; fetchImpl?: typeof fetch },
+  input?: {
+    now?: Date;
+    fetchImpl?: typeof fetch;
+    userId?: string;
+    ownerId?: string;
+    timeZone?: string | null;
+  },
 ): Promise<Record<string, number | null>> {
   const now = input?.now ?? new Date();
   const fetchImpl = input?.fetchImpl ?? fetch;
@@ -191,7 +228,11 @@ export async function resolveWatchFieldValues(
     }
     seen.add(key);
     try {
-      out[key] = await resolveOneField(ref, now, fetchImpl);
+      out[key] = await resolveOneField(ref, now, fetchImpl, {
+        userId: input?.userId,
+        ownerId: input?.ownerId,
+        timeZone: input?.timeZone,
+      });
     } catch {
       out[key] = null;
     }
@@ -253,6 +294,8 @@ export function evalWatchExprNode(
       place: node.place,
       symbol: node.symbol,
       dayOffset: node.dayOffset,
+      entity: node.entity,
+      qualifier: node.qualifier,
     });
     const v = values[key];
     return v != null && Number.isFinite(v) ? v : null;
@@ -321,6 +364,9 @@ export async function enrichEvalFactsForExpr<
   composePlace: string;
   now: Date;
   fetchImpl?: typeof fetch;
+  userId?: string;
+  ownerId?: string;
+  timeZone?: string | null;
 }): Promise<{ evalFacts: TEval; factsBundle: TBundle }> {
   if (
     input.condition.type !== "expr" &&
@@ -332,6 +378,9 @@ export async function enrichEvalFactsForExpr<
   const values = await resolveWatchFieldValues(refs, {
     now: input.now,
     fetchImpl: input.fetchImpl,
+    userId: input.userId,
+    ownerId: input.ownerId,
+    timeZone: input.timeZone,
   });
   const evalFacts = {
     ...input.evalFacts,

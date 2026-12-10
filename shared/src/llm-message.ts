@@ -306,28 +306,117 @@ export type WatchExprNode =
       place?: string;
       symbol?: string;
       dayOffset?: number;
+      /** Source entity (for example a child). Independent of place. */
+      entity?: string;
+      /** Qualifier within the entity (for example a subject). Independent of symbol. */
+      qualifier?: string;
     }
   | { op: WatchExprOp; args: WatchExprNode[] };
 
-/** Structured gate for conditional watch clocks («תעדכני אותי אם…»). */
-export type LlmComposeCondition =
+/** Independent lifecycle mode for any conditional monitor. */
+export type WatchLifecycleMode = "one_time" | "continuous" | "bounded";
+
+/** Source-triggering strategy: periodic polling, event-driven, or hybrid. */
+export type WatchTriggerMode = "poll" | "event" | "hybrid";
+
+/** Notification trigger semantics for holding conditions: edge (once per crossing) vs level (repeat while holding). */
+export type WatchNotifyMode = "edge" | "level";
+
+/** Explicit monitoring lifecycle bounds independent of check interval. */
+export interface WatchLifecycleConfig {
+  mode: WatchLifecycleMode;
+  /** Inclusive YYYY-MM-DD end date evaluated in scheduleTimeZone. */
+  until?: string;
+  /** Max accepted notifications before completion (distinct from check polls). */
+  maxNotifications?: number;
+}
+
+/**
+ * Shared generic monitoring metadata attachable to ANY compose_condition variant
+ * so check cadence, lifecycle duration, trigger mode, and notification timing
+ * remain independent across all source categories.
+ */
+export interface WatchMonitoringMeta {
+  lifecycle?: WatchLifecycleConfig;
+  triggerMode?: WatchTriggerMode;
+  notifyMode?: WatchNotifyMode;
+  /** Generic pre-event lead time in minutes (when applicable). */
+  leadTimeMinutes?: number;
+  /** Bounded overdue catch-up grace window in minutes (prevents overdue bursts). */
+  catchUpGraceMinutes?: number;
+}
+
+export type LlmInternalDataDomain =
+  | "tasks"
+  | "shopping"
+  | "custom_list"
+  | "filings"
+  | "reminders";
+
+export type LlmInternalDataCheck =
+  | "changed"
+  | "count_gt"
+  | "count_gte"
+  | "count_lt"
+  | "count_eq"
+  | "exists"
+  | "absent"
+  | "overdue_any";
+
+/** Monitor Lucy's own internal data, tasks, lists, filings, and reminders. */
+export interface LlmInternalDataCondition {
+  type: "internal_data";
+  domain: LlmInternalDataDomain;
+  listName?: string;
+  itemId?: string;
+  matchKey?: string;
+  check: LlmInternalDataCheck;
+  threshold?: number;
+}
+
+/** Multi-source logical combinator across 2..4 child conditions (non-nested). */
+export interface LlmCompositeCondition {
+  type: "composite";
+  combinator: "and" | "or";
+  conditions: LlmComposeCondition[];
+}
+
+export type LlmComposeConditionVariant =
   | {
       type: "market_price";
       op: "lt" | "lte" | "gt" | "gte" | "eq";
       value: number;
+      /** Optional per-condition ticker/symbol (e.g. inside composite watches). */
+      symbol?: string;
     }
   | {
       type: "weather_rain";
-      /** 0 = today (default); 1 = tomorrow forecast day. */
+      /** 0 = today (default); 1 = tomorrow; 2 = day after tomorrow, … up to 6. */
       dayOffset?: number;
+      /** Optional per-condition place (overrides top-level compose_place inside composite). */
+      place?: string;
     }
   | {
       /** Fingerprint weather body; send when it changes vs last_report_sha. */
       type: "weather_changed";
       dayOffset?: number;
+      /** Optional per-condition place (overrides top-level compose_place inside composite). */
+      place?: string;
     }
-  | { type: "mashov_new" }
-  | { type: "smartschool_new" }
+  | {
+      type: "mashov_new";
+      /** Optional per-condition child name (overrides top-level compose_place). */
+      child?: string;
+      /** Optional per-condition aspects (overrides top-level compose_aspects). */
+      aspects?: string[];
+    }
+  | {
+      type: "smartschool_new";
+      /** Optional per-condition child name (overrides top-level compose_place). */
+      child?: string;
+      /** Optional per-condition aspects (overrides top-level compose_aspects). */
+      aspects?: string[];
+    }
   | {
       /** Compare daily % change of two tickers (optionally on different day offsets). */
       type: "market_change_compare";
@@ -395,7 +484,12 @@ export type LlmComposeCondition =
       minutesBefore: number;
       competition: string;
     }
+  | LlmInternalDataCondition
+  | LlmCompositeCondition
   | LlmWebMonitorCondition;
+
+/** Structured gate for conditional watch clocks («תעדכני אותי אם…»). */
+export type LlmComposeCondition = LlmComposeConditionVariant & WatchMonitoringMeta;
 
 /** Open-ended semantic web monitor objective kinds (UWM Phase 1+). */
 export type LlmWebMonitorObjectiveKind =
@@ -552,6 +646,10 @@ export interface LlmReminderAction {
    * Null/omit = notify-only. Server allowlists owner-only lists.add|update.
    */
   onTriggerActions?: LlmOnTriggerActions | null;
+  /** Optional IANA time zone for wall-clock scheduling (defaults to Asia/Jerusalem). */
+  scheduleTimeZone?: string;
+  /** Wall-clock intent authority: asker | recipient | explicit | duration. */
+  wallClockIntent?: "asker" | "recipient" | "explicit" | "duration";
   /** Copy from this turn's EMPLOYEE_SAVED_DATA reminders[].reminder_id on remove/update. */
   reminderId: string;
   /**
@@ -3137,6 +3235,8 @@ function toReminderAction(value: unknown): LlmReminderAction | null {
     composePlace: parseComposePlace(record),
     scheduleAnchor: parseScheduleAnchor(record),
     scheduleOffsetMinutes: parseScheduleOffsetMinutes(record),
+    ...(parseScheduleTimeZone(record) ? { scheduleTimeZone: parseScheduleTimeZone(record) } : {}),
+    ...(parseWallClockIntent(record) ? { wallClockIntent: parseWallClockIntent(record) } : {}),
     composeCondition: parseComposeCondition(
       record.compose_condition ?? record.composeCondition,
     ),
@@ -3702,12 +3802,273 @@ export function parseWebMonitorCondition(
   return out;
 }
 
+const INTERNAL_DATA_DOMAINS = new Set<LlmInternalDataDomain>([
+  "tasks",
+  "shopping",
+  "custom_list",
+  "filings",
+  "reminders",
+]);
+
+const INTERNAL_DATA_CHECKS = new Set<LlmInternalDataCheck>([
+  "changed",
+  "count_gt",
+  "count_gte",
+  "count_lt",
+  "count_eq",
+  "exists",
+  "absent",
+  "overdue_any",
+]);
+
+function parseScheduleTimeZone(record: Record<string, unknown>): string | undefined {
+  const raw = readText(record, [
+    "schedule_time_zone",
+    "scheduleTimeZone",
+    "time_zone",
+    "timeZone",
+  ]).slice(0, 64);
+  return raw || undefined;
+}
+
+function parseWallClockIntent(
+  record: Record<string, unknown>,
+): "asker" | "recipient" | "explicit" | "duration" | undefined {
+  const raw = String(record.wall_clock_intent ?? record.wallClockIntent ?? "")
+    .trim()
+    .toLowerCase();
+  if (
+    raw === "asker" ||
+    raw === "recipient" ||
+    raw === "explicit" ||
+    raw === "duration"
+  ) {
+    return raw;
+  }
+  return undefined;
+}
+
+function parseWatchMonitoringMeta(
+  record: Record<string, unknown>,
+): WatchMonitoringMeta {
+  const out: WatchMonitoringMeta = {};
+
+  const lifecycleRaw =
+    record.lifecycle &&
+    typeof record.lifecycle === "object" &&
+    !Array.isArray(record.lifecycle)
+      ? (record.lifecycle as Record<string, unknown>)
+      : null;
+  const modeRaw = String(
+    lifecycleRaw?.mode ??
+      record.lifecycle_mode ??
+      record.lifecycleMode ??
+      "",
+  )
+    .trim()
+    .toLowerCase()
+    .replace(/-/g, "_");
+  const mode: WatchLifecycleMode | null =
+    modeRaw === "one_time" || modeRaw === "once" || modeRaw === "one_shot"
+      ? "one_time"
+      : modeRaw === "continuous" || modeRaw === "ongoing" || modeRaw === "indefinite"
+        ? "continuous"
+        : modeRaw === "bounded" || modeRaw === "limited"
+          ? "bounded"
+          : null;
+  const untilRaw = String(
+    lifecycleRaw?.until ?? record.until ?? "",
+  ).trim();
+  const until = /^\d{4}-\d{2}-\d{2}$/.test(untilRaw) ? untilRaw : undefined;
+  const maxNotifRaw =
+    lifecycleRaw?.max_notifications ??
+    lifecycleRaw?.maxNotifications ??
+    record.max_notifications ??
+    record.maxNotifications;
+  const maxNotifications =
+    typeof maxNotifRaw === "number" && Number.isFinite(maxNotifRaw) && maxNotifRaw >= 1
+      ? Math.round(maxNotifRaw)
+      : typeof maxNotifRaw === "string" && /^\d+$/.test(maxNotifRaw.trim()) && Number(maxNotifRaw.trim()) >= 1
+        ? Number(maxNotifRaw.trim())
+        : undefined;
+  if (mode) {
+    out.lifecycle = {
+      mode,
+      ...(until ? { until } : {}),
+      ...(maxNotifications ? { maxNotifications } : {}),
+    };
+  } else if (until || maxNotifications) {
+    out.lifecycle = {
+      mode: "bounded",
+      ...(until ? { until } : {}),
+      ...(maxNotifications ? { maxNotifications } : {}),
+    };
+  }
+
+  const triggerRaw = String(
+    record.trigger_mode ?? record.triggerMode ?? "",
+  )
+    .trim()
+    .toLowerCase();
+  if (triggerRaw === "poll" || triggerRaw === "event" || triggerRaw === "hybrid") {
+    out.triggerMode = triggerRaw;
+  }
+
+  const notifyRaw = String(
+    record.notify_mode ?? record.notifyMode ?? "",
+  )
+    .trim()
+    .toLowerCase();
+  if (notifyRaw === "edge" || notifyRaw === "level") {
+    out.notifyMode = notifyRaw;
+  }
+
+  const leadRaw = record.lead_time_minutes ?? record.leadTimeMinutes;
+  if (typeof leadRaw === "number" && Number.isFinite(leadRaw) && leadRaw > 0) {
+    out.leadTimeMinutes = Math.round(leadRaw);
+  } else if (typeof leadRaw === "string" && /^\d+$/.test(leadRaw.trim()) && Number(leadRaw.trim()) > 0) {
+    out.leadTimeMinutes = Number(leadRaw.trim());
+  }
+
+  const graceRaw =
+    record.catch_up_grace_minutes ?? record.catchUpGraceMinutes;
+  if (typeof graceRaw === "number" && Number.isFinite(graceRaw) && graceRaw >= 0) {
+    out.catchUpGraceMinutes = Math.round(graceRaw);
+  } else if (typeof graceRaw === "string" && /^\d+$/.test(graceRaw.trim())) {
+    out.catchUpGraceMinutes = Number(graceRaw.trim());
+  }
+
+  return out;
+}
+
+function attachMonitoringMeta(
+  base: LlmComposeConditionVariant | null,
+  record: Record<string, unknown>,
+): LlmComposeCondition | null {
+  if (!base) return null;
+  const meta = parseWatchMonitoringMeta(record);
+  if (Object.keys(meta).length === 0) return base;
+  return { ...base, ...meta };
+}
+
+function parseInternalDataCondition(
+  record: Record<string, unknown>,
+): LlmInternalDataCondition | null {
+  const domainRaw = String(record.domain ?? record.entity ?? record.source ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/-/g, "_");
+  const domainAliases: Record<string, LlmInternalDataDomain> = {
+    tasks: "tasks",
+    task: "tasks",
+    shopping: "shopping",
+    custom_list: "custom_list",
+    custom: "custom_list",
+    list: "custom_list",
+    filings: "filings",
+    filing: "filings",
+    reminders: "reminders",
+    reminder: "reminders",
+  };
+  const domain = domainAliases[domainRaw];
+  if (!domain || !INTERNAL_DATA_DOMAINS.has(domain)) {
+    return null;
+  }
+  const checkRaw = String(record.check ?? record.op ?? "changed")
+    .trim()
+    .toLowerCase()
+    .replace(/-/g, "_");
+  const check = INTERNAL_DATA_CHECKS.has(checkRaw as LlmInternalDataCheck)
+    ? (checkRaw as LlmInternalDataCheck)
+    : null;
+  if (!check) {
+    return null;
+  }
+  const listName = readText(record, ["list_name", "listName"]).slice(0, 120);
+  const itemId = readText(record, ["item_id", "itemId"]).slice(0, 64);
+  const matchKey = readText(record, ["match_key", "matchKey", "key", "query"]).slice(0, 120);
+  const thresholdRaw = record.threshold ?? record.value ?? record.count;
+  const threshold =
+    typeof thresholdRaw === "number" && Number.isFinite(thresholdRaw)
+      ? Math.round(thresholdRaw)
+      : typeof thresholdRaw === "string" && /^\d+$/.test(thresholdRaw.trim())
+        ? Number(thresholdRaw.trim())
+        : undefined;
+  if (
+    (check === "count_gt" ||
+      check === "count_gte" ||
+      check === "count_lt" ||
+      check === "count_eq") &&
+    threshold === undefined
+  ) {
+    return null;
+  }
+  return {
+    type: "internal_data",
+    domain,
+    ...(listName ? { listName } : {}),
+    ...(itemId ? { itemId } : {}),
+    ...(matchKey ? { matchKey } : {}),
+    check,
+    ...(threshold !== undefined ? { threshold } : {}),
+  };
+}
+
+function parseCompositeCondition(
+  record: Record<string, unknown>,
+  allowNested: boolean,
+): LlmCompositeCondition | null {
+  if (!allowNested) return null;
+  const combRaw = String(record.combinator ?? record.logic ?? record.op ?? "and")
+    .trim()
+    .toLowerCase();
+  const combinator: "and" | "or" | null =
+    combRaw === "and" || combRaw === "all"
+      ? "and"
+      : combRaw === "or" || combRaw === "any"
+        ? "or"
+        : null;
+  if (!combinator || !Array.isArray(record.conditions)) {
+    return null;
+  }
+  const children: LlmComposeCondition[] = [];
+  for (const entry of record.conditions.slice(0, 4)) {
+    const parsed = parseComposeConditionInternal(entry, false);
+    if (parsed && parsed.type !== "composite") {
+      children.push(parsed);
+    }
+  }
+  if (children.length < 2) {
+    return null;
+  }
+  return {
+    type: "composite",
+    combinator,
+    conditions: children,
+  };
+}
+
 /** Parse reminders[].compose_condition — null when absent or invalid. */
 export function parseComposeCondition(raw: unknown): LlmComposeCondition | null {
+  return parseComposeConditionInternal(raw, true);
+}
+
+function parseComposeConditionInternal(
+  raw: unknown,
+  allowComposite: boolean,
+): LlmComposeCondition | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return null;
   }
   const record = raw as Record<string, unknown>;
+  const variant = parseComposeConditionVariant(record, allowComposite);
+  return attachMonitoringMeta(variant, record);
+}
+
+function parseComposeConditionVariant(
+  record: Record<string, unknown>,
+  allowComposite: boolean,
+): LlmComposeConditionVariant | null {
   const type = String(record.type ?? "")
     .trim()
     .toLowerCase();
@@ -3715,9 +4076,15 @@ export function parseComposeCondition(raw: unknown): LlmComposeCondition | null 
     const dayOffset = parseDayOffset(
       record.day_offset ?? record.dayOffset ?? record.offset,
     );
-    return dayOffset != null && dayOffset !== 0
-      ? { type: "weather_rain", dayOffset }
-      : { type: "weather_rain" };
+    const place = readText(record, ["place", "location", "city", "מקום"]).slice(
+      0,
+      255,
+    );
+    return {
+      type: "weather_rain",
+      ...(dayOffset != null ? { dayOffset } : {}),
+      ...(place ? { place } : {}),
+    };
   }
   if (
     type === "weather_changed" ||
@@ -3727,12 +4094,32 @@ export function parseComposeCondition(raw: unknown): LlmComposeCondition | null 
     const dayOffset = parseDayOffset(
       record.day_offset ?? record.dayOffset ?? record.offset,
     );
-    return dayOffset != null && dayOffset !== 0
-      ? { type: "weather_changed", dayOffset }
-      : { type: "weather_changed" };
+    const place = readText(record, ["place", "location", "city", "מקום"]).slice(
+      0,
+      255,
+    );
+    return {
+      type: "weather_changed",
+      ...(dayOffset != null ? { dayOffset } : {}),
+      ...(place ? { place } : {}),
+    };
   }
   if (type === "mashov_new" || type === "mashov") {
-    return { type: "mashov_new" };
+    const child = readText(record, ["child", "student", "place", "ילד"]).slice(
+      0,
+      120,
+    );
+    const aspects = Array.isArray(record.aspects)
+      ? record.aspects
+          .map((a) => String(a ?? "").trim())
+          .filter(Boolean)
+          .slice(0, 8)
+      : [];
+    return {
+      type: "mashov_new",
+      ...(child ? { child } : {}),
+      ...(aspects.length > 0 ? { aspects } : {}),
+    };
   }
   if (
     type === "smartschool_new" ||
@@ -3740,7 +4127,21 @@ export function parseComposeCondition(raw: unknown): LlmComposeCondition | null 
     type === "smart_school_new" ||
     type === "smart_school"
   ) {
-    return { type: "smartschool_new" };
+    const child = readText(record, ["child", "student", "place", "ילד"]).slice(
+      0,
+      120,
+    );
+    const aspects = Array.isArray(record.aspects)
+      ? record.aspects
+          .map((a) => String(a ?? "").trim())
+          .filter(Boolean)
+          .slice(0, 8)
+      : [];
+    return {
+      type: "smartschool_new",
+      ...(child ? { child } : {}),
+      ...(aspects.length > 0 ? { aspects } : {}),
+    };
   }
   if (
     type === "market_change_compare" ||
@@ -3798,10 +4199,18 @@ export function parseComposeCondition(raw: unknown): LlmComposeCondition | null 
     if (!MARKET_PRICE_OPS.has(op) || !Number.isFinite(value)) {
       return null;
     }
+    const symbol = readText(record, [
+      "symbol",
+      "ticker",
+      "place",
+      "query",
+      "סימול",
+    ]).slice(0, 64);
     return {
       type: "market_price",
       op: op as "lt" | "lte" | "gt" | "gte" | "eq",
       value,
+      ...(symbol ? { symbol } : {}),
     };
   }
   if (
@@ -4048,6 +4457,17 @@ export function parseComposeCondition(raw: unknown): LlmComposeCondition | null 
   ) {
     return parseFieldChangedCondition(record);
   }
+  if (
+    type === "internal_data" ||
+    type === "internal" ||
+    type === "saved_data_watch" ||
+    type === "lucy_data"
+  ) {
+    return parseInternalDataCondition(record);
+  }
+  if (type === "composite" || type === "multi_source" || type === "all_of" || type === "any_of") {
+    return parseCompositeCondition(record, allowComposite);
+  }
   return null;
 }
 
@@ -4074,6 +4494,12 @@ const WATCH_EXPR_FIELDS = new Set([
   "market.price",
   "market.change_pct",
   "market.change_abs",
+  "internal.tasks_count",
+  "internal.shopping_count",
+  "internal.filings_count",
+  "internal.reminders_count",
+  "internal.overdue_tasks_count",
+  "mashov.grade",
 ]);
 const WATCH_EXPR_MAX_DEPTH = 3;
 const WATCH_EXPR_MAX_LEAVES = 4;
@@ -4152,11 +4578,19 @@ export function parseWatchExprNode(
     const dayOffset = parseDayOffset(
       row.day_offset ?? row.dayOffset ?? row.offset,
     );
+    const entity = readText(row, ["entity", "child", "ילד"]).slice(0, 120);
+    const qualifier = readText(row, [
+      "qualifier",
+      "subject",
+      "מקצוע",
+    ]).slice(0, 120);
     return {
       field: normalized,
       ...(place ? { place } : {}),
       ...(symbol ? { symbol } : {}),
       ...(dayOffset != null ? { dayOffset } : {}),
+      ...(entity ? { entity } : {}),
+      ...(qualifier ? { qualifier } : {}),
     };
   }
   const opRaw = String(row.op ?? row.operator ?? "")

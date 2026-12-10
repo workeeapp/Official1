@@ -7,6 +7,7 @@ import type {
 import {
   addJerusalemDays,
   addReminderInterval,
+  addZonedDays,
   anchorRecurrence,
   applyRecurrenceException,
   baseRecurrenceOccurrence,
@@ -17,6 +18,8 @@ import {
   formatRecurrenceHe,
   formatReminderIntervalHe,
   isSubHourlyRecurrence,
+  isValidIanaTimeZone,
+  JERUSALEM_TIME_ZONE,
   MIN_REPEAT_INTERVAL_MINUTES,
   jerusalemParts,
   jerusalemWallTimeToDate,
@@ -24,6 +27,7 @@ import {
   listOccurrences,
   nextOccurrence,
   nextWeekdayFireAt,
+  normalizeIanaTimeZone,
   parseRecurrence,
   parseStoredRepeat,
   pruneRecurrenceExceptions,
@@ -32,6 +36,8 @@ import {
   reminderActionFromNestedRemind,
   serializeRecurrence,
   serializeReminderRepeat,
+  zonedParts,
+  zonedWallTimeToDate,
   withRecurrenceException,
   withinUntil,
   type LlmListType,
@@ -60,6 +66,7 @@ import {
 import {
   conditionFromReminderJson,
   normalizeMarketPriceForLiveQuote,
+  resolveWatchNotifyMode,
 } from "./compose-condition.js";
 import { fetchQuote } from "./market.js";
 import { scheduleSoon } from "./reminder-fire.js";
@@ -68,7 +75,6 @@ import {
   conditionHasTimeBeforeEvent,
   type UwmBootstrapArmStatus,
 } from "./uwm-create-bootstrap.js";
-import { isValidIanaTimeZone } from "./uwm-event-at.js";
 import { seedWatchBaseline } from "./watch-baseline.js";
 import {
   normalizeWatchTriggerPackage,
@@ -275,9 +281,30 @@ export interface ReminderSnapshotRow {
   /** Plugin aspects at fire (mashov/weather/market). */
   compose_aspects?: string[];
   status: string;
+  /**
+   * Last outbound notify outcome (pending|sent|failed) — not quiet poll completion.
+   * Quiet monitoring polls advance fire_at / next_check_at without changing these.
+   */
   send_status: "pending" | "sent" | "failed";
+  /** True only when send_status is sent (last notify), never for poll-only advances. */
   sent: boolean;
+  /** Jerusalem time of last outbound notify; null until a real notify settles. */
   sent_at: string | null;
+  /**
+   * Conditional watches: same as fire_at while active — next scheduled check/poll.
+   * Distinct from sent_at (notify). Omitted for unconditional clocks.
+   */
+  next_check_at?: string | null;
+  /**
+   * Conditional watches: alias of send_status for notify vs poll clarity.
+   * pending = no successful notify yet; sent = last notify outbound settled;
+   * failed = last notify attempt failed. Quiet polls do not change this.
+   */
+  notify_status?: "pending" | "sent" | "failed";
+  /** Conditional watches: alias of sent_at (last notify only). */
+  notify_sent_at?: string | null;
+  /** Optional IANA time zone when different from legacy Asia/Jerusalem default. */
+  schedule_time_zone?: string | null;
   /** When status changed to done/cancelled (Jerusalem). */
   changed_at?: string | null;
   /** Repeating clocks: the rule in product Hebrew. */
@@ -941,12 +968,14 @@ export function resolveReminderFireAt(
   now = new Date(),
   inSeconds?: number | null,
   interval?: ReminderInterval | null,
+  timeZone?: string | null,
 ): Date | null {
   if (inSeconds && inSeconds > 0) {
     return new Date(now.getTime() + inSeconds * 1000);
   }
 
-  const localNow = jerusalemParts(now);
+  const tz = normalizeIanaTimeZone(timeZone, JERUSALEM_TIME_ZONE);
+  const localNow = zonedParts(now, tz);
   const relative = dateText.trim().toLowerCase();
 
   let year = localNow.year;
@@ -954,7 +983,7 @@ export function resolveReminderFireAt(
   let day = localNow.day;
   if (relative === "") {
     if (!timeText.trim()) {
-      return interval ? addReminderInterval(now, interval) : null;
+      return interval ? addReminderInterval(now, interval, tz) : null;
     }
   } else {
     const iso = relative.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -967,17 +996,17 @@ export function resolveReminderFireAt(
 
   const time = parseClock(timeText);
   if (!time) {
-    return interval ? addReminderInterval(now, interval) : null;
+    return interval ? addReminderInterval(now, interval, tz) : null;
   }
 
-  let fireAt = jerusalemWallTimeToDate(year, month, day, time.hour, time.minute);
+  let fireAt = zonedWallTimeToDate(year, month, day, time.hour, time.minute, 0, tz);
   while (fireAt.getTime() <= now.getTime()) {
-    fireAt = addJerusalemDays(fireAt, 1);
+    fireAt = addZonedDays(fireAt, 1, tz);
   }
   if (interval?.weekdays?.length) {
-    fireAt = nextWeekdayFireAt(fireAt, interval.weekdays, false);
+    fireAt = nextWeekdayFireAt(fireAt, interval.weekdays, false, tz);
     while (fireAt.getTime() <= now.getTime()) {
-      fireAt = nextWeekdayFireAt(fireAt, interval.weekdays, true);
+      fireAt = nextWeekdayFireAt(fireAt, interval.weekdays, true, tz);
     }
   }
   return fireAt;
@@ -994,13 +1023,24 @@ export function resolveRecurringFireAt(
   timeText: string,
   now = new Date(),
   inSeconds?: number | null,
+  timeZone?: string | null,
 ): { fireAt: Date; recurrence: Recurrence } | null {
+  const tz = normalizeIanaTimeZone(timeZone, JERUSALEM_TIME_ZONE);
   if (rec.freq === "interval") {
-    const fireAt = resolveReminderFireAt(dateText, timeText || rec.time || "", now, inSeconds, {
-      count: rec.interval,
-      unit: rec.unit ?? "hours",
-    });
-    return fireAt && withinUntil(rec, fireAt) ? { fireAt, recurrence: rec } : null;
+    const fireAt = resolveReminderFireAt(
+      dateText,
+      timeText || rec.time || "",
+      now,
+      inSeconds,
+      {
+        count: rec.interval,
+        unit: rec.unit ?? "hours",
+      },
+      tz,
+    );
+    return fireAt && withinUntil(rec, fireAt, tz)
+      ? { fireAt, recurrence: rec }
+      : null;
   }
   const clock = rec.time ? parseClock(rec.time) : parseClock(timeText);
   if (!clock) {
@@ -1014,18 +1054,26 @@ export function resolveRecurringFireAt(
   let inclusive = false;
   const iso = dateText.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (iso) {
-    const dayStart = jerusalemWallTimeToDate(Number(iso[1]), Number(iso[2]), Number(iso[3]), 0, 0);
-    shaped = anchorRecurrence(shaped, dayStart);
+    const dayStart = zonedWallTimeToDate(
+      Number(iso[1]),
+      Number(iso[2]),
+      Number(iso[3]),
+      0,
+      0,
+      0,
+      tz,
+    );
+    shaped = anchorRecurrence(shaped, dayStart, tz);
     if (dayStart.getTime() > now.getTime()) {
       from = dayStart;
       inclusive = true;
     }
   }
-  const fireAt = firstOccurrence(shaped, from, inclusive);
-  if (!withinUntil(shaped, fireAt)) {
+  const fireAt = firstOccurrence(shaped, from, inclusive, tz);
+  if (!withinUntil(shaped, fireAt, tz)) {
     return null;
   }
-  return { fireAt, recurrence: anchorRecurrence(shaped, fireAt) };
+  return { fireAt, recurrence: anchorRecurrence(shaped, fireAt, tz) };
 }
 
 const SNAPSHOT_OCCURRENCES = 6;
@@ -3967,6 +4015,17 @@ export async function applyReminders(input: {
       .trim()
       .slice(0, 255);
 
+    const earlyScheduleTzRaw = String(reminder.scheduleTimeZone ?? "").trim();
+    const existingScheduleTzEarly =
+      existing && "scheduleTimeZone" in existing
+        ? (existing as { scheduleTimeZone?: string | null }).scheduleTimeZone
+        : null;
+    const effectiveScheduleTz = isValidIanaTimeZone(earlyScheduleTzRaw)
+      ? earlyScheduleTzRaw
+      : isValidIanaTimeZone(existingScheduleTzEarly)
+        ? existingScheduleTzEarly!
+        : JERUSALEM_TIME_ZONE;
+
     // Event-relative clocks: engine fills fire_at (no wall time/in).
     let recurring =
       reminder.recurrence &&
@@ -3976,8 +4035,9 @@ export async function applyReminders(input: {
             reminder.recurrence,
             reminder.date,
             reminder.time,
-            new Date(),
+            input.now ?? new Date(),
             reminder.inSeconds,
+            effectiveScheduleTz,
           )
         : null;
     const interval =
@@ -4024,14 +4084,40 @@ export async function applyReminders(input: {
         : resolveReminderFireAt(
             reminder.date,
             reminder.time,
-            new Date(),
+            input.now ?? new Date(),
             reminder.inSeconds,
             interval,
+            effectiveScheduleTz,
           );
     }
 
     if (!fireAt && canReuseClock && existing) {
       fireAt = existing.fireAt;
+    }
+    // Pure event-driven watches (triggerMode:"event") intentionally have no periodic polling schedule.
+    // Park fireAt at the post-`until` expiration boundary (if bounded) or +365d so fireDueReminders
+    // skips polling while triggerMonitoringEvent / triggerExternalMonitoringEvent fire immediately.
+    if (!fireAt && reminder.composeCondition?.triggerMode === "event") {
+      const nowBase = input.now ?? new Date();
+      const untilYmd = reminder.composeCondition.lifecycle?.until;
+      const mUntil = untilYmd?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (mUntil) {
+        fireAt = addZonedDays(
+          zonedWallTimeToDate(
+            Number(mUntil[1]),
+            Number(mUntil[2]),
+            Number(mUntil[3]),
+            0,
+            1,
+            0,
+            effectiveScheduleTz,
+          ),
+          1,
+          effectiveScheduleTz,
+        );
+      } else {
+        fireAt = new Date(nowBase.getTime() + 365 * 24 * 60 * 60_000);
+      }
     }
     if (!fireAt) {
       skipped.push({ item: reminder.item.trim(), reason: "no_time" });
@@ -4302,15 +4388,39 @@ export async function applyReminders(input: {
         resolvedCondition !== Prisma.DbNull
           ? conditionFromReminderJson(resolvedCondition)
           : null;
-      const nextWatchOnce = resolveWatchOnceForWebMonitor({
-        condition: rawMarketGate,
-        proposedWatchOnce: resolveWatchOnceForMarketCondition({
-          condition: rawMarketGate,
-          proposedWatchOnce,
-        }),
-        watchOnceExplicit:
-          reminder.watchOnce === true || reminder.watchOnce === false,
-      });
+      const lifecycleMode = rawMarketGate?.lifecycle?.mode;
+      const nextWatchOnce =
+        lifecycleMode === "one_time"
+          ? true
+          : lifecycleMode === "continuous" || lifecycleMode === "bounded"
+            ? false
+            : resolveWatchOnceForWebMonitor({
+                condition: rawMarketGate,
+                proposedWatchOnce: resolveWatchOnceForMarketCondition({
+                  condition: rawMarketGate,
+                  proposedWatchOnce,
+                }),
+                watchOnceExplicit:
+                  reminder.watchOnce === true || reminder.watchOnce === false,
+              });
+      const existingScheduleTimeZone =
+        existing &&
+        "scheduleTimeZone" in existing &&
+        typeof (existing as { scheduleTimeZone?: unknown }).scheduleTimeZone === "string"
+          ? ((existing as { scheduleTimeZone: string }).scheduleTimeZone.trim() || null)
+          : null;
+      const nextScheduleTimeZone: string | null =
+        reminder.scheduleTimeZone && isValidIanaTimeZone(reminder.scheduleTimeZone)
+          ? reminder.scheduleTimeZone.trim()
+          : existingScheduleTimeZone;
+      const existingWallClockIntent =
+        existing &&
+        "wallClockIntent" in existing &&
+        typeof (existing as { wallClockIntent?: unknown }).wallClockIntent === "string"
+          ? ((existing as { wallClockIntent: string }).wallClockIntent.trim() || null)
+          : null;
+      const nextWallClockIntent: string | null =
+        reminder.wallClockIntent ?? existingWallClockIntent;
       if (rawMarketGate?.type === "market_price") {
         const place = (nextPlace || reminder.composePlace || "")
           .split(",")[0]
@@ -4495,6 +4605,8 @@ export async function applyReminders(input: {
               composePlace: nextPlace,
               scheduleAnchor: nextScheduleAnchor,
               scheduleOffsetMinutes: nextScheduleOffset,
+              scheduleTimeZone: nextScheduleTimeZone,
+              wallClockIntent: nextWallClockIntent,
               composeCondition: resolvedCondition,
               watchOnce: nextWatchOnce,
               composeAspects: nextAspectsJson,
@@ -4526,6 +4638,8 @@ export async function applyReminders(input: {
               composePlace: nextPlace,
               scheduleAnchor: nextScheduleAnchor,
               scheduleOffsetMinutes: nextScheduleOffset,
+              scheduleTimeZone: nextScheduleTimeZone,
+              wallClockIntent: nextWallClockIntent,
               composeCondition: resolvedCondition,
               watchOnce: nextWatchOnce,
               composeAspects: nextAspectsJson,
@@ -4592,7 +4706,13 @@ export async function applyReminders(input: {
           composeAspects: nextAspects,
           subjectEmployeeId: subjectId,
           repeat: nextRepeat,
-          alertWhileHolding: nextWatchOnce === false,
+          alertWhileHolding:
+            rawMarketGate != null
+              ? resolveWatchNotifyMode({
+                  condition: rawMarketGate,
+                  watchOnce: nextWatchOnce,
+                }) === "level"
+              : nextWatchOnce === false,
         }).catch(() => null);
       }
       await recordAuditEvent({
@@ -5008,6 +5128,7 @@ export function toReminderSnapshotRow(
     composeAtFire?: boolean;
     composeSource?: string;
     composeLookbackHours?: number;
+    scheduleTimeZone?: string | null;
     composePlace?: string;
     composeCondition?: unknown;
     watchOnce?: boolean;
@@ -5107,8 +5228,31 @@ export function toReminderSnapshotRow(
     status: row.status,
     send_status: sendStatus,
     sent: sendStatus === "sent",
-    sent_at: row.sentAt ? formatJerusalemDateTime(row.sentAt) : null,
+    sent_at: row.sentAt
+      ? (row.scheduleTimeZone && isValidIanaTimeZone(row.scheduleTimeZone)
+          ? formatWallDateTime(row.sentAt, row.scheduleTimeZone) ?? formatJerusalemDateTime(row.sentAt)
+          : formatJerusalemDateTime(row.sentAt))
+      : null,
     changed_at: changedAt,
+    ...(row.scheduleTimeZone && isValidIanaTimeZone(row.scheduleTimeZone)
+      ? { schedule_time_zone: row.scheduleTimeZone }
+      : {}),
+    ...(row.composeCondition != null &&
+    typeof row.composeCondition === "object" &&
+    !Array.isArray(row.composeCondition)
+      ? {
+          next_check_at:
+            row.scheduleTimeZone && isValidIanaTimeZone(row.scheduleTimeZone)
+              ? formatWallDateTime(row.fireAt, row.scheduleTimeZone) ?? formatJerusalemDateTime(row.fireAt)
+              : formatJerusalemDateTime(row.fireAt),
+          notify_status: sendStatus,
+          notify_sent_at: row.sentAt
+            ? (row.scheduleTimeZone && isValidIanaTimeZone(row.scheduleTimeZone)
+                ? formatWallDateTime(row.sentAt, row.scheduleTimeZone) ?? formatJerusalemDateTime(row.sentAt)
+                : formatJerusalemDateTime(row.sentAt))
+            : null,
+        }
+      : {}),
     ...(row.status === "active" ? reminderRuleSnapshot(row, occurrenceRange) : {}),
   };
 }

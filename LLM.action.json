@@ -593,7 +593,7 @@
                               "object",
                               "null"
                             ],
-                            "description": "list_type reminders: conditional watch at fire (market_price / weather_rain / weather_changed / mashov_new / smartschool_new / market_change_compare / expr / field_changed / bus_eta / flight_eta / flight_changed / sports_match / web_monitor). web_monitor = open-domain generic monitor: {type:\"web_monitor\",intent,canonical_query,constraints?,objectives:[{id,kind:discover_new|detect_change|time_before_event,minutes_before?,change_aspects?,match_predicate?}],preferred_sources?,evidence_min?}. Multiple objectives only when the user asked for each kind; pure «N before event» → exactly one time_before_event (minutes_before=N), no discover_new."
+                            "description": "list_type reminders: conditional watch at fire (market_price / weather_rain / weather_changed / mashov_new / smartschool_new / market_change_compare / expr / field_changed / bus_eta / flight_eta / flight_changed / sports_match / web_monitor / internal_data / composite). Any variant may carry independent monitoring metadata: lifecycle:{mode:\"one_time\"|\"continuous\"|\"bounded\",until?:YYYY-MM-DD,max_notifications?:N}, trigger_mode:\"poll\"|\"event\"|\"hybrid\", notify_mode:\"edge\"|\"level\", catch_up_grace_minutes?:N. weather_rain / weather_changed: {type, day_offset?:0..6 (0=today,1=tomorrow,2=day after tomorrow,…), place?:string}. market_price: {type:\"market_price\",op,value,symbol?:string}. mashov_new / smartschool_new: {type,child?:string,aspects?:string[]}. internal_data:{type:\"internal_data\",domain:\"tasks\"|\"shopping\"|\"custom_list\"|\"filings\"|\"reminders\",list_name?,item_id?,match_key?,check:\"changed\"|\"count_gt\"|\"count_gte\"|\"count_lt\"|\"count_eq\"|\"exists\"|\"absent\"|\"overdue_any\",threshold?}. composite:{type:\"composite\",combinator:\"and\"|\"or\",conditions:[2..4 non-nested conditions — EVERY child MUST keep its own independent fields: day_offset, place, symbol, child, aspects, domain, item_id, match_key, check, op, value]}. web_monitor = open-domain generic monitor: {type:\"web_monitor\",intent,canonical_query,constraints?,objectives:[{id,kind:discover_new|detect_change|time_before_event,minutes_before?,change_aspects?,match_predicate?}],preferred_sources?,evidence_min?}. Multiple objectives only when the user asked for each kind; pure «N before event» → exactly one time_before_event (minutes_before=N), no discover_new."
                           },
                           "watch_once": {
                             "type": "boolean",
@@ -620,6 +620,20 @@
                           "offset_minutes": {
                             "type": "number",
                             "description": "list_type reminders: minutes relative to schedule_anchor."
+                          },
+                          "schedule_time_zone": {
+                            "type": "string",
+                            "description": "list_type reminders: optional IANA time zone (e.g. America/New_York, Europe/London) for wall-clock scheduling; omit for default Asia/Jerusalem."
+                          },
+                          "wall_clock_intent": {
+                            "type": "string",
+                            "enum": [
+                              "asker",
+                              "recipient",
+                              "explicit",
+                              "duration"
+                            ],
+                            "description": "list_type reminders: optional wall-clock time-zone authority."
                           },
                           "in": {
                             "type": [

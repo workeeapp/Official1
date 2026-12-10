@@ -20,6 +20,63 @@ import {
 /** Same-core events farther apart than this are distinct items. */
 export const UWM_ALIAS_MAX_DELTA_MS = 36 * 60 * 60_000;
 
+/** Cross-source same-event temporal proximity for drifting titles/URLs (±2h). */
+export const UWM_SAME_SLOT_DELTA_MS = 2 * 60 * 60_000;
+
+/** Max reschedule window for high-overlap title alias merge (14 days). */
+export const UWM_RESCHEDULE_ALIAS_MAX_DELTA_MS = 14 * 24 * 60 * 60_000;
+
+const GENERIC_CONNECTOR_TOKENS = new Set([
+  "vs",
+  "v",
+  "at",
+  "the",
+  "and",
+  "for",
+  "next",
+  "match",
+  "game",
+  "event",
+  "מול",
+  "נגד",
+  "של",
+  "את",
+  "על",
+  "המשחק",
+  "הבא",
+  "משחק",
+  "אירוע",
+]);
+
+/** Extract normalized content tokens from a title (for phrasing/URL-independent alias matching). */
+export function titleIdentityTokens(title: string): string[] {
+  const norm = normalizeTitleForIdentity(title);
+  if (!norm) return [];
+  const raw = norm.split(" ").filter((t) => t.length >= 2 && !GENERIC_CONNECTOR_TOKENS.has(t));
+  return [...new Set(raw)];
+}
+
+/**
+ * Overlap coefficient = |A ∩ B| / min(|A|, |B|).
+ * Tolerates extra sponsor words or prefixes on one source (e.g. "Ironi Dorot Tiberias" vs "Ironi Tiberias").
+ */
+export function tokenOverlapCoefficient(a: string[], b: string[]): number {
+  if (a.length === 0 || b.length === 0) return 0;
+  const setB = new Set(b);
+  let shared = 0;
+  for (const t of a) {
+    if (setB.has(t)) shared += 1;
+  }
+  return shared / Math.min(a.length, b.length);
+}
+
+/** Extract title portion of stored identityCore (`"<normTitle>|<venueOrUrl>"`). */
+function titleFromIdentityCore(core: string | undefined): string {
+  if (!core) return "";
+  const sep = core.indexOf("|");
+  return sep >= 0 ? core.slice(0, sep) : core;
+}
+
 export type RawMonitorCandidate = {
   title?: string;
   summary?: string;
@@ -92,6 +149,8 @@ export function identityCore(input: {
 
 /**
  * Stable item id: prefer alias merge against existing monitorState items.
+ * Handles BOTH exact identityCore match AND cross-source phrasing/URL drift
+ * (same watch + temporal proximity + token overlap).
  * contentFp is never part of identity.
  */
 export function resolveStableItemId(
@@ -105,8 +164,10 @@ export function resolveStableItemId(
 ): { itemId: string; identityCore: string; aliased: boolean } {
   const core = identityCore(input);
   const eventMs = input.eventAt ? Date.parse(input.eventAt) : NaN;
+  const inputTokens = titleIdentityTokens(input.title);
 
   if (existing) {
+    // Pass 1: exact identityCore match within alias delta (preserves original behavior)
     for (const [id, st] of Object.entries(existing)) {
       if (st.status === "cancelled" || st.status === "expired") continue;
       const stCore = st.identityCore;
@@ -120,6 +181,49 @@ export function resolveStableItemId(
       }
       if (Math.abs(eventMs - prevMs) <= UWM_ALIAS_MAX_DELTA_MS) {
         return { itemId: id, identityCore: core, aliased: true };
+      }
+    }
+
+    // Pass 2: cross-source phrasing / URL drift merge on the SAME watch.
+    // Different source URLs or minor title phrasing ("מול" vs "נגד", extra sponsor word)
+    // referring to the same scheduled event must collapse into one canonical itemId.
+    if (Number.isFinite(eventMs)) {
+      for (const [id, st] of Object.entries(existing)) {
+        if (st.status === "cancelled" || st.status === "expired") continue;
+        const prevMs = st.eventAt ? Date.parse(st.eventAt) : NaN;
+        if (!Number.isFinite(prevMs)) continue;
+        const deltaMs = Math.abs(eventMs - prevMs);
+        const stTitle = titleFromIdentityCore(st.identityCore);
+        const stTokens = titleIdentityTokens(stTitle);
+        const overlap = tokenOverlapCoefficient(inputTokens, stTokens);
+        // Same kickoff slot (±2h) on the same watch with any shared identity token (≥ 0.4 overlap)
+        if (deltaMs <= UWM_SAME_SLOT_DELTA_MS && (overlap >= 0.4 || (inputTokens.length === 0 && stTokens.length === 0))) {
+          return {
+            itemId: id,
+            identityCore: st.identityCore ?? core,
+            aliased: true,
+          };
+        }
+        // Within 36h with strong title token overlap (≥ 0.6) despite different URL/venue
+        if (deltaMs <= UWM_ALIAS_MAX_DELTA_MS && overlap >= 0.6) {
+          return {
+            itemId: id,
+            identityCore: st.identityCore ?? core,
+            aliased: true,
+          };
+        }
+        // Reschedule across days (up to 14d) with very high title overlap (≥ 0.8) and ≥ 2 tokens
+        if (
+          deltaMs <= UWM_RESCHEDULE_ALIAS_MAX_DELTA_MS &&
+          overlap >= 0.8 &&
+          Math.min(inputTokens.length, stTokens.length) >= 2
+        ) {
+          return {
+            itemId: id,
+            identityCore: st.identityCore ?? core,
+            aliased: true,
+          };
+        }
       }
     }
   }
@@ -341,6 +445,11 @@ export function normalizeCandidates(input: {
   existingItems?: Record<string, UwmMonitorItemState>;
 }): NormalizedMonitorItem[] {
   const out: NormalizedMonitorItem[] = [];
+  // Rolling alias map combining persisted items + items already normalized in THIS batch
+  // so two URLs/phrasings for the same event in one poll immediately collapse to one itemId.
+  const rollingItems: Record<string, UwmMonitorItemState> = {
+    ...(input.existingItems ?? {}),
+  };
   const aspects =
     input.spec?.objectives
       ?.filter((o) => o.kind === "detect_change")
@@ -398,7 +507,7 @@ export function normalizeCandidates(input: {
     });
     // Never trust a naked confidence field from candidates.
     const resolved =
-      input.sourceKind === "web_page" && url
+      input.sourceKind === "web_page" && url && !eventAt
         ? {
             itemId: shaContent([`page:${url}`]).slice(0, 24),
             identityCore: identityCore({
@@ -415,8 +524,19 @@ export function normalizeCandidates(input: {
               url,
               locationText: c.locationText,
             },
-            input.existingItems,
+            rollingItems,
           );
+    if (!rollingItems[resolved.itemId]) {
+      rollingItems[resolved.itemId] = {
+        firstSeenAt: retrievedAt,
+        lastSeenAt: retrievedAt,
+        contentFp,
+        identityCore: resolved.identityCore,
+        eventAt,
+        status: "active",
+        notified: {},
+      };
+    }
     const draft: NormalizedMonitorItem = {
       itemId: resolved.itemId,
       identityCore: resolved.identityCore,

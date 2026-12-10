@@ -2863,6 +2863,33 @@ export async function applyEmployeeRecords(
     }
   }
 
+  if (
+    filingOwner?.userId &&
+    (mutations.length > 0 || filingMutations.length > 0)
+  ) {
+    const domains = new Set<"tasks" | "shopping" | "custom_list" | "filings">();
+    for (const m of mutations) {
+      if (m.listType === "tasks") domains.add("tasks");
+      else if (m.listType === "shopping") domains.add("shopping");
+      else if (m.listType === "custom") domains.add("custom_list");
+    }
+    if (filingMutations.length > 0) {
+      domains.add("filings");
+    }
+    if (domains.size > 0) {
+      void import("./reminder-fire.js")
+        .then(async ({ triggerMonitoringEvent }) => {
+          for (const domain of domains) {
+            await triggerMonitoringEvent({
+              userId: filingOwner.userId,
+              domain,
+            }).catch(() => {});
+          }
+        })
+        .catch(() => {});
+    }
+  }
+
   return {
     events,
     mutations,

@@ -397,6 +397,85 @@ describe("settleFiredReminder", () => {
     });
     expect(itemUpdate).not.toHaveBeenCalled();
   });
+
+  it("quietPoll advances the next check without stamping sendStatus/sentAt", async () => {
+    const fired = new Date("2026-12-04T11:54:00.000Z");
+    const now = new Date("2026-12-04T11:54:30.000Z");
+    const next = new Date("2026-12-04T14:54:00.000Z");
+    await settleFiredReminder(
+      {
+        id: "uwm-clock",
+        fireAt: fired,
+        repeat: "3:hours",
+        recurrence: { freq: "interval", interval: 3, unit: "hours" },
+        occurrencesFired: 67,
+      },
+      now,
+      "sent",
+      { quietPoll: true, nextFireAtOverride: next },
+    );
+    expect(reminderUpdate).toHaveBeenCalledWith({
+      where: { id: "uwm-clock" },
+      data: {
+        fireAt: next,
+        occurrencesFired: 68,
+      },
+    });
+    const data = reminderUpdate.mock.calls[0]![0].data as Record<string, unknown>;
+    expect(data).not.toHaveProperty("sendStatus");
+    expect(data).not.toHaveProperty("sentAt");
+  });
+
+  it("quietPoll with no next fire keeps active and still omits send stamps", async () => {
+    const now = new Date("2026-12-04T12:00:00.000Z");
+    await settleFiredReminder(
+      {
+        id: "uwm-clock",
+        fireAt: now,
+        repeat: "once",
+        occurrencesFired: 0,
+      },
+      now,
+      "sent",
+      { quietPoll: true, nextFireAtOverride: null },
+    );
+    expect(reminderUpdate).toHaveBeenCalledWith({
+      where: { id: "uwm-clock" },
+      data: {
+        status: "active",
+      },
+    });
+    const data = reminderUpdate.mock.calls[0]![0].data as Record<string, unknown>;
+    expect(data).not.toHaveProperty("sendStatus");
+    expect(data).not.toHaveProperty("sentAt");
+  });
+
+  it("genuine notify settle still stamps sendStatus/sentAt on recurrence advance", async () => {
+    const fired = new Date("2026-12-04T11:54:00.000Z");
+    const now = new Date("2026-12-04T11:54:30.000Z");
+    const next = new Date("2026-12-04T14:54:00.000Z");
+    await settleFiredReminder(
+      {
+        id: "uwm-clock",
+        fireAt: fired,
+        repeat: "3:hours",
+        recurrence: { freq: "interval", interval: 3, unit: "hours" },
+        occurrencesFired: 1,
+      },
+      now,
+      "sent",
+      { nextFireAtOverride: next },
+    );
+    expect(reminderUpdate).toHaveBeenCalledWith({
+      where: { id: "uwm-clock" },
+      data: {
+        fireAt: next,
+        sendStatus: "sent",
+        sentAt: now,
+        occurrencesFired: 2,
+      },
+    });
+  });
 });
 
 describe("resolveComposeFireOutbound", () => {

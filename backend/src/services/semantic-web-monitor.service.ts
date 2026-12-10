@@ -41,8 +41,10 @@ import {
 import { prisma } from "../database/prisma.js";
 import { formatWallDateTime } from "@workee/shared";
 import {
+  canonicalEventPhaseKey,
   computeNextPrecise,
   computePreciseFireAt,
+  isObjectivePastCatchUp,
   isPastPreciseGrace,
   isWithinPreciseCatchUp,
   phaseMissed,
@@ -128,10 +130,10 @@ async function resolvePollDefaultTimeZone(
       select: { pingIds: true, ownerId: true },
     });
     if (!row) return null;
-    const candidateIds = [
-      ...((row.pingIds ?? []).filter(Boolean) as string[]),
-      row.ownerId,
-    ];
+    const rawPingIds = Array.isArray(row.pingIds)
+      ? row.pingIds.filter((v): v is string => typeof v === "string" && Boolean(v))
+      : [];
+    const candidateIds = [...rawPingIds, row.ownerId];
     for (const id of candidateIds) {
       const emp = await prisma.employee.findUnique({
         where: { id },
@@ -172,6 +174,20 @@ export function parseMonitorState(raw: unknown): UwmMonitorState {
         ? (row.boundSources as UwmMonitorState["boundSources"])
         : [],
       nextPrecise: nextPrecise === undefined ? undefined : nextPrecise,
+      ...(typeof row.notificationsSent === "number" &&
+      Number.isFinite(row.notificationsSent)
+        ? { notificationsSent: Math.max(0, Math.floor(row.notificationsSent)) }
+        : {}),
+      ...(row.notifiedEventKeys &&
+      typeof row.notifiedEventKeys === "object" &&
+      !Array.isArray(row.notifiedEventKeys)
+        ? {
+            notifiedEventKeys: row.notifiedEventKeys as Record<string, string>,
+          }
+        : {}),
+      ...(typeof row.lastEventTriggeredAt === "string"
+        ? { lastEventTriggeredAt: row.lastEventTriggeredAt }
+        : {}),
     };
   }
   return { version: 1, items: {}, boundSources: [], nextPrecise: null };
@@ -219,16 +235,22 @@ function phaseFor(
   return `${objectiveId}:discovered`;
 }
 
-/** Absolute local wall for user-facing UWM bodies (engine-owned facts). */
+/**
+ * Absolute local wall for user-facing UWM bodies (engine-owned facts).
+ * When `recipientTimeZone` is valid IANA and differs from the event's time zone,
+ * shows BOTH the event local wall time and the recipient's local wall time.
+ */
 export function formatUwmEventWallForBody(
   item: Pick<NormalizedMonitorItem, "eventAt" | "attributes">,
+  recipientTimeZone?: string | null,
 ): string | null {
   const iso = item.eventAt;
   if (!iso) return null;
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) return null;
+  const dt = new Date(ms);
   const zoneRaw = String(item.attributes?.eventAtTimeZone ?? "").trim();
-  const zone =
+  const eventZone =
     zoneRaw && zoneRaw !== "UTC" && isValidIanaTimeZone(zoneRaw)
       ? zoneRaw
       : String(item.attributes?.eventAtLocal ?? "").trim()
@@ -236,45 +258,65 @@ export function formatUwmEventWallForBody(
           ? zoneRaw
           : null
         : null;
-  if (zone) {
-    const wall = formatWallDateTime(new Date(ms), zone);
-    if (wall) return wall;
+  const recipZone =
+    recipientTimeZone && isValidIanaTimeZone(recipientTimeZone)
+      ? recipientTimeZone.trim()
+      : null;
+
+  const eventWall = eventZone ? formatWallDateTime(dt, eventZone) : null;
+  const recipWall = recipZone ? formatWallDateTime(dt, recipZone) : null;
+
+  if (eventZone && eventWall) {
+    if (recipZone && recipWall && recipZone !== eventZone) {
+      return `${eventWall} (${eventZone}) / ${recipWall} (${recipZone})`;
+    }
+    return eventWall;
   }
   const localAttr = String(item.attributes?.eventAtLocal ?? "").trim();
   if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(localAttr)) {
-    return localAttr.replace("T", " ").slice(0, 16);
+    const cleanLocal = localAttr.replace("T", " ").slice(0, 16);
+    if (recipZone && recipWall && recipWall !== cleanLocal) {
+      return `${cleanLocal} / ${recipWall} (${recipZone})`;
+    }
+    return cleanLocal;
   }
-  const utcWall = formatWallDateTime(new Date(ms), "UTC");
+  if (recipZone && recipWall) {
+    return recipZone === "UTC" ? `${recipWall} UTC` : `${recipWall} (${recipZone})`;
+  }
+  const utcWall = formatWallDateTime(dt, "UTC");
   return utcWall ? `${utcWall} UTC` : iso;
 }
 
 function buildBodyHe(
   item: NormalizedMonitorItem,
   kind: string,
+  recipientTimeZone?: string | null,
 ): string {
-  const wall = formatUwmEventWallForBody(item);
+  const wall = formatUwmEventWallForBody(item, recipientTimeZone);
+  const venue = item.locationText?.trim() ? ` (${item.locationText.trim()})` : "";
   if (kind === "detect_change") {
     return `עדכון במעקב: ${item.title}${item.summary ? ` — ${item.summary}` : ""}${wall ? ` (${wall})` : ""}`;
   }
   if (kind === "time_before_event" && item.eventAt) {
     return wall
-      ? `תזכורת לפני אירוע: ${item.title} — ${wall}`
-      : `תזכורת לפני אירוע: ${item.title}`;
+      ? `תזכורת לפני אירוע: ${item.title}${venue} — ${wall}`
+      : `תזכורת לפני אירוע: ${item.title}${venue}`;
   }
   // discover_new: never invent relative countdown; include absolute wall only when verified.
   return wall
-    ? `נמצא פריט חדש במעקב: ${item.title} — ${wall}${item.url ? `\n${item.url}` : ""}`
-    : `נמצא פריט חדש במעקב: ${item.title}${item.url ? `\n${item.url}` : ""}`;
+    ? `נמצא פריט חדש במעקב: ${item.title}${venue} — ${wall}${item.url ? `\n${item.url}` : ""}`
+    : `נמצא פריט חדש במעקב: ${item.title}${venue}${item.url ? `\n${item.url}` : ""}`;
 }
 
 function buildScheduleChangeBodyHe(
   item: NormalizedMonitorItem,
   fromEventAt: string | null | undefined,
   toEventAt: string | null | undefined,
+  recipientTimeZone?: string | null,
 ): string {
   const toWall =
     toEventAt && item.eventAt === toEventAt
-      ? formatUwmEventWallForBody(item)
+      ? formatUwmEventWallForBody(item, recipientTimeZone)
       : toEventAt;
   const fromWall = fromEventAt;
   if (fromWall && toWall) {
@@ -293,9 +335,10 @@ function buildCancelledBodyHe(item: NormalizedMonitorItem): string {
 function buildMissedBodyHe(
   item: NormalizedMonitorItem | undefined,
   minutesBefore: number,
+  recipientTimeZone?: string | null,
 ): string {
   const title = item?.title?.trim() || "האירוע במעקב";
-  const wall = item ? formatUwmEventWallForBody(item) : null;
+  const wall = item ? formatUwmEventWallForBody(item, recipientTimeZone) : null;
   if (wall) {
     return `לא הצלחתי לשלוח את התזכורת (${minutesBefore} דקות לפני) ל«${title}» (${wall}) — המועד כבר קרוב מדי או עבר.`;
   }
@@ -913,7 +956,7 @@ export async function pollWebMonitor(
             scheduleChangeNotify = {
               shouldNotify: true,
               fingerprint: changeFp,
-              bodyHe: buildScheduleChangeBodyHe(item, prevAt, nextAt),
+              bodyHe: buildScheduleChangeBodyHe(item, prevAt, nextAt, defaultTimeZone),
               item,
               phase: changePhase,
             };
@@ -964,7 +1007,7 @@ export async function pollWebMonitor(
           notify = {
             shouldNotify: true,
             fingerprint: fp,
-            bodyHe: buildBodyHe(item, obj.kind),
+            bodyHe: buildBodyHe(item, obj.kind, defaultTimeZone),
             item,
             phase,
           };
@@ -1033,7 +1076,7 @@ export async function pollWebMonitor(
           notify = {
             shouldNotify: true,
             fingerprint: fp,
-            bodyHe: buildBodyHe(item, obj.kind),
+            bodyHe: buildBodyHe(item, obj.kind, defaultTimeZone),
             item,
             phase,
           };
@@ -1090,6 +1133,14 @@ export async function pollWebMonitor(
         if (!item.eventAt || st.notified[phase] || st.notified[missedPhase]) {
           continue;
         }
+        // Cross-item canonical event+phase dedupe: protects against legacy/fragmented
+        // items referring to the same scheduled event.
+        const evtPhaseKey = canonicalEventPhaseKey(item.eventAt, phase);
+        if (evtPhaseKey && state.notifiedEventKeys?.[evtPhaseKey]) {
+          state.items[item.itemId]!.notified[phase] =
+            state.notifiedEventKeys[evtPhaseKey]!;
+          continue;
+        }
         const preciseAt = computePreciseFireAt(item.eventAt, mins);
         if (!preciseAt) continue;
 
@@ -1098,14 +1149,24 @@ export async function pollWebMonitor(
             state.nextPrecise = null;
           }
           // At most one honest explanation when T−N can no longer be fulfilled.
-          if (!st.notified[missedPhase] && !input.suppressNotify) {
+          const evtMissKey = canonicalEventPhaseKey(item.eventAt, missedPhase);
+          const alreadyMissedForEvent = Boolean(
+            evtMissKey && state.notifiedEventKeys?.[evtMissKey],
+          );
+          if (!st.notified[missedPhase] && !alreadyMissedForEvent && !input.suppressNotify) {
             const missFp = `wm:${item.itemId}:${missedPhase}`.slice(0, 64);
             if (missFp !== lastSha) {
               state.items[item.itemId]!.notified[missedPhase] = nowIso;
+              if (evtMissKey) {
+                state.notifiedEventKeys = {
+                  ...(state.notifiedEventKeys ?? {}),
+                  [evtMissKey]: nowIso,
+                };
+              }
               notify = {
                 shouldNotify: true,
                 fingerprint: missFp,
-                bodyHe: buildMissedBodyHe(item, mins),
+                bodyHe: buildMissedBodyHe(item, mins, defaultTimeZone),
                 item,
                 phase: missedPhase,
                 reason: "missed",
@@ -1124,11 +1185,35 @@ export async function pollWebMonitor(
           continue;
         }
 
+        // Bounded catch-up ceiling: if an objective (e.g. 7d/5d/3d before) is already
+        // past its catch-up window (e.g. missed polling outage or late discovery), mark
+        // it skipped_past silently — NEVER fire an overdue backfill burst!
+        if (
+          isObjectivePastCatchUp({
+            now,
+            preciseFireAt: preciseAt,
+            eventAtIso: item.eventAt,
+            minutesBefore: mins,
+            catchUpGraceMinutes: spec.catchUpGraceMinutes,
+          })
+        ) {
+          state.items[item.itemId]!.notified[missedPhase] = nowIso;
+          if (
+            state.nextPrecise?.itemId === item.itemId &&
+            state.nextPrecise?.objectiveId === obj.id
+          ) {
+            state.nextPrecise = null;
+          }
+          continue;
+        }
+
         if (
           isWithinPreciseCatchUp({
             now,
             preciseFireAt: preciseAt,
             eventAtIso: item.eventAt,
+            minutesBefore: mins,
+            catchUpGraceMinutes: spec.catchUpGraceMinutes,
           })
         ) {
           const fp = `wm:${item.itemId}:${phase}`.slice(0, 64);
@@ -1136,12 +1221,18 @@ export async function pollWebMonitor(
             notify = {
               shouldNotify: true,
               fingerprint: fp,
-              bodyHe: buildBodyHe(item, obj.kind),
+              bodyHe: buildBodyHe(item, obj.kind, defaultTimeZone),
               item,
               phase,
               reason: "precise",
             };
             state.items[item.itemId]!.notified[phase] = nowIso;
+            if (evtPhaseKey) {
+              state.notifiedEventKeys = {
+                ...(state.notifiedEventKeys ?? {}),
+                [evtPhaseKey]: nowIso,
+              };
+            }
             if (state.nextPrecise?.itemId === item.itemId) {
               state.nextPrecise = null;
             }
@@ -1222,7 +1313,7 @@ export async function pollWebMonitor(
           notify = {
             shouldNotify: true,
             fingerprint: missFp,
-            bodyHe: buildMissedBodyHe(itemForBody, p.minutesBefore),
+            bodyHe: buildMissedBodyHe(itemForBody, p.minutesBefore, defaultTimeZone),
             item: itemForBody,
             phase: missed,
             reason: "missed",
@@ -1238,11 +1329,13 @@ export async function pollWebMonitor(
     }
   }
 
-  // Arm earliest unmet precise across items
+  // Arm earliest unmet precise across items (skipping stale past-catch-up & already-notified event keys)
   state.nextPrecise = computeNextPrecise({
     items: state.items,
     objectives: spec.objectives,
     now,
+    catchUpGraceMinutes: spec.catchUpGraceMinutes,
+    notifiedEventKeys: state.notifiedEventKeys,
   });
 
   state.lastPollAt = nowIso;

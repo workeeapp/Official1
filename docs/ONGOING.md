@@ -3,7 +3,7 @@
 **Role:** Short execution mirror of `docs/LUCY_MASTER_ROADMAP.md` §7.  
 **Update rule:** §6.2 — sync on every completed work unit.
 
-**Last synced:** 2026-12-08 — **File/Photo Intent P0+P1** recorded as **COMPLETED locally** (docs Unit 3; atop prior **M7 Live L1–L3 PASS** docs). Soft Try stale-show / F1 / Prospect + Soft Try WIP in `chat.service.ts` / `show-button-dump.ts` remain untouched deferred local WIP. Comprehensive Validation Gate still **NOT COMPLETE**.
+**Last synced:** 2026-12-10 — Generic Monitoring closure pass. Three product decisions locked (composite edge, same-poll one notification / first-event action only, fixed-title one task per watch). **Not committed. Not pushed. Not deployed.** Prompt sync not run. Comprehensive Validation Gate still **NOT COMPLETE**.
 
 ---
 
@@ -11,13 +11,13 @@
 
 | Field | Value |
 |-------|--------|
-| **Branch** | `feat/reminder-recurrence` — local **ahead 3** of origin (`a790601` F19 · `0711ae7` File/Photo P1 · `358f72a` File/Photo P0 harness); origin tip **`c64b89c`** (attachments Live sendChat coverage) — verified at Unit 3 edit |
-| **HEAD / origin** | Local HEAD **`358f72a1a7e5cb50a9faddf13b9bf07c78388f08`** (P0 harness; **not pushed**). Origin **`c64b89c9bf3994c0ee76a2e6030accf013830104`**. Neither claimed **deployed**. Live-running build **not** claimed equal to either tip |
-| **Latest on origin (newest first)** | Attachments Live sendChat `c64b89c` · **P-Out A/B** `b4a3fea` · **Semantic Authority** `370896d` · Tips A+B docs `72a6c0b` · **P2** `ae8d461` · **P0c** `48c2101` · **F5b** `2319e15` · **Hapoel/UWM** `18529c6` · CP1–CP3 `c9dcd51` · … |
-| **Deploy / Live-validated** | **M7 L1–L3** = **Live backend behavioral validation PASS** on Official1-live (2026-12-08) — see M7 section below. File/Photo P0/P1 evidence = prior Live/offline runs (**not** re-run this docs unit). SEM / P-Out remain eval-db stub only (**not** Live model-in-loop). Hapoel Live 4/4 and P2 Live 3/3 were run pre-push on those commits — **not** re-proven on current Live tree. **No** origin tip claimed deployed |
+| **Branch** | `feat/reminder-recurrence` — local HEAD matches `origin/feat/reminder-recurrence` |
+| **HEAD / origin** | **`512caa5`** (`docs(attachments): record File/Photo P0 and P1 closure`). Generic Monitoring, including Mashov structured facts, is **uncommitted working-tree work** on top of that commit. **Not deployed** |
+| **Latest on origin (newest first)** | File/Photo closure docs `512caa5` · Attachments Live sendChat `c64b89c` · **P-Out A/B** `b4a3fea` · **Semantic Authority** `370896d` · Tips A+B docs `72a6c0b` · **P2** `ae8d461` · **P0c** `48c2101` · **F5b** `2319e15` · **Hapoel/UWM** `18529c6` · … |
+| **Deploy / Live-validated** | **Generic Monitoring** is implemented locally and **not committed / not pushed / not deployed**. Prior S5 Live **17/17** and offline **292/292** stand; this closure did not re-run that full Live suite. Closure eval-db is `generic-monitoring-engine` on `workee_test` :5436 with WhatsApp outbound disabled. **M7 L1–L3** = Live backend behavioral PASS on Official1-live (2026-12-08). **No** origin tip claimed deployed |
 | **Audit** | Unified System-Wide Audit **accepted as baseline**; gap closure continues one unit at a time |
 | **Pilot release gate** | **Unified Intelligence — Comprehensive Validation & Pilot Readiness Gate** — **NOT COMPLETE**. Suite PASS ≠ Pilot Ready. Stage 6 **cannot override** incomplete Gate |
-| **This work unit** | **Unit 3 — documentation only** — record File/Photo P0+P1 local completion + preserve M7 docs WIP. **No** stage/commit/push/deploy/sync/Live re-run in this unit |
+| **This work unit** | **Generic Monitoring closure** — S5 engine path retained; Mashov `mashov.grade` expr + three locked decisions below. **Awaiting human closure approval.** No commit, push, deploy, or prompt sync |
 | **File/Photo P1** | Same-turn create-and-file — committed locally **`0711ae787dfb699ea982f09ae89a77217d28e9e0`**. **Not** pushed/deployed. **`lucy:sync-prompt` not run** |
 | **File/Photo P0** | Five-arm Live Coverage Matrix harness — committed locally **`358f72a1a7e5cb50a9faddf13b9bf07c78388f08`**. **Not** pushed/deployed |
 | **F19 (prior)** | Shared-list delete ACL — committed locally **`a790601`**. **Not** pushed/deployed. Soft Try WIP preserved unstaged |
@@ -31,6 +31,51 @@
 | **OPEN (not next)** | **Dynamic Runtime Source Discovery** — separate from Model Routing; shadow-first research only; **not** the next implementation unit |
 | **Active gate** | Comprehensive Validation gate **documented / NOT COMPLETE**. Soft Try Share theme **not** fully closed. **WA-Templates-P0** deferred (cloud + template-capable WA account) |
 | **Single next action** | **Pending explicit approval.** Tip-unit-only push Official1-live remains **BLOCKED** |
+
+---
+
+## Generic Monitoring & Notification Architecture — IMPLEMENTED & LIVE-VALIDATED locally (uncommitted, 2026-12-10)
+
+**Status:** **IMPLEMENTED & LIVE-VALIDATED locally (uncommitted)** on `feat/reminder-recurrence`. **Not committed. Not pushed. Not deployed.** Production DB and active production watches (Hapoel `ddc2de5f`, daily weather, Mashov) **untouched**. Canonical detail: roadmap §7 «Generic Monitoring & Notification Architecture».
+
+**Evidence (post-fix):**
+- **Live model-in-the-loop `sendChatMessage` (`workee_test` :5436, `WORKEE_DISABLE_WHATSAPP_OUTBOUND=1`, CP1–CP3 captured):** `tests/generic-monitoring-live.live-sendchat.eval-db.test.ts` **17/17 PASS** across all 10 Hebrew & English categories (`S1a`–`S10`, including **S5** tomorrow HE `dayOffset: 1`, **S5b** today EN `dayOffset: 0`, **S5c** day+2 Haifa + `TSLA` HE `dayOffset: 2`, **S5d** tomorrow London + `TSLA` EN `dayOffset: 1`). Fixed composite/child relative-date grounding (`shared/src/llm-message.ts` preserving explicit `dayOffset: 0` & per-child `place`/`symbol`/`child`/`aspects`; `compose-facts.ts` & `watch-expr.ts` passing computed `targetDate` to `fetchWeatherFacts`; `monitoring-adapters.ts` fixing broken `loadComposeFacts` argument names; `compose-condition.ts` preserving `symbol`+meta in `normalizeMarketPriceForLiveQuote`; `LLM.action.json` + `chat.service.ts` runtime rules).
+- **Offline/Unit:** **292/292 PASS** across 17 suites (15 monitoring/scheduling/recurrence/delivery/UWM suites + `llm-config` 22/22 + `source-encoding` 4/4).
+- **Isolated `eval-db` (`workee_test` :5436, WA outbound disabled):** `generic-monitoring-engine.eval-db.test.ts` covers S5 composite day-offset (#11), `mashov_new` + deferred task (#12), per-grade notify identity (#13), and fixed-title one task per watch (#14). Closure re-run result is recorded under **Closure pass** below.
+- **Live setup (2026-12-10):** `generic-monitoring-mashov-grade-expr.live-sendchat.eval-db.test.ts` **1/1** — Hebrew «מתמטיקה מעל 84» persisted `expr` `mashov.grade` entity יואב qualifier מתמטיקה compare `gt` const 84. No prompt sync. S5 Live 17/17 was not re-run in this closure.
+- **Product decisions (locked 2026-12-10, behavior not redesigned):**
+  1. **Composite edge stays hold-once.** Once `lastReportSha` is `composite:hold`, a new qualifying child grade does not send another edge notification (`composite_edge_already_holding`). Level mode can send again only because the composite is still true, not because the grade is a new event.
+  2. **Same poll, one notification, first event only for actions.** Several qualifying Mashov grades in one evaluation produce one gate (`skipSend: false`) and one `shaAfterSend`, the first fresh event id. `fireDueReminders` executes `on_trigger_actions` for that fingerprint only. The other fresh ids are stored in `monitorState.satisfiedEventIds` and do not receive their own action execution on that fire or a later one. This is an accepted limitation.
+  3. **Fixed title, one task per watch.** Deferred `lists.add` with a static title stays one task. A later qualifying grade still notifies, and the action ledger records `skipped_duplicate_title`. No per-grade titles and no new fact binds (`mashov.grade` is not in `ALLOWED_FACT_BINDS`).
+- **Remaining outside this closure:** `lucy:sync-prompt` not run. `web_monitor` `match_predicate` is schema-only. No Live AviationStack flight arm. No public inbound webhook route. Excel, documents, and Dynamic Runtime Source Discovery were not in scope. Production watches untouched.
+
+### Closure pass (2026-12-10)
+
+Focused regression after the three decisions were locked. Engine behavior was not changed to satisfy these tests.
+
+| Suite | Result |
+|---|---|
+| `structured-eval-facts.offline.test.ts` | **10/10 PASS** |
+| `compose-condition.test.ts` | **49/49 PASS** |
+| `generic-monitoring-engine.offline.test.ts` | **18/18 PASS** |
+| `generic-monitoring-engine.eval-db.test.ts` (`workee_test` :5436, WhatsApp outbound disabled) | **14/14 PASS** (#11 S5 composite day-offset, #12 `mashov_new`, #13 per-grade notify, #14 fixed-title one task) |
+
+Prior S5 Live **17/17** and the earlier offline **292/292** were not re-run in this pass. Eval-db logs still show pre-existing `prisma.tip.update` noise and one reminder-update miss inside test 3; assertions passed. Those were not investigated.
+
+### Generic Monitoring — remaining-requirements capability matrix (2026-12-10)
+
+| Requirement | Implemented | Validated | Notes |
+|-------------|-------------|-----------|--------|
+| **S5 composite / relative dates** | Yes | **Yes** — Live 17/17, offline 292/292, eval-db #11 | Closed; do not re-run unless regression |
+| **Mashov/Yoav conditional task** | Yes, with locked limits | Live setup 1/1 + eval-db #12–#14 + structured-facts offline | `mashov.grade` expr is the numeric path. `mashov_new` remains whole-report. Locked: composite edge does not re-fire while holding; same poll is one notification and only the first event id is executed as an action; fixed title is one task per watch |
+| **NL → watch + deferred capture (Mashov)** | Prompt + schema | **Live 1/1** | Same harness. Without Mashov login filings the model asks for credentials and does not save the watch (observed, then re-run with fixture filings only). |
+| **Semantic eval during active monitoring** | Partial | Partial | **`web_monitor` poll:** `enrichCandidatesWithModelExtract` + `extractValidatedEventCandidates` on new page evidence (`uwm-event-candidate-extract` 22/22). Hard filters: `itemMatchesSpec` (entities/geo). **`match_predicate`:** schema only — **not evaluated** in backend |
+| **PIE / Value Discovery / IO / InitiativePreference** | By design separate | Read-only OK | Watches = `reminders` + `fireDueReminders`; **no** parallel `InteractionOpportunity`. Setup turn uses normal `sendChatMessage` → PIE/Soft Try/Tips unchanged. Fire path headless (`executeWatchTriggerActions`); **no** proactive slot on poll fire |
+| **DDA (Model→ACTION→Engine)** | Yes | Partial | Deferred actions captured only via model `on_trigger_actions`; engine validates owner-only allowlist + consent at exec; **no** server NL interpretation |
+| **Flight delay scenario** | Yes | Partial | `flight_eta` / `flight_changed` + eval-db #6 (mocked `fetchFlightEtaWatch`); `compose-condition` unit tests. **No** Live model arm with real AviationStack in this unit |
+| **Generic action reliability** | Yes | Yes | `onTriggerExec` ledger per fingerprint; notify vs action independence; `DeliveryAttempt` + `claimDeliverySend`; `watch-trigger-actions` offline 12/12; eval-db #9 + hybrid ledger |
+
+**Single next action:** Human closure approval of this uncommitted unit. Do not commit, push, deploy, or sync prompts until that approval is explicit.
 
 ---
 

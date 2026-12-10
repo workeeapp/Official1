@@ -1,4 +1,9 @@
-import { addJerusalemDays, addJerusalemMonths, jerusalemParts } from "./jerusalem-time.js";
+import {
+  addZonedDays,
+  addZonedMonths,
+  JERUSALEM_TIME_ZONE,
+  zonedParts,
+} from "./jerusalem-time.js";
 
 const WEEKDAY_HE = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 
@@ -45,46 +50,54 @@ export function serializeReminderRepeat(interval: ReminderInterval | null): stri
   return `${interval.count}:${interval.unit}`;
 }
 
-export function israelWeekday(value: Date): number {
-  return jerusalemParts(value).weekday;
+export function israelWeekday(
+  value: Date,
+  timeZone: string | null | undefined = JERUSALEM_TIME_ZONE,
+): number {
+  return zonedParts(value, timeZone).weekday;
 }
 
-/** Next instant on one of `weekdays`, keeping the Jerusalem wall-clock time of `from`. */
+/** Next instant on one of `weekdays`, keeping the wall-clock time of `from` in `timeZone`. */
 export function nextWeekdayFireAt(
   from: Date,
   weekdays: number[],
   skipStart: boolean,
+  timeZone: string | null | undefined = JERUSALEM_TIME_ZONE,
 ): Date {
   const wanted = new Set(weekdays.filter((day) => day >= 0 && day <= 6));
   if (wanted.size === 0) {
-    return addJerusalemDays(from, 1);
+    return addZonedDays(from, 1, timeZone);
   }
   for (let step = skipStart ? 1 : 0; step <= 7; step += 1) {
-    const cursor = step === 0 ? from : addJerusalemDays(from, step);
-    if (wanted.has(israelWeekday(cursor))) {
+    const cursor = step === 0 ? from : addZonedDays(from, step, timeZone);
+    if (wanted.has(israelWeekday(cursor, timeZone))) {
       return cursor;
     }
   }
-  return addJerusalemDays(from, 7);
+  return addZonedDays(from, 7, timeZone);
 }
 
 /**
  * Seconds / minutes / hours are elapsed time. Days, weeks, months and weekdays keep
- * the Jerusalem wall-clock time, so «כל יום ב־8:00» stays 08:00 across DST changes.
+ * the wall-clock time in `timeZone` (default Asia/Jerusalem), staying stable across DST.
  */
-export function addReminderInterval(from: Date, interval: ReminderInterval): Date {
+export function addReminderInterval(
+  from: Date,
+  interval: ReminderInterval,
+  timeZone: string | null | undefined = JERUSALEM_TIME_ZONE,
+): Date {
   if (interval.unit === "weekdays") {
-    return nextWeekdayFireAt(from, interval.weekdays ?? [], true);
+    return nextWeekdayFireAt(from, interval.weekdays ?? [], true, timeZone);
   }
   const count = Math.max(1, interval.count);
   if (interval.unit === "months") {
-    return addJerusalemMonths(from, count);
+    return addZonedMonths(from, count, timeZone);
   }
   if (interval.unit === "days") {
-    return addJerusalemDays(from, count);
+    return addZonedDays(from, count, timeZone);
   }
   if (interval.unit === "weeks") {
-    return addJerusalemDays(from, count * 7);
+    return addZonedDays(from, count * 7, timeZone);
   }
   const ms =
     interval.unit === "seconds" ? 1000 : interval.unit === "minutes" ? 60_000 : 3_600_000;

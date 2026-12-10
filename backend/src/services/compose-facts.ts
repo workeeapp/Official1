@@ -50,7 +50,12 @@ import {
   weatherContentFingerprint,
   type ComposeEvalFacts,
 } from "./compose-condition.js";
-import type { LlmComposeCondition } from "@workee/shared";
+import {
+  addZonedDays,
+  formatZonedYmd,
+  JERUSALEM_TIME_ZONE,
+  type LlmComposeCondition,
+} from "@workee/shared";
 
 export type ComposeSourceKind =
   | ""
@@ -122,8 +127,10 @@ export async function loadComposeFacts(input: {
   smartschoolAspects?: SmartschoolAspect[] | unknown;
   /** Unified aspects list from Reminder.composeAspects. */
   composeAspects?: string[] | unknown;
-  /** Day index for weather_rain / weather_changed (0=today). */
+  /** Day index for weather_rain / weather_changed (0=today, 1=tomorrow, …, 6). */
   weatherDayOffset?: number;
+  /** Optional IANA time zone for computing relative forecast dates (default Asia/Jerusalem). */
+  timeZone?: string | null;
   /** When set, also load left/right daily change % into eval. */
   composeCondition?: LlmComposeCondition | null;
   now?: Date;
@@ -186,7 +193,12 @@ export async function loadComposeFacts(input: {
   }
 
   if (source === "weather") {
-    const place = String(input.composePlace ?? "").trim();
+    const condPlace =
+      input.composeCondition?.type === "weather_rain" ||
+      input.composeCondition?.type === "weather_changed"
+        ? (input.composeCondition.place ?? "").trim()
+        : "";
+    const place = (condPlace || String(input.composePlace ?? "")).trim();
     if (!place) {
       return {
         kind: "weather",
@@ -201,11 +213,17 @@ export async function loadComposeFacts(input: {
     const dayOffset =
       typeof input.weatherDayOffset === "number" &&
       Number.isFinite(input.weatherDayOffset)
-        ? Math.max(0, Math.round(input.weatherDayOffset))
+        ? Math.max(0, Math.min(6, Math.round(input.weatherDayOffset)))
         : input.composeCondition?.type === "weather_rain" ||
             input.composeCondition?.type === "weather_changed"
-          ? Math.max(0, Math.round(input.composeCondition.dayOffset ?? 0))
+          ? Math.max(0, Math.min(6, Math.round(input.composeCondition.dayOffset ?? 0)))
           : 0;
+    const nowBase = input.now ?? new Date();
+    const tz = input.timeZone ?? JERUSALEM_TIME_ZONE;
+    const targetDate = formatZonedYmd(
+      dayOffset > 0 ? addZonedDays(nowBase, dayOffset, tz) : nowBase,
+      tz,
+    );
     try {
       const resolvedPlace = await resolveWeatherForecastPlace({ place });
       if (!resolvedPlace.ok) {
@@ -220,8 +238,9 @@ export async function loadComposeFacts(input: {
         place: resolvedPlace.place.name,
         latitude: resolvedPlace.place.latitude,
         longitude: resolvedPlace.place.longitude,
+        date: targetDate,
         aspects,
-        now: input.now,
+        now: nowBase,
       });
       if (!weather) {
         return {
@@ -231,14 +250,14 @@ export async function loadComposeFacts(input: {
           fixedBody: `לא זיהיתי בוודאות את «${place}». באיזו עיר לבדוק את מזג האוויר?`,
         };
       }
-      const body = formatWeatherHebrew(weather, input.now);
-      const day = weather.days[dayOffset] ?? weather.days[0];
+      const body = formatWeatherHebrew(weather, nowBase);
+      const day = weather.days[0];
       return {
         kind: "weather",
         facts: body,
         factsLabel: "Weather (Open-Meteo)",
         fixedBody: body,
-        sessionClock: formatSessionClockContext(input.now),
+        sessionClock: formatSessionClockContext(nowBase),
         eval: {
           weatherIsRain: day?.isRain === true,
           weatherFingerprint: weatherContentFingerprint(body),
@@ -259,9 +278,15 @@ export async function loadComposeFacts(input: {
     const condition = input.composeCondition;
     const compare =
       condition?.type === "market_change_compare" ? condition : null;
+    const childSymbol =
+      condition?.type === "market_price" && condition.symbol
+        ? condition.symbol.trim()
+        : "";
     const queries = compare
       ? [compare.left, compare.right]
-      : parseMarketQueries(input.composePlace);
+      : childSymbol
+        ? [childSymbol]
+        : parseMarketQueries(input.composePlace);
     if (queries.length === 0) {
       return {
         kind: "market",
@@ -308,21 +333,39 @@ export async function loadComposeFacts(input: {
   }
 
   if (source === "mashov") {
-    const child = String(input.composePlace ?? "").trim();
+    const condChild =
+      input.composeCondition?.type === "mashov_new" && input.composeCondition.child
+        ? input.composeCondition.child.trim()
+        : "";
+    const condAspects =
+      input.composeCondition?.type === "mashov_new" &&
+      input.composeCondition.aspects?.length
+        ? input.composeCondition.aspects
+        : undefined;
+    const child = (condChild || String(input.composePlace ?? "")).trim();
     const aspects = parseMashovAspects(
-      input.mashovAspects ?? listAspects,
+      input.mashovAspects ?? condAspects ?? listAspects,
     );
     try {
       const snapshot = await getEmployeeRecordSnapshot(input.subjectEmployeeId);
       // Contract: compose/watch Mashov is intentionally open-range until
       // reminder compose metadata carries date_from/date_to. Do not pass
       // event-date bounds here — never pretend a chat date filter applies.
+      const structuredOut: {
+        grades: Array<{ subject: string; grade: string; date: string; type: string }>;
+        childName: string;
+      } = { grades: [], childName: child };
+      const observedAt = (input.now ?? new Date()).toISOString();
       const body = await resolveMashovReply({
         filings: snapshot.filing ?? [],
         child,
         aspects,
         now: input.now,
+        structuredOut,
       });
+      const { gradeRowsToStructuredFacts } = await import(
+        "./monitoring-adapters.js"
+      );
       return {
         kind: "mashov",
         facts: body,
@@ -331,6 +374,13 @@ export async function loadComposeFacts(input: {
         sessionClock: formatSessionClockContext(input.now),
         eval: {
           mashovFingerprint: mashovContentFingerprint(body),
+          structuredFacts: gradeRowsToStructuredFacts({
+            source: "mashov",
+            field: "mashov.grade",
+            entity: structuredOut.childName || child,
+            observedAt,
+            rows: structuredOut.grades,
+          }),
         },
       };
     } catch {
@@ -345,9 +395,19 @@ export async function loadComposeFacts(input: {
   }
 
   if (source === "smartschool") {
-    const child = String(input.composePlace ?? "").trim();
+    const condChild =
+      input.composeCondition?.type === "smartschool_new" &&
+      input.composeCondition.child
+        ? input.composeCondition.child.trim()
+        : "";
+    const condAspects =
+      input.composeCondition?.type === "smartschool_new" &&
+      input.composeCondition.aspects?.length
+        ? input.composeCondition.aspects
+        : undefined;
+    const child = (condChild || String(input.composePlace ?? "")).trim();
     const aspects = parseSmartschoolAspects(
-      input.smartschoolAspects ?? listAspects,
+      input.smartschoolAspects ?? condAspects ?? listAspects,
     );
     try {
       const snapshot = await getEmployeeRecordSnapshot(input.subjectEmployeeId);

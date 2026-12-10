@@ -23,6 +23,20 @@ import { hasWhatsAppSession } from "./whatsapp-window.js";
 
 export type WhatsAppTextResult = "sent" | "no_session" | "failed";
 
+/** Last accepted Meta Graph message id (wamid) per normalized destination, consumed by DeliveryAttempt ledger. */
+const lastProviderMessageIds = new Map<string, string>();
+
+/** Consume and return the last accepted Meta Graph wamid for `to`, if available. */
+export function consumeLastWhatsAppProviderMessageId(to: string): string | null {
+  const destination = toWhatsAppAddress(to);
+  if (!destination) return null;
+  const id = lastProviderMessageIds.get(destination) ?? null;
+  if (id) {
+    lastProviderMessageIds.delete(destination);
+  }
+  return id;
+}
+
 export interface WhatsAppDeliverySkip {
   label: string;
   reason: "no_session" | "failed" | "no_phone";
@@ -543,18 +557,24 @@ async function sendWhatsAppPayload(
   }
 
   const outboundText = outboundTextFromPayload(body);
-  if (outboundText) {
-    try {
-      const json = (await response.json()) as {
-        messages?: Array<{ id?: unknown }>;
-      };
-      const graphId = json.messages?.[0]?.id;
-      if (typeof graphId === "string" && graphId.trim()) {
-        rememberWhatsAppOutbound(graphId.trim(), outboundText);
+  try {
+    const json = (await response.json()) as {
+      messages?: Array<{ id?: unknown }>;
+    };
+    const graphId = json.messages?.[0]?.id;
+    if (typeof graphId === "string" && graphId.trim()) {
+      const cleanId = graphId.trim();
+      lastProviderMessageIds.set(destination, cleanId);
+      if (lastProviderMessageIds.size > 500) {
+        const oldest = lastProviderMessageIds.keys().next().value;
+        if (oldest) lastProviderMessageIds.delete(oldest);
       }
-    } catch {
-      // send succeeded; missing id only skips reply-context memory
+      if (outboundText) {
+        rememberWhatsAppOutbound(cleanId, outboundText);
+      }
     }
+  } catch {
+    // send succeeded; missing id only skips reply-context memory & wamid capture
   }
 
   recordWhatsAppEvent("send_ok", `to=…${destination.slice(-4)}`);

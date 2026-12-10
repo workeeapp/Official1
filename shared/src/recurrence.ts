@@ -1,9 +1,14 @@
-import { jerusalemParts, jerusalemWallTimeToDate } from "./jerusalem-time.js";
+import {
+  formatZonedYmd,
+  JERUSALEM_TIME_ZONE,
+  zonedParts,
+  zonedWallTimeToDate,
+} from "./jerusalem-time.js";
 import type { ReminderInterval } from "./reminder-interval.js";
 
 /**
  * One structured repeat rule for clocks and tasks, emitted by the model as
- * `recurrence` and stored as-is. All calendar math runs on Asia/Jerusalem wall time.
+ * `recurrence` and stored as-is. Calendar math runs in `timeZone` (default Asia/Jerusalem).
  */
 export const RECURRENCE_FREQS = ["interval", "daily", "weekly", "monthly", "yearly"] as const;
 export type RecurrenceFreq = (typeof RECURRENCE_FREQS)[number];
@@ -276,8 +281,12 @@ function exceptionOn(rec: Recurrence, day: string): RecurrenceException | undefi
  * Where a rule occurrence actually lands: null when that day is cancelled, the moved
  * time when it was changed, else unchanged.
  */
-export function applyRecurrenceException(rec: Recurrence, occurrence: Date): Date | null {
-  const change = exceptionOn(rec, ymdOf(occurrence));
+export function applyRecurrenceException(
+  rec: Recurrence,
+  occurrence: Date,
+  timeZone: string | null | undefined = JERUSALEM_TIME_ZONE,
+): Date | null {
+  const change = exceptionOn(rec, ymdOf(occurrence, timeZone));
   if (!change) {
     return occurrence;
   }
@@ -288,19 +297,39 @@ export function applyRecurrenceException(rec: Recurrence, occurrence: Date): Dat
   if (!match) {
     return occurrence;
   }
-  const p = jerusalemParts(occurrence);
-  return jerusalemWallTimeToDate(p.year, p.month, p.day, Number(match[1]), Number(match[2]));
+  const p = zonedParts(occurrence, timeZone);
+  return zonedWallTimeToDate(
+    p.year,
+    p.month,
+    p.day,
+    Number(match[1]),
+    Number(match[2]),
+    0,
+    timeZone,
+  );
 }
 
 /** The rule's own slot for a fire that may have been moved (same day, rule time). */
-export function baseRecurrenceOccurrence(rec: Recurrence, fired: Date): Date {
-  const change = exceptionOn(rec, ymdOf(fired));
+export function baseRecurrenceOccurrence(
+  rec: Recurrence,
+  fired: Date,
+  timeZone: string | null | undefined = JERUSALEM_TIME_ZONE,
+): Date {
+  const change = exceptionOn(rec, ymdOf(fired, timeZone));
   const match = rec.time?.match(/^(\d{2}):(\d{2})$/);
   if (!change?.time || !match) {
     return fired;
   }
-  const p = jerusalemParts(fired);
-  return jerusalemWallTimeToDate(p.year, p.month, p.day, Number(match[1]), Number(match[2]));
+  const p = zonedParts(fired, timeZone);
+  return zonedWallTimeToDate(
+    p.year,
+    p.month,
+    p.day,
+    Number(match[1]),
+    Number(match[2]),
+    0,
+    timeZone,
+  );
 }
 
 /** Product Hebrew per exception, e.g. «23.10 בוטל» / «23.10 ב־11:00». */
@@ -368,17 +397,23 @@ function clockOf(rec: Recurrence, fallback: { hour: number; minute: number }) {
     : { hour: fallback.hour, minute: fallback.minute };
 }
 
-function ymdOf(value: Date): string {
-  const p = jerusalemParts(value);
-  return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
+function ymdOf(
+  value: Date,
+  timeZone: string | null | undefined = JERUSALEM_TIME_ZONE,
+): string {
+  return formatZonedYmd(value, timeZone);
 }
 
 /** Fill the fields the rule needs from its first occurrence (weekday, day of month, time). */
-export function anchorRecurrence(rec: Recurrence, first: Date): Recurrence {
+export function anchorRecurrence(
+  rec: Recurrence,
+  first: Date,
+  timeZone: string | null | undefined = JERUSALEM_TIME_ZONE,
+): Recurrence {
   if (rec.freq === "interval") {
     return rec;
   }
-  const p = jerusalemParts(first);
+  const p = zonedParts(first, timeZone);
   const time =
     rec.time ?? `${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`;
   return {
@@ -393,14 +428,18 @@ export function anchorRecurrence(rec: Recurrence, first: Date): Recurrence {
 }
 
 /** The occurrence right after `prev` (which is itself an occurrence). Ignores until/count. */
-export function nextOccurrence(rec: Recurrence, prev: Date): Date {
+export function nextOccurrence(
+  rec: Recurrence,
+  prev: Date,
+  timeZone: string | null | undefined = JERUSALEM_TIME_ZONE,
+): Date {
   if (rec.freq === "interval") {
     return new Date(prev.getTime() + rec.interval * UNIT_MS[rec.unit ?? "hours"]);
   }
-  const p = jerusalemParts(prev);
+  const p = zonedParts(prev, timeZone);
   const { hour, minute } = clockOf(rec, p);
   if (rec.freq === "daily") {
-    return jerusalemWallTimeToDate(p.year, p.month, p.day + rec.interval, hour, minute);
+    return zonedWallTimeToDate(p.year, p.month, p.day + rec.interval, hour, minute, 0, timeZone);
   }
   if (rec.freq === "weekly") {
     const days = rec.weekdays?.length ? rec.weekdays : [p.weekday];
@@ -411,7 +450,15 @@ export function nextOccurrence(rec: Recurrence, prev: Date): Date {
       }
       // Weeks start on Sunday; skip whole weeks only when the rule wraps into the next one.
       const extra = p.weekday + step >= 7 ? (rec.interval - 1) * 7 : 0;
-      return jerusalemWallTimeToDate(p.year, p.month, p.day + step + extra, hour, minute);
+      return zonedWallTimeToDate(
+        p.year,
+        p.month,
+        p.day + step + extra,
+        hour,
+        minute,
+        0,
+        timeZone,
+      );
     }
   }
   if (rec.freq === "monthly") {
@@ -419,28 +466,33 @@ export function nextOccurrence(rec: Recurrence, prev: Date): Date {
     const year = p.year + Math.floor(total / 12);
     const month = (total % 12) + 1;
     const day = Math.min(rec.monthDay ?? p.day, daysInMonth(year, month));
-    return jerusalemWallTimeToDate(year, month, day, hour, minute);
+    return zonedWallTimeToDate(year, month, day, hour, minute, 0, timeZone);
   }
   const year = p.year + rec.interval;
   const month = rec.month ?? p.month;
   const day = Math.min(rec.monthDay ?? p.day, daysInMonth(year, month));
-  return jerusalemWallTimeToDate(year, month, day, hour, minute);
+  return zonedWallTimeToDate(year, month, day, hour, minute, 0, timeZone);
 }
 
 /**
  * Soonest occurrence after `from` (or at it, when inclusive). A rule without a time
  * uses the wall time of `from` — pass the start of a day to list all-day tasks.
  */
-export function firstOccurrence(rec: Recurrence, from: Date, inclusive = false): Date {
+export function firstOccurrence(
+  rec: Recurrence,
+  from: Date,
+  inclusive = false,
+  timeZone: string | null | undefined = JERUSALEM_TIME_ZONE,
+): Date {
   const ok = (value: Date) =>
     inclusive ? value.getTime() >= from.getTime() : value.getTime() > from.getTime();
   if (rec.freq === "interval") {
-    return inclusive ? from : nextOccurrence(rec, from);
+    return inclusive ? from : nextOccurrence(rec, from, timeZone);
   }
-  const p = jerusalemParts(from);
+  const p = zonedParts(from, timeZone);
   const { hour, minute } = clockOf(rec, p);
   const at = (year: number, month: number, day: number) =>
-    jerusalemWallTimeToDate(year, month, day, hour, minute);
+    zonedWallTimeToDate(year, month, day, hour, minute, 0, timeZone);
   if (rec.freq === "daily") {
     const today = at(p.year, p.month, p.day);
     return ok(today) ? today : at(p.year, p.month, p.day + 1);
@@ -477,8 +529,12 @@ export function firstOccurrence(rec: Recurrence, from: Date, inclusive = false):
   return at(p.year + 1, month, rec.monthDay ?? p.day);
 }
 
-export function withinUntil(rec: Recurrence, value: Date): boolean {
-  return !rec.until || ymdOf(value) <= rec.until;
+export function withinUntil(
+  rec: Recurrence,
+  value: Date,
+  timeZone: string | null | undefined = JERUSALEM_TIME_ZONE,
+): boolean {
+  return !rec.until || ymdOf(value, timeZone) <= rec.until;
 }
 
 /**
@@ -491,21 +547,26 @@ export function nextRecurrenceFire(input: {
   now: Date;
   /** Occurrences fired so far, including the one that just fired. */
   firedCount: number;
+  /** IANA schedule time zone (defaults to Asia/Jerusalem). */
+  timeZone?: string | null;
+  /** When true (conditional watches), do not terminate check cadence via rec.count. */
+  ignoreCount?: boolean;
 }): Date | null {
-  if (input.rec.count && input.firedCount >= input.rec.count) {
+  if (!input.ignoreCount && input.rec.count && input.firedCount >= input.rec.count) {
     return null;
   }
+  const tz = input.timeZone ?? JERUSALEM_TIME_ZONE;
   // Step from the rule's own slot so a moved fire (11:00 instead of 12:00) is not repeated that day.
-  let base = nextOccurrence(input.rec, baseRecurrenceOccurrence(input.rec, input.fired));
+  let base = nextOccurrence(input.rec, baseRecurrenceOccurrence(input.rec, input.fired, tz), tz);
   for (let guard = 0; guard < 5000; guard += 1) {
-    if (!withinUntil(input.rec, base)) {
+    if (!withinUntil(input.rec, base, tz)) {
       return null;
     }
-    const actual = applyRecurrenceException(input.rec, base);
+    const actual = applyRecurrenceException(input.rec, base, tz);
     if (actual && actual.getTime() > input.now.getTime()) {
       return actual;
     }
-    base = nextOccurrence(input.rec, base);
+    base = nextOccurrence(input.rec, base, tz);
   }
   return null;
 }
@@ -522,23 +583,26 @@ export function listOccurrences(
     horizon: Date;
     /** Occurrences already fired before `first`. */
     firedCount?: number;
+    /** IANA schedule time zone (defaults to Asia/Jerusalem). */
+    timeZone?: string | null;
   },
 ): Date[] {
+  const tz = input.timeZone ?? JERUSALEM_TIME_ZONE;
   const out: Date[] = [];
-  let cursor = baseRecurrenceOccurrence(rec, input.first);
+  let cursor = baseRecurrenceOccurrence(rec, input.first, tz);
   const fired = input.firedCount ?? 0;
   for (let guard = 0; guard < 1000 && out.length < input.limit; guard += 1) {
-    if (cursor.getTime() > input.horizon.getTime() || !withinUntil(rec, cursor)) {
+    if (cursor.getTime() > input.horizon.getTime() || !withinUntil(rec, cursor, tz)) {
       break;
     }
     if (rec.count && fired + out.length >= rec.count) {
       break;
     }
-    const actual = applyRecurrenceException(rec, cursor);
+    const actual = applyRecurrenceException(rec, cursor, tz);
     if (actual) {
       out.push(actual);
     }
-    cursor = nextOccurrence(rec, cursor);
+    cursor = nextOccurrence(rec, cursor, tz);
   }
   return out;
 }

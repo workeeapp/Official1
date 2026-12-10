@@ -2,13 +2,17 @@ import {
   addReminderInterval,
   digitalEmployees,
   formatJerusalemDateTime,
+  formatZonedYmd,
   isProtectedEmployee,
+  JERUSALEM_TIME_ZONE,
   nextRecurrenceFire,
+  normalizeIanaTimeZone,
   parseRecurrence,
   parseStoredRepeat,
   pruneRecurrenceExceptions,
   serializeRecurrence,
   withinUntil,
+  type LlmInternalDataDomain,
   type LlmReplyButton,
 } from "@workee/shared";
 import { Prisma } from "@prisma/client";
@@ -32,7 +36,15 @@ import {
   comparePrice,
   conditionFromReminderJson,
   evaluateComposeCondition,
+  readSatisfiedEventIds,
+  resolveWatchLifecycle,
+  resolveWatchNotifyMode,
+  shouldCompleteWatchLifecycle,
 } from "./compose-condition.js";
+import {
+  fetchInternalDataWatchFacts,
+  loadChildConditionFacts,
+} from "./monitoring-adapters.js";
 import {
   formatMarketPriceWatchFallback,
   validateMarketPriceComposeText,
@@ -59,7 +71,21 @@ import {
   sportsMatchFingerprint,
 } from "./sports-schedule.service.js";
 import { recordWhatsAppEvent } from "./whatsapp-log.js";
+import * as whatsappSend from "./whatsapp-send.js";
 import { sendWhatsAppButtons } from "./whatsapp-send.js";
+
+function safeConsumeProviderMessageId(phone: string): string | null {
+  try {
+    const fn = (
+      whatsappSend as {
+        consumeLastWhatsAppProviderMessageId?: (to: string) => string | null;
+      }
+    ).consumeLastWhatsAppProviderMessageId;
+    return typeof fn === "function" ? fn(phone) : null;
+  } catch {
+    return null;
+  }
+}
 import {
   buildReminderFireSourceKey,
   claimDeliverySend,
@@ -240,23 +266,52 @@ export function resolveComposeFireOutbound(input: {
   };
 }
 
+/** Park sentinel for pure event-driven watches (`triggerMode: "event"`) so the 10s poller skips them. */
+export const EVENT_DRIVEN_PARK_MS = 365 * 24 * 60 * 60 * 1000;
+
 /** Next fire after this one, or null when the clock is finished (one-shot, count, until). */
 export function nextFireAt(
-  reminder: { fireAt: Date; repeat: string; recurrence?: unknown },
+  reminder: {
+    fireAt: Date;
+    repeat: string;
+    recurrence?: unknown;
+    scheduleTimeZone?: string | null;
+    composeCondition?: unknown;
+  },
   now: Date,
   firedCount: number,
 ): Date | null {
+  const tz = normalizeIanaTimeZone(reminder.scheduleTimeZone, JERUSALEM_TIME_ZONE);
+  const condition = conditionFromReminderJson(reminder.composeCondition);
+  if (condition?.triggerMode === "event") {
+    // Event-driven watches do not need periodic polling; park until explicit event trigger or `until`.
+    const park = new Date(now.getTime() + EVENT_DRIVEN_PARK_MS);
+    const until = condition.lifecycle?.until ?? parseRecurrence(reminder.recurrence)?.until;
+    if (until && formatZonedYmd(now, tz) > until) {
+      return null;
+    }
+    return park;
+  }
+  const hasCondition = Boolean(condition);
   const rule = parseRecurrence(reminder.recurrence);
   if (rule) {
-    return nextRecurrenceFire({ rec: rule, fired: reminder.fireAt, now, firedCount });
+    return nextRecurrenceFire({
+      rec: rule,
+      fired: reminder.fireAt,
+      now,
+      firedCount,
+      timeZone: tz,
+      // Conditional watches enforce count/maxNotifications against accepted notifications, NOT quiet check polls!
+      ignoreCount: hasCondition,
+    });
   }
   const interval = parseStoredRepeat(reminder.repeat);
   if (!interval) {
     return null;
   }
-  let next = addReminderInterval(reminder.fireAt, interval);
+  let next = addReminderInterval(reminder.fireAt, interval, tz);
   while (next.getTime() <= now.getTime()) {
-    next = addReminderInterval(next, interval);
+    next = addReminderInterval(next, interval, tz);
   }
   return next;
 }
@@ -273,10 +328,13 @@ export async function resolveNextFireAt(
     scheduleAnchor?: string | null;
     scheduleOffsetMinutes?: number | null;
     composePlace?: string | null;
+    scheduleTimeZone?: string | null;
+    composeCondition?: unknown;
   },
   now: Date,
   firedCount: number,
 ): Promise<Date | null> {
+  const tz = normalizeIanaTimeZone(reminder.scheduleTimeZone, JERUSALEM_TIME_ZONE);
   const rule = parseRecurrence(reminder.recurrence);
   if (String(reminder.scheduleAnchor ?? "") === "jewish_candles") {
     // One-shot candle clocks have no recurrence — do not invent the next week.
@@ -298,7 +356,7 @@ export async function resolveNextFireAt(
     if (!next) {
       return null;
     }
-    if (!withinUntil(rule, next)) {
+    if (!withinUntil(rule, next, tz)) {
       return null;
     }
     return next;
@@ -518,6 +576,8 @@ export async function settleFiredReminder(
     scheduleAnchor?: string | null;
     scheduleOffsetMinutes?: number | null;
     composePlace?: string | null;
+    scheduleTimeZone?: string | null;
+    composeCondition?: unknown;
   },
   now: Date,
   sendStatus: "sent" | "failed",
@@ -531,6 +591,12 @@ export async function settleFiredReminder(
     deferForSession?: boolean;
     /** UWM Phase 4 dual schedule: override recurrence next when set. */
     nextFireAtOverride?: Date | null;
+    /**
+     * Condition quiet-skip / monitoring poll advance: move fireAt (+ recurrence
+     * count) without recording a user-visible send. Must not touch sendStatus
+     * or sentAt (those mean last outbound notify, not poll completion).
+     */
+    quietPoll?: boolean;
   },
 ): Promise<void> {
   if (options?.deferForSession === true && !options?.forceDone) {
@@ -562,7 +628,12 @@ export async function settleFiredReminder(
     return;
   }
 
-  const sentAt = sendStatus === "sent" ? now : null;
+  const quietPoll = options?.quietPoll === true;
+  const sentAt = quietPoll
+    ? undefined
+    : sendStatus === "sent"
+      ? now
+      : null;
   const firedCount = (reminder.occurrencesFired ?? 0) + 1;
   const nextAt = options?.forceDone
     ? null
@@ -573,6 +644,7 @@ export async function settleFiredReminder(
   const hasRule = Boolean(rule);
   if (
     !nextAt &&
+    !quietPoll &&
     sendStatus === "failed" &&
     options?.retryWhenFailed === true &&
     !options?.forceDone &&
@@ -615,15 +687,21 @@ export async function settleFiredReminder(
   const workerItemId = await workerItemIdForReminder(reminder.id);
 
   if (nextAt) {
+    const tz = normalizeIanaTimeZone(reminder.scheduleTimeZone, JERUSALEM_TIME_ZONE);
     const pruned = rule?.exceptions?.length
-      ? pruneRecurrenceExceptions(rule, formatJerusalemDateTime(nextAt).slice(0, 10))
+      ? pruneRecurrenceExceptions(rule, formatZonedYmd(nextAt, tz))
       : null;
     await prisma.reminder.update({
       where: { id: reminder.id },
       data: {
         fireAt: nextAt,
-        sendStatus,
-        sentAt,
+        // Quiet poll: advance schedule only — preserve last notify sendStatus/sentAt.
+        ...(quietPoll
+          ? {}
+          : {
+              sendStatus,
+              sentAt: sentAt as Date | null,
+            }),
         ...(hasRule ? { occurrencesFired: firedCount } : {}),
         ...(pruned && pruned !== rule
           ? { recurrence: serializeRecurrence(pruned) as Prisma.InputJsonValue }
@@ -637,6 +715,20 @@ export async function settleFiredReminder(
       userId: reminder.userId,
       workerItemId,
       now,
+    });
+    return;
+  }
+
+  // Quiet poll with no next fire: if explicitly forceDone (e.g. bounded `until` expired),
+  // complete quietly without inventing a send stamp; otherwise stay active.
+  if (quietPoll) {
+    await prisma.reminder.update({
+      where: { id: reminder.id },
+      data: {
+        status: options?.forceDone ? "done" : "active",
+        ...(options?.forceDone ? { workerItemId: null } : {}),
+        ...(hasRule ? { occurrencesFired: firedCount } : {}),
+      },
     });
     return;
   }
@@ -655,7 +747,7 @@ export async function settleFiredReminder(
     data: {
       status: "done",
       sendStatus,
-      sentAt,
+      sentAt: sentAt as Date | null,
       workerItemId: null,
       ...(hasRule ? { occurrencesFired: firedCount } : {}),
     },
@@ -791,10 +883,134 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
     throw error;
   }
 
+  // Skip pure event-driven watches on periodic polling ticks (unless past `until` bound).
+  const pollable = due.filter((r) => {
+    const cond = conditionFromReminderJson(
+      "composeCondition" in r ? r.composeCondition : null,
+    );
+    if (cond?.triggerMode !== "event") return true;
+    const tz = normalizeIanaTimeZone(
+      "scheduleTimeZone" in r ? (r.scheduleTimeZone as string | null) : null,
+      JERUSALEM_TIME_ZONE,
+    );
+    const lc = resolveWatchLifecycle({
+      condition: cond,
+      watchOnce: Boolean("watchOnce" in r && r.watchOnce),
+      recurrence: parseRecurrence(r.recurrence),
+    });
+    return Boolean(lc.until && formatZonedYmd(now, tz) > lc.until);
+  });
+
+  await fireReminderBatch(pollable, now, { claimBeforeFire: true });
+  return pollable.length;
+}
+
+type FireReminderRow = Awaited<ReturnType<typeof prisma.reminder.findMany>>[number];
+
+/**
+ * Evaluate and fire matching internal/event-driven watches immediately on
+ * an internal Lucy state mutation (task/list/filing/reminder), without waiting
+ * for periodic polling. Reuses the exact shared lifecycle, dedupe, and DeliveryAttempt pipeline.
+ */
+export async function triggerMonitoringEvent(input: {
+  userId: string;
+  domain: LlmInternalDataDomain;
+  entityId?: string;
+  now?: Date;
+}): Promise<number> {
+  if (!prisma.reminder || typeof prisma.reminder.findMany !== "function") {
+    return 0;
+  }
+  const now = input.now ?? new Date();
+  let rows: FireReminderRow[];
+  try {
+    rows = await prisma.reminder.findMany({
+      where: {
+        userId: input.userId,
+        status: "active",
+      },
+    });
+  } catch (error) {
+    if (isMissingTableError(error)) {
+      return 0;
+    }
+    return 0;
+  }
+
+  const matching = rows.filter((r) => {
+    const cond = conditionFromReminderJson(
+      "composeCondition" in r ? r.composeCondition : null,
+    );
+    if (!cond) return false;
+    if (cond.type === "internal_data") {
+      return cond.domain === input.domain;
+    }
+    if (cond.type === "composite") {
+      return cond.conditions.some(
+        (c) => c.type === "internal_data" && c.domain === input.domain,
+      );
+    }
+    return false;
+  });
+
+  if (matching.length === 0) {
+    return 0;
+  }
+  await fireReminderBatch(matching, now, {
+    claimBeforeFire: false,
+    eventTriggered: true,
+  });
+  return matching.length;
+}
+
+/**
+ * Push an external webhook / event-driven update directly into the shared
+ * monitoring mechanism without unnecessary polling.
+ */
+export async function triggerExternalMonitoringEvent(input: {
+  userId: string;
+  reminderId: string;
+  facts: ComposeEvalFacts;
+  bodyHe?: string;
+  now?: Date;
+}): Promise<number> {
+  if (!prisma.reminder || typeof prisma.reminder.findMany !== "function") {
+    return 0;
+  }
+  const now = input.now ?? new Date();
+  const rows = await prisma.reminder.findMany({
+    where: {
+      id: input.reminderId,
+      userId: input.userId,
+      status: "active",
+    },
+  });
+  if (rows.length === 0) {
+    return 0;
+  }
+  await fireReminderBatch(rows, now, {
+    claimBeforeFire: false,
+    eventTriggered: true,
+    injectedFacts: input.facts,
+    injectedBodyHe: input.bodyHe,
+  });
+  return rows.length;
+}
+
+async function fireReminderBatch(
+  due: FireReminderRow[],
+  now: Date,
+  batchOpts: {
+    claimBeforeFire: boolean;
+    eventTriggered?: boolean;
+    injectedFacts?: ComposeEvalFacts;
+    injectedBodyHe?: string;
+  },
+): Promise<void> {
   for (const reminder of due) {
     // Claim before compose/send so concurrent tickers (or two API processes)
     // cannot fire the same due row twice.
-    if (!(await claimDueReminder(reminder.id, now))) {
+    if (batchOpts.claimBeforeFire && !(await claimDueReminder(reminder.id, now))) {
       continue;
     }
     if (reminder.sendStatus === DELIVERY_ACCEPTED) {
@@ -861,6 +1077,26 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
     let flightDefaultBody: string | null = null;
     let sportsDefaultBody: string | null = null;
     let webMonitorDefaultBody: string | null = null;
+    let internalDataDefaultBody: string | null = null;
+    let compositeDefaultBody: string | null = null;
+    /** Tracks newest monitorState written during this fire so post-send count never clobbers poll state. */
+    let latestMonitorState: unknown =
+      "monitorState" in reminder ? reminder.monitorState : null;
+    let pendingSatisfiedEventIds: string[] | null = null;
+    const reminderScheduleTz = normalizeIanaTimeZone(
+      "scheduleTimeZone" in reminder
+        ? (reminder.scheduleTimeZone as string | null)
+        : null,
+      JERUSALEM_TIME_ZONE,
+    );
+    const primaryRecipient = dests
+      .map((d) => employees.find((e) => e.id === d || (e.phone && phonesMatch(e.phone, d))))
+      .find(Boolean);
+    const recipientTimeZone = normalizeIanaTimeZone(
+      (primaryRecipient as { timeZone?: string | null } | undefined)?.timeZone ??
+        reminderScheduleTz,
+      reminderScheduleTz,
+    );
     /** UWM Phase 4: dual schedule override for settleFiredReminder. */
     let uwmNextFireAtOverride: Date | null | undefined = undefined;
     const settleReminder = async (
@@ -869,6 +1105,7 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
         forceDone?: boolean;
         retryWhenFailed?: boolean;
         deferForSession?: boolean;
+        quietPoll?: boolean;
       },
     ) => {
       await settleFiredReminder(reminder, now, status, {
@@ -930,8 +1167,8 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
           composeCondition: conditionEarly,
           now,
         });
-        advanceLastReportSha = Boolean(factsBundle.advanceLastReportSha);
-        headSha = factsBundle.headSha ?? "";
+        advanceLastReportSha = Boolean(factsBundle?.advanceLastReportSha);
+        headSha = factsBundle?.headSha ?? "";
       } catch (error) {
         recordWhatsAppEvent(
           "reminder_compose_facts_fail",
@@ -948,7 +1185,7 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
       );
       const isWatch = Boolean(condition);
       if (condition) {
-        let evalFacts = { ...(factsBundle.eval ?? {}) };
+        let evalFacts = { ...(factsBundle?.eval ?? {}) };
         if (condition.type === "bus_eta") {
           const eta = await fetchBusEtaWatch({
             origin: condition.origin,
@@ -976,7 +1213,9 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
                     : busEtaPollFailSha(nextFail),
                 },
               });
-              await settleFiredReminder(reminder, now, "sent");
+              await settleFiredReminder(reminder, now, "sent", {
+                quietPoll: true,
+              });
               continue;
             }
             busEtaDefaultBody = ROUTES_BUS_ETA_POLL_UNAVAILABLE_HE;
@@ -1076,6 +1315,7 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
           const preciseDue = isPreciseArmDue({
             state: priorState,
             now,
+            catchUpGraceMinutes: condition.catchUpGraceMinutes,
           });
           const poll = await webMonitorPollImpl({
             reminderId: reminder.id,
@@ -1087,9 +1327,11 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
               "watchOnce" in reminder && reminder.watchOnce,
             ),
             lastReportSha: reminder.lastReportSha,
+            defaultTimeZone: recipientTimeZone,
             now,
             preciseOnly: preciseDue,
           });
+          latestMonitorState = poll.monitorState;
           await prisma.reminder.update({
             where: { id: reminder.id },
             data: {
@@ -1105,6 +1347,7 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
             discoveryNext,
             poll.nextPrecise ?? poll.monitorState.nextPrecise ?? null,
             now,
+            condition.catchUpGraceMinutes,
           );
           const notifyItem = poll.notify.item;
           evalFacts = {
@@ -1134,6 +1377,61 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
             `discovery=${poll.discoveryUsed} bound=${poll.boundPageUsed} found=${poll.itemsFound} matched=${poll.itemsMatched} notify=${poll.notify.shouldNotify} precise=${preciseDue} nextPrecise=${poll.nextPrecise?.fireAtIso ?? ""} dual=${uwmNextFireAtOverride?.toISOString() ?? ""}`,
           );
         }
+        if (condition.type === "internal_data") {
+          const internalFacts = await fetchInternalDataWatchFacts({
+            userId: reminder.userId,
+            ownerId: reminder.ownerId,
+            condition,
+            now,
+            timeZone: reminderScheduleTz,
+          });
+          evalFacts = {
+            ...evalFacts,
+            internalData: internalFacts,
+          };
+          internalDataDefaultBody = internalFacts.summaryHe;
+        }
+        if (
+          condition.type === "composite" &&
+          !batchOpts.injectedFacts?.compositeSubFacts
+        ) {
+          const subFacts: ComposeEvalFacts[] = [];
+          const summaryParts: string[] = [];
+          const aspects = Array.isArray(reminder.composeAspects)
+            ? (reminder.composeAspects as string[])
+            : undefined;
+          for (const child of condition.conditions) {
+            const loaded = await loadChildConditionFacts({
+              child,
+              userId: reminder.userId,
+              ownerId: reminder.ownerId,
+              composePlace:
+                typeof reminder.composePlace === "string"
+                  ? reminder.composePlace
+                  : "",
+              composeAspects: aspects,
+              now,
+              timeZone: reminderScheduleTz,
+            });
+            subFacts.push(loaded.facts);
+            if (loaded.summaryHe.trim()) {
+              summaryParts.push(loaded.summaryHe.trim());
+            }
+          }
+          evalFacts = {
+            ...evalFacts,
+            compositeSubFacts: subFacts,
+          };
+          if (summaryParts.length > 0) {
+            compositeDefaultBody = summaryParts.join("\n");
+          }
+        }
+        if (batchOpts.injectedFacts) {
+          evalFacts = { ...evalFacts, ...batchOpts.injectedFacts };
+          if (batchOpts.injectedBodyHe) {
+            internalDataDefaultBody = batchOpts.injectedBodyHe;
+          }
+        }
         if (
           condition.type === "expr" ||
           condition.type === "field_changed"
@@ -1148,23 +1446,48 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
                 ? reminder.composePlace
                 : "",
             now,
+            userId: reminder.userId,
+            ownerId: reminder.ownerId,
+            timeZone: reminderScheduleTz,
           });
           evalFacts = enriched.evalFacts;
           factsBundle = enriched.factsBundle;
         }
+        const watchLifecycle = resolveWatchLifecycle({
+          condition,
+          watchOnce: Boolean("watchOnce" in reminder && reminder.watchOnce),
+          recurrence: parseRecurrence(reminder.recurrence),
+        });
+        // Bounded lifecycle `until` check on every poll/trigger (evaluated in scheduleTimeZone).
+        if (
+          watchLifecycle.until &&
+          formatZonedYmd(now, reminderScheduleTz) > watchLifecycle.until
+        ) {
+          await settleReminder("sent", { quietPoll: true, forceDone: true });
+          continue;
+        }
         if (forceBusEtaPollFailNotify) {
           // Honesty path already set busEtaDefaultBody + conditionShaAfterSend.
         } else {
+          const notifyMode = resolveWatchNotifyMode({
+            condition,
+            watchOnce: Boolean("watchOnce" in reminder && reminder.watchOnce),
+          });
+          const seenEventIds = readSatisfiedEventIds(latestMonitorState);
+          if (seenEventIds.length > 0) {
+            evalFacts = { ...evalFacts, satisfiedEventIds: seenEventIds };
+          }
           const gate = evaluateComposeCondition({
             condition,
             facts: evalFacts,
             lastReportSha: reminder.lastReportSha,
-            // Explicit watch_once:false → level (alert every poll while holding).
-            // true (default one-shot) → edge (false→true only).
-            alertWhileHolding:
-              "watchOnce" in reminder && reminder.watchOnce === false,
+            // Decoupled notifyMode ("edge" vs "level"); preserves legacy watchOnce===false default.
+            alertWhileHolding: notifyMode === "level",
           });
           watchEvalFacts = evalFacts;
+          if (!gate.skipSend && gate.matchedEventIds && gate.matchedEventIds.length > 0) {
+            pendingSatisfiedEventIds = gate.matchedEventIds;
+          }
           watchEventFingerprint = String(
             gate.shaAfterSend ?? gate.immediateSha ?? "",
           ).slice(0, 64);
@@ -1212,16 +1535,16 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
                   watchEventFingerprint = recoveryFp;
                   conditionShaAfterSend = gate.shaAfterSend ?? recoveryFp;
                 } else {
-                  await settleReminder("sent");
+                  await settleReminder("sent", { quietPoll: true });
                   continue;
                 }
               } else {
-                await settleReminder("sent");
+                await settleReminder("sent", { quietPoll: true });
                 continue;
               }
             } else {
-              // Quiet skip — clock advances; never send «עדיין לא».
-              await settleReminder("sent");
+              // Quiet skip — clock advances; never stamp a user-visible send.
+              await settleReminder("sent", { quietPoll: true });
               continue;
             }
           } else {
@@ -1382,81 +1705,78 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
           };
         }
       }
-      const composed = await composeScheduledOutbound({
-        brief: reminder.messageText,
-        itemLabel: reminder.itemLabel,
-        actorName: attributionName || actorName,
-        recipientName,
-        previousText: reminder.lastComposedText,
-        facts: factsBundle,
-        watch: isWatch,
-        addressGender: recipientGender,
-        billing: composeBilling,
-      });
-      const resolved = resolveComposeFireOutbound({
-        brief: reminder.messageText,
-        itemLabel: reminder.itemLabel,
-        composed,
-        kind: factsBundle?.kind,
-        fixedBody: factsBundle?.fixedBody,
-      });
       const conditionDefaultBody =
         busEtaDefaultBody ||
         flightDefaultBody ||
         sportsDefaultBody ||
-        webMonitorDefaultBody;
-      // UWM: engine-owned bodyHe carries verified absolute date/time — prefer
-      // it over compose so the model cannot omit or invent relative countdowns.
-      const preferConditionDefault =
-        Boolean(conditionDefaultBody) &&
-        (Boolean(webMonitorDefaultBody) ||
-          forceBusEtaPollFailNotify ||
-          !resolved.body.trim() ||
-          resolved.body.trim() === String(reminder.messageText ?? "").trim() ||
-          resolved.outcome === "fail");
-      if (preferConditionDefault && conditionDefaultBody) {
-        outboundBody = conditionDefaultBody;
-      } else if (resolved.outcome === "fail") {
-        // Fact clock: LLM empty/null and no fixedBody — do not send the brief.
-        recordWhatsAppEvent(
-          "reminder_compose_outbound_fail",
-          `kind=${factsBundle?.kind ?? ""} item=${reminder.itemLabel.slice(0, 40)}`,
-        );
-        await settleFiredReminder(reminder, now, "failed");
-        continue;
+        webMonitorDefaultBody ||
+        internalDataDefaultBody ||
+        compositeDefaultBody;
+      // UWM / engine-grounded event watches: prefer engine-owned verified body
+      // directly WITHOUT calling ungrounded composeScheduledOutbound (prevents
+      // overwriting lastComposedText with generic prose lacking event date/time).
+      if (webMonitorDefaultBody) {
+        outboundBody = webMonitorDefaultBody;
+        if (advanceLastReportSha && headSha) {
+          await prisma.reminder.update({
+            where: { id: reminder.id },
+            data: { lastReportSha: headSha },
+          });
+        }
       } else {
-        outboundBody = resolved.body;
-      }
-      // market_price: never send compose that contradicts FACT price/threshold.
-      if (
-        condition?.type === "market_price" &&
-        outboundBody.trim() &&
-        factsBundle?.eval?.marketPrice != null &&
-        Number.isFinite(factsBundle.eval.marketPrice)
-      ) {
-        const factPrice = factsBundle.eval.marketPrice;
-        const holding = comparePrice(
-          factPrice,
-          condition.op,
-          condition.value,
-        );
-        const check = validateMarketPriceComposeText({
-          text: outboundBody,
-          price: factPrice,
-          threshold: condition.value,
-          op: condition.op,
-          holding,
-          symbol:
-            typeof reminder.composePlace === "string"
-              ? reminder.composePlace.split(",")[0]?.trim()
-              : "",
+        const composed = await composeScheduledOutbound({
+          brief: reminder.messageText,
+          itemLabel: reminder.itemLabel,
+          actorName: attributionName || actorName,
+          recipientName,
+          previousText: reminder.lastComposedText,
+          facts: factsBundle,
+          watch: isWatch,
+          addressGender: recipientGender,
+          billing: composeBilling,
         });
-        if (!check.ok) {
+        const resolved = resolveComposeFireOutbound({
+          brief: reminder.messageText,
+          itemLabel: reminder.itemLabel,
+          composed,
+          kind: factsBundle?.kind,
+          fixedBody: factsBundle?.fixedBody,
+        });
+        const preferConditionDefault =
+          Boolean(conditionDefaultBody) &&
+          (forceBusEtaPollFailNotify ||
+            Boolean(compositeDefaultBody && condition?.type === "composite") ||
+            !resolved.body.trim() ||
+            resolved.body.trim() === String(reminder.messageText ?? "").trim() ||
+            resolved.outcome === "fail");
+        if (preferConditionDefault && conditionDefaultBody) {
+          outboundBody = conditionDefaultBody;
+        } else if (resolved.outcome === "fail") {
+          // Fact clock: LLM empty/null and no fixedBody — do not send the brief.
           recordWhatsAppEvent(
-            "reminder_compose_market_guard",
-            `reason=${check.reason ?? "contradiction"} item=${reminder.itemLabel.slice(0, 40)}`,
+            "reminder_compose_outbound_fail",
+            `kind=${factsBundle?.kind ?? ""} item=${reminder.itemLabel.slice(0, 40)}`,
           );
-          outboundBody = formatMarketPriceWatchFallback({
+          await settleFiredReminder(reminder, now, "failed");
+          continue;
+        } else {
+          outboundBody = resolved.body;
+        }
+        // market_price: never send compose that contradicts FACT price/threshold.
+        if (
+          condition?.type === "market_price" &&
+          outboundBody.trim() &&
+          factsBundle?.eval?.marketPrice != null &&
+          Number.isFinite(factsBundle.eval.marketPrice)
+        ) {
+          const factPrice = factsBundle.eval.marketPrice;
+          const holding = comparePrice(
+            factPrice,
+            condition.op,
+            condition.value,
+          );
+          const check = validateMarketPriceComposeText({
+            text: outboundBody,
             price: factPrice,
             threshold: condition.value,
             op: condition.op,
@@ -1466,20 +1786,36 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
                 ? reminder.composePlace.split(",")[0]?.trim()
                 : "",
           });
+          if (!check.ok) {
+            recordWhatsAppEvent(
+              "reminder_compose_market_guard",
+              `reason=${check.reason ?? "contradiction"} item=${reminder.itemLabel.slice(0, 40)}`,
+            );
+            outboundBody = formatMarketPriceWatchFallback({
+              price: factPrice,
+              threshold: condition.value,
+              op: condition.op,
+              holding,
+              symbol:
+                typeof reminder.composePlace === "string"
+                  ? reminder.composePlace.split(",")[0]?.trim()
+                  : "",
+            });
+          }
         }
-      }
-      if (resolved.lastComposedToSave || (advanceLastReportSha && headSha)) {
-        await prisma.reminder.update({
-          where: { id: reminder.id },
-          data: {
-            ...(resolved.lastComposedToSave
-              ? { lastComposedText: resolved.lastComposedToSave }
-              : {}),
-            ...(advanceLastReportSha && headSha
-              ? { lastReportSha: headSha }
-              : {}),
-          },
-        });
+        if (resolved.lastComposedToSave || (advanceLastReportSha && headSha)) {
+          await prisma.reminder.update({
+            where: { id: reminder.id },
+            data: {
+              ...(resolved.lastComposedToSave
+                ? { lastComposedText: resolved.lastComposedToSave }
+                : {}),
+              ...(advanceLastReportSha && headSha
+                ? { lastReportSha: headSha }
+                : {}),
+            },
+          });
+        }
       }
     }
 
@@ -1576,10 +1912,27 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
       if (phone && getEnv().WHATSAPP_ACCESS_TOKEN?.trim()) {
         // F1: claim DeliveryAttempt before Graph; never auto-resend accepted|unknown|sending.
         // Hybrid A: sourceKey scoped by notify fingerprint (watches) or occurrence.
+        // Reusable boolean-state tokens (e.g. weather:wet, market:below, internal:holding)
+        // legitimately repeat on subsequent rainy days (level) or later crossings (edge),
+        // so scope them with the durable notificationsSent counter (which advances ONLY
+        // after settlement, preserving crash-recovery & unknown fail-closed semantics).
         let attemptId: string | null = null;
-        const notifyFingerprint = String(
+        const rawNotifyFingerprint = String(
           conditionShaAfterSend || watchEventFingerprint || "",
         ).trim();
+        const isReusableStateToken =
+          rawNotifyFingerprint === "weather:wet" ||
+          rawNotifyFingerprint === "weather:dry" ||
+          rawNotifyFingerprint === "market:below" ||
+          rawNotifyFingerprint === "market:above" ||
+          rawNotifyFingerprint === "expr:holding" ||
+          rawNotifyFingerprint === "internal:holding" ||
+          rawNotifyFingerprint === "composite:holding";
+        const priorNotificationsSent =
+          parseMonitorState(latestMonitorState).notificationsSent ?? 0;
+        const notifyFingerprint = isReusableStateToken
+          ? `${rawNotifyFingerprint}:n${priorNotificationsSent}`
+          : rawNotifyFingerprint;
         try {
           const claim = await claimDeliverySend({
             userId: reminder.userId,
@@ -1607,10 +1960,12 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
               const result = await sendWhatsAppButtons(phone, text, buttons);
               if (result === "sent") {
                 waDelivered = true;
+                const providerMessageId = safeConsumeProviderMessageId(phone);
                 if (attemptId) {
                   await completeDeliveryAttempt({
                     attemptId,
                     status: "accepted",
+                    ...(providerMessageId ? { providerMessageId } : {}),
                   });
                 }
                 if (files.length > 0) {
@@ -1660,32 +2015,39 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
             }
           }
         } catch (error) {
-          // Ledger unavailable — fall back to direct send (eval/offline mocks).
+          // Fail-closed in production: never send unguarded Graph when the
+          // delivery ledger fails. Preserve direct fallback only for test mocks
+          // lacking the DeliveryAttempts table.
           recordWhatsAppEvent(
             "reminder_delivery_ledger_fail",
             error instanceof Error ? error.message : "unknown",
           );
-          try {
-            const result = await sendWhatsAppButtons(phone, text, buttons);
-            if (result === "sent") {
-              waDelivered = true;
-              if (files.length > 0) {
-                await deliverAttachmentsToPhone(phone, files);
+          if (getEnv().NODE_ENV === "test" && isMissingTableError(error)) {
+            try {
+              const result = await sendWhatsAppButtons(phone, text, buttons);
+              if (result === "sent") {
+                waDelivered = true;
+                if (files.length > 0) {
+                  await deliverAttachmentsToPhone(phone, files);
+                }
+              } else if (result === "no_session") {
+                sawNoSession = true;
+                waDelivered = false;
+              } else {
+                sawTransportFail = true;
+                waDelivered = false;
               }
-            } else if (result === "no_session") {
-              sawNoSession = true;
-              waDelivered = false;
-            } else {
+            } catch (sendError) {
               sawTransportFail = true;
               waDelivered = false;
+              console.error(
+                "Reminder WhatsApp failed",
+                sendError instanceof Error ? sendError.message : "unknown",
+              );
             }
-          } catch (sendError) {
+          } else {
             sawTransportFail = true;
             waDelivered = false;
-            console.error(
-              "Reminder WhatsApp failed",
-              sendError instanceof Error ? sendError.message : "unknown",
-            );
           }
         }
       }
@@ -1747,11 +2109,43 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
 
     const watchOnce =
       "watchOnce" in reminder && reminder.watchOnce === true;
-    const hadCondition = Boolean(
-      conditionFromReminderJson(
-        "composeCondition" in reminder ? reminder.composeCondition : null,
-      ),
+    const parsedCond = conditionFromReminderJson(
+      "composeCondition" in reminder ? reminder.composeCondition : null,
     );
+    const hadCondition = Boolean(parsedCond);
+    let lifecycleCompleted = false;
+    if (hadCondition && parsedCond && sendStatus === "sent" && !skipSend) {
+      const curState = parseMonitorState(latestMonitorState);
+      const nextSentCount = (curState.notificationsSent ?? 0) + 1;
+      const priorEventIds = readSatisfiedEventIds(latestMonitorState);
+      const satisfiedEventIds = pendingSatisfiedEventIds
+        ? [...new Set([...priorEventIds, ...pendingSatisfiedEventIds])].slice(-64)
+        : priorEventIds;
+      const updatedState = {
+        ...curState,
+        notificationsSent: nextSentCount,
+        ...(satisfiedEventIds.length > 0 ? { satisfiedEventIds } : {}),
+        ...(batchOpts.eventTriggered
+          ? { lastEventTriggeredAt: now.toISOString() }
+          : {}),
+      };
+      latestMonitorState = updatedState;
+      await prisma.reminder.update({
+        where: { id: reminder.id },
+        data: { monitorState: updatedState as Prisma.InputJsonValue },
+      });
+      const lifecycle = resolveWatchLifecycle({
+        condition: parsedCond,
+        watchOnce,
+        recurrence: parseRecurrence(reminder.recurrence),
+      });
+      lifecycleCompleted = shouldCompleteWatchLifecycle({
+        lifecycle,
+        notificationsSent: nextSentCount,
+        now,
+        timeZone: reminderScheduleTz,
+      });
+    }
     // Suppress hourly noise when the only blocker is in_flight_or_unknown for this fp.
     const onlyInFlightOrUnknownBlock =
       sawInFlightOrUnknownSkip && !sawTransportFail && !sawNoSession;
@@ -1780,16 +2174,12 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
     }
     await settleReminder(sendStatus, {
       forceDone:
-        watchOnce &&
-        hadCondition &&
-        sendStatus === "sent" &&
-        !skipSend,
+        (lifecycleCompleted ||
+          (watchOnce && hadCondition && sendStatus === "sent" && !skipSend)),
       retryWhenFailed:
         sendStatus === "failed" && reminder.composeAtFire !== true,
     });
   }
-
-  return due.length;
 }
 
 /**
