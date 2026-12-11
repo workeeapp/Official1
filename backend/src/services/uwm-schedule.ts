@@ -20,6 +20,17 @@ export const UWM_REARM_SLACK_MS = 15 * 60_000;
 /** Claim/skew tolerance when deciding if this fire is the precise arm. */
 export const UWM_PRECISE_CLAIM_SKEW_MS = 90_000;
 
+/** Delay before re-arming a past-due precise arm. */
+export const UWM_PRECISE_CATCH_UP_ASAP_MS = 2_000;
+
+/**
+ * Retry delay after a precise-due poll that did not settle its arm (the item
+ * was not re-matched, its fingerprint equals lastReportSha, retrieval failed…).
+ * Without it a past-due arm re-armed every ~2 s forever, each poll a paid
+ * web search (2026-12 Hapoel watch: ~18K polls/day).
+ */
+export const UWM_PRECISE_RETRY_BACKOFF_MS = 30 * 60_000;
+
 export function phasePre(objectiveId: string, minutesBefore: number): string {
   return `${objectiveId}:pre:${minutesBefore}`;
 }
@@ -115,11 +126,17 @@ export function computeNextPrecise(input: {
   return best;
 }
 
-/** min(discoveryNext, preciseFire) — whichever sooner; null if neither. */
+/**
+ * min(discoveryNext, preciseFire) — whichever sooner; null if neither.
+ * `preciseJustAttempted`: the poll that just ran was itself the precise-due
+ * poll. If its arm is still past due, it could not be settled → back off
+ * (UWM_PRECISE_RETRY_BACKOFF_MS) instead of re-arming ASAP.
+ */
 export function dualFireAt(
   discoveryNext: Date | null,
   precise: UwmNextPrecise | null,
   now: Date,
+  options?: { preciseJustAttempted?: boolean },
 ): Date | null {
   const candidates: Date[] = [];
   if (discoveryNext && discoveryNext.getTime() > now.getTime() - 5_000) {
@@ -128,9 +145,17 @@ export function dualFireAt(
   if (precise) {
     const p = new Date(precise.fireAtIso);
     if (Number.isFinite(p.getTime())) {
-      // If precise is already due (catch-up), arm ASAP (+2s) so claim can pick it up
       if (p.getTime() <= now.getTime()) {
-        candidates.push(new Date(now.getTime() + 2_000));
+        // Past due (catch-up): arm ASAP once so claim can pick it up; after a
+        // precise attempt that left it unsettled, back off.
+        candidates.push(
+          new Date(
+            now.getTime() +
+              (options?.preciseJustAttempted
+                ? UWM_PRECISE_RETRY_BACKOFF_MS
+                : UWM_PRECISE_CATCH_UP_ASAP_MS),
+          ),
+        );
       } else {
         candidates.push(p);
       }

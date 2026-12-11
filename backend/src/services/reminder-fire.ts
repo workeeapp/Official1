@@ -1105,6 +1105,9 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
             discoveryNext,
             poll.nextPrecise ?? poll.monitorState.nextPrecise ?? null,
             now,
+            // A precise-due poll that left its arm past due must not re-arm
+            // ASAP (that looped every ~2 s, one paid web search per poll).
+            { preciseJustAttempted: preciseDue },
           );
           const notifyItem = poll.notify.item;
           evalFacts = {
