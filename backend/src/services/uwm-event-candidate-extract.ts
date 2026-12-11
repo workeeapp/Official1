@@ -9,6 +9,7 @@
  * existing RawMonitorCandidate → normalize pipeline.
  */
 import OpenAI from "openai";
+import { guardedOpenAiFetch } from "./llm-spend-guard.js";
 import { getEnv } from "../config/env.js";
 import { loadLlmConfig } from "../config/llm.js";
 import {
@@ -531,7 +532,7 @@ async function defaultExtractImpl(input: {
 }): Promise<string> {
   const apiKey = getEnv().OPENAI_API_KEY;
   if (!apiKey) return '{"candidates":[]}';
-  const client = new OpenAI({ apiKey });
+  const client = new OpenAI({ apiKey, fetch: guardedOpenAiFetch });
   const model = loadLlmConfig().model;
   const body: Record<string, unknown> = {
     model,

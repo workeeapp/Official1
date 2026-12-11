@@ -59,6 +59,7 @@ import {
   sportsMatchFingerprint,
 } from "./sports-schedule.service.js";
 import { recordWhatsAppEvent } from "./whatsapp-log.js";
+import { runInLlmSpendBatchScope } from "./llm-spend-guard.js";
 import { sendWhatsAppButtons } from "./whatsapp-send.js";
 import {
   buildReminderFireSourceKey,
@@ -791,7 +792,12 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
     throw error;
   }
 
+  // Every OpenAI call made while firing a row (compose, web-monitor search,
+  // extraction…) is attributed to that row, so the spend guard can cut off
+  // and pause one runaway reminder. Isolated scope: never leaks to callers.
+  await runInLlmSpendBatchScope(async (enterReminder) => {
   for (const reminder of due) {
+    enterReminder(reminder.id);
     // Claim before compose/send so concurrent tickers (or two API processes)
     // cannot fire the same due row twice.
     if (!(await claimDueReminder(reminder.id, now))) {
@@ -1791,6 +1797,7 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
         sendStatus === "failed" && reminder.composeAtFire !== true,
     });
   }
+  });
 
   return due.length;
 }

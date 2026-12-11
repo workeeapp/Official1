@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Readable } from "node:stream";
 import OpenAI, { toFile } from "openai";
+import { guardedOpenAiFetch } from "./llm-spend-guard.js";
 import sharp from "sharp";
 import type { Attachment } from "@prisma/client";
 import type { ChatAttachmentRef } from "@workee/shared";
@@ -529,7 +530,7 @@ async function defaultImageGen(input: {
   const apiKey = getEnv().OPENAI_API_KEY;
   if (!apiKey) return null;
   try {
-    const client = new OpenAI({ apiKey });
+    const client = new OpenAI({ apiKey, fetch: guardedOpenAiFetch });
     const mime = input.avatarMime || "image/png";
     const ext = mime.includes("jpeg") || mime.includes("jpg") ? "jpg" : "png";
     const image = await toFile(Readable.from(input.avatarBytes), `avatar.${ext}`, {

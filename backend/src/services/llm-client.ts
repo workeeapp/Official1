@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { guardedOpenAiFetch } from "./llm-spend-guard.js";
 import type { ReasoningEffort } from "@workee/shared";
 import type { LlmJsonSchemaFormat } from "../config/llm.js";
 import { getEnv } from "../config/env.js";
@@ -232,7 +233,7 @@ export function extractOutputText(response: {
 }
 
 function createOpenAiClient(apiKey: string): LlmClient {
-  const client = new OpenAI({ apiKey });
+  const client = new OpenAI({ apiKey, fetch: guardedOpenAiFetch });
 
   return {
     async createConversation() {
@@ -450,7 +451,7 @@ export async function runHostedWebSearch(input: {
   if (!apiKey) {
     throw new ServiceUnavailableError();
   }
-  const client = new OpenAI({ apiKey });
+  const client = new OpenAI({ apiKey, fetch: guardedOpenAiFetch });
   const model = input.model?.trim() || HOSTED_WEB_SEARCH_MODEL;
   const body: Record<string, unknown> = {
     model,

@@ -1,4 +1,5 @@
 import OpenAI, { toFile } from "openai";
+import { guardedOpenAiFetch } from "./llm-spend-guard.js";
 import { getEnv } from "../config/env.js";
 import { extensionForMime } from "./attachment-storage.js";
 
@@ -41,7 +42,7 @@ export async function transcribeAudio(input: {
     return { text: "", status: "unavailable" };
   }
   try {
-    const client = new OpenAI({ apiKey });
+    const client = new OpenAI({ apiKey, fetch: guardedOpenAiFetch });
     const file = await toFile(
       input.bytes,
       `audio.${extensionForMime(input.mimeType)}`,
