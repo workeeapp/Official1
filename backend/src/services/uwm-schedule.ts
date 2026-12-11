@@ -127,6 +127,43 @@ export function computeNextPrecise(input: {
 }
 
 /**
+ * Hard system floor between recurring polls of one web_monitor watch, whatever
+ * caused the next poll (discovery cadence, precise re-arm, retry back-off,
+ * error, session nudge). Wins over any shorter computed schedule.
+ */
+export const UWM_MIN_POLL_INTERVAL_MS = 60 * 60_000;
+
+/**
+ * Clamp the next poll to ≥ `pollAt` + {@link UWM_MIN_POLL_INTERVAL_MS}.
+ * Exceptions, only when `allowCatchUpOnce` (the poll that just ran was NOT
+ * precise-due):
+ * - the single +2 s catch-up dualFireAt emits for a past-due arm;
+ * - a future precise alert (`preciseFireAt`) due before the floor: poll at
+ *   exactly that time, so "X minutes before" is not delivered late or missed.
+ * The poll either exception schedules is itself precise-due, so the poll
+ * after it is always floored — two polls at most inside one floor window.
+ */
+export function enforceUwmMinPollInterval(
+  next: Date | null,
+  pollAt: Date,
+  options: { allowCatchUpOnce: boolean; preciseFireAt?: Date | null },
+): Date | null {
+  if (!next) return next;
+  const floorMs = pollAt.getTime() + UWM_MIN_POLL_INTERVAL_MS;
+  if (next.getTime() >= floorMs) return next;
+  if (options.allowCatchUpOnce) {
+    if (next.getTime() - pollAt.getTime() <= UWM_PRECISE_CATCH_UP_ASAP_MS) {
+      return next;
+    }
+    const preciseMs = options.preciseFireAt?.getTime() ?? Number.NaN;
+    if (preciseMs > pollAt.getTime() && preciseMs < floorMs) {
+      return new Date(preciseMs);
+    }
+  }
+  return new Date(floorMs);
+}
+
+/**
  * min(discoveryNext, preciseFire) — whichever sooner; null if neither.
  * `preciseJustAttempted`: the poll that just ran was itself the precise-due
  * poll. If its arm is still past due, it could not be settled → back off

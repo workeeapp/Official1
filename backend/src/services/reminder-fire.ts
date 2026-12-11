@@ -87,10 +87,24 @@ import {
 } from "./semantic-web-monitor.service.js";
 import {
   dualFireAt,
+  enforceUwmMinPollInterval,
   isPreciseArmDue,
+  UWM_MIN_POLL_INTERVAL_MS,
 } from "./uwm-schedule.js";
 import { uwmApplyGate } from "./uwm-apply-gate.js";
 import { recordUwmMetric } from "./uwm-retrieval-metrics.js";
+
+/** Recurring web_monitor watch → subject to UWM_MIN_POLL_INTERVAL_MS. */
+function isWebMonitorRow(reminder: { composeCondition?: unknown }): boolean {
+  try {
+    return (
+      conditionFromReminderJson(reminder.composeCondition ?? null)?.type ===
+      "web_monitor"
+    );
+  } catch {
+    return false;
+  }
+}
 
 /** Test seam for UWM poll (Phase 3). */
 let webMonitorPollImpl: (
@@ -519,6 +533,7 @@ export async function settleFiredReminder(
     scheduleAnchor?: string | null;
     scheduleOffsetMinutes?: number | null;
     composePlace?: string | null;
+    composeCondition?: unknown;
   },
   now: Date,
   sendStatus: "sent" | "failed",
@@ -536,10 +551,11 @@ export async function settleFiredReminder(
 ): Promise<void> {
   if (options?.deferForSession === true && !options?.forceDone) {
     const retryAt = new Date(now.getTime() + ONE_SHOT_DELIVERY_BACKOFF_MS);
+    // No status write: the row was claimed while active, and a pause applied
+    // mid-fire (e.g. the LLM spend guard) must not be undone here.
     await prisma.reminder.update({
       where: { id: reminder.id },
       data: {
-        status: "active",
         sendStatus: "failed",
         sentAt: null,
         fireAt: retryAt,
@@ -568,8 +584,14 @@ export async function settleFiredReminder(
   const nextAt = options?.forceDone
     ? null
     : options?.nextFireAtOverride !== undefined
-      ? options.nextFireAtOverride
-      : await resolveNextFireAt(reminder, now, firedCount);
+      ? options.nextFireAtOverride // web_monitor poll: already floored by the caller
+      : isWebMonitorRow(reminder)
+        ? enforceUwmMinPollInterval(
+            await resolveNextFireAt(reminder, now, firedCount),
+            now,
+            { allowCatchUpOnce: false },
+          )
+        : await resolveNextFireAt(reminder, now, firedCount);
   const rule = parseRecurrence(reminder.recurrence);
   const hasRule = Boolean(rule);
   if (
@@ -587,8 +609,8 @@ export async function settleFiredReminder(
     const retryAt = new Date(now.getTime() + delay);
     await prisma.reminder.update({
       where: { id: reminder.id },
+      // No status write — preserve a mid-fire pause (see deferForSession above).
       data: {
-        status: "active",
         sendStatus: "failed",
         sentAt: null,
         fireAt: retryAt,
@@ -759,6 +781,8 @@ export async function settleFiredReminder(
 export async function claimDueReminder(
   reminderId: string,
   now: Date,
+  /** web_monitor: UWM_MIN_POLL_INTERVAL_MS, so a fire that throws before settle cannot re-poll sooner. */
+  parkMs = 120_000,
 ): Promise<boolean> {
   const claimed = await prisma.reminder.updateMany({
     where: {
@@ -769,7 +793,7 @@ export async function claimDueReminder(
     data: {
       // Park past due so a concurrent poll cannot select this row again.
       // settleFiredReminder overwrites with the real next fireAt / done.
-      fireAt: new Date(now.getTime() + 120_000),
+      fireAt: new Date(now.getTime() + parkMs),
     },
   });
   return claimed.count > 0;
@@ -800,7 +824,13 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
     enterReminder(reminder.id);
     // Claim before compose/send so concurrent tickers (or two API processes)
     // cannot fire the same due row twice.
-    if (!(await claimDueReminder(reminder.id, now))) {
+    if (
+      !(await claimDueReminder(
+        reminder.id,
+        now,
+        isWebMonitorRow(reminder) ? UWM_MIN_POLL_INTERVAL_MS : undefined,
+      ))
+    ) {
       continue;
     }
     if (reminder.sendStatus === DELIVERY_ACCEPTED) {
@@ -1107,13 +1137,24 @@ export async function fireDueReminders(now = new Date()): Promise<number> {
             now,
             (reminder.occurrencesFired ?? 0) + 1,
           );
-          uwmNextFireAtOverride = dualFireAt(
-            discoveryNext,
-            poll.nextPrecise ?? poll.monitorState.nextPrecise ?? null,
+          const nextArm =
+            poll.nextPrecise ?? poll.monitorState.nextPrecise ?? null;
+          uwmNextFireAtOverride = enforceUwmMinPollInterval(
+            dualFireAt(
+              discoveryNext,
+              nextArm,
+              now,
+              // A precise-due poll that left its arm past due must not re-arm
+              // ASAP (that looped every ~2 s, one paid web search per poll).
+              { preciseJustAttempted: preciseDue },
+            ),
             now,
-            // A precise-due poll that left its arm past due must not re-arm
-            // ASAP (that looped every ~2 s, one paid web search per poll).
-            { preciseJustAttempted: preciseDue },
+            // Hard floor; after a non-precise poll only the single +2 s
+            // catch-up or the precise alert's own due time is exempt.
+            {
+              allowCatchUpOnce: !preciseDue,
+              preciseFireAt: nextArm ? new Date(nextArm.fireAtIso) : null,
+            },
           );
           const notifyItem = poll.notify.item;
           evalFacts = {
@@ -1821,7 +1862,15 @@ export async function nudgeSessionDeferredReminders(input: {
   if (!input.userId.trim() || (!phone && !employeeId)) {
     return 0;
   }
-  let rows: Array<{ id: string; pingIds: unknown; fireAt: Date }>;
+  let rows: Array<{
+    id: string;
+    pingIds: unknown;
+    fireAt: Date;
+    composeCondition: unknown;
+    monitorState: unknown;
+    recurrence: unknown;
+    repeat: string;
+  }>;
   try {
     rows = await prisma.reminder.findMany({
       where: {
@@ -1830,7 +1879,15 @@ export async function nudgeSessionDeferredReminders(input: {
         sendStatus: "failed",
         fireAt: { gt: now },
       },
-      select: { id: true, pingIds: true, fireAt: true },
+      select: {
+        id: true,
+        pingIds: true,
+        fireAt: true,
+        composeCondition: true,
+        monitorState: true,
+        recurrence: true,
+        repeat: true,
+      },
     });
   } catch (error) {
     if (isMissingTableError(error)) {
@@ -1857,7 +1914,13 @@ export async function nudgeSessionDeferredReminders(input: {
         sendStatus: "failed",
         fireAt: { gt: now },
       },
-      data: { fireAt: now },
+      // A web_monitor watch is never pulled earlier than its poll floor; never
+      // pushed later than it already was.
+      data: {
+        fireAt: new Date(
+          Math.min(row.fireAt.getTime(), nudgeFireAt(row, now).getTime()),
+        ),
+      },
     });
     if (moved.count === 1) {
       nudged += 1;
@@ -1880,6 +1943,33 @@ export async function nudgeSessionDeferredReminders(input: {
     }
   }
   return nudged;
+}
+
+/**
+ * Where an inbound-message nudge may move a session-deferred row: now, except
+ * a recurring web_monitor watch polled less than UWM_MIN_POLL_INTERVAL_MS ago,
+ * which waits for its floor (every inbound message used to force a paid poll).
+ * A one-time check (no recurrence) runs now: it cannot repeat on this path.
+ */
+export function nudgeFireAt(
+  row: {
+    composeCondition?: unknown;
+    monitorState?: unknown;
+    recurrence?: unknown;
+    repeat?: string | null;
+  },
+  now: Date,
+): Date {
+  if (!isWebMonitorRow(row)) return now;
+  const recurring =
+    Boolean(parseRecurrence(row.recurrence)) ||
+    Boolean(parseStoredRepeat(row.repeat ?? ""));
+  if (!recurring) return now;
+  const last = Date.parse(
+    String(parseMonitorState(row.monitorState ?? null)?.lastPollAt ?? ""),
+  );
+  if (!Number.isFinite(last)) return now;
+  return new Date(Math.max(now.getTime(), last + UWM_MIN_POLL_INTERVAL_MS));
 }
 
 export function scheduleSoon(fireAt: Date): void {

@@ -8,8 +8,10 @@
  * evidence in the corpus, and never trusts the model as proof. Feeds the
  * existing RawMonitorCandidate → normalize pipeline.
  */
+import { createHash } from "node:crypto";
 import OpenAI from "openai";
-import { guardedOpenAiFetch } from "./llm-spend-guard.js";
+import { withExternalCache } from "./external-cache.service.js";
+import { guardedOpenAiFetch, isLlmSpendBlocked } from "./llm-spend-guard.js";
 import { getEnv } from "../config/env.js";
 import { loadLlmConfig } from "../config/llm.js";
 import {
@@ -532,22 +534,84 @@ async function defaultExtractImpl(input: {
 }): Promise<string> {
   const apiKey = getEnv().OPENAI_API_KEY;
   if (!apiKey) return '{"candidates":[]}';
-  const client = new OpenAI({ apiKey, fetch: guardedOpenAiFetch });
   const model = loadLlmConfig().model;
-  const body: Record<string, unknown> = {
-    model,
-    store: false,
-    input: buildExtractPrompt(input),
+  const callModel = async (): Promise<string> => {
+    const client = new OpenAI({ apiKey, fetch: guardedOpenAiFetch });
+    const body: Record<string, unknown> = {
+      model,
+      store: false,
+      input: buildExtractPrompt(input),
+    };
+    if (usesGpt6RequestRules(model)) {
+      body.reasoning = { effort: "low" };
+    }
+    const response = await client.responses.create(
+      body as OpenAI.Responses.ResponseCreateParamsNonStreaming,
+    );
+    return extractOutputText(
+      response as unknown as Parameters<typeof extractOutputText>[0],
+    );
   };
-  if (usesGpt6RequestRules(model)) {
-    body.reasoning = { effort: "low" };
+  // Identical retrieval text (e.g. a web-search cache hit re-polled) must not
+  // pay for the same extraction again. Same day only: "upcoming" vs "past"
+  // depends on now. Cache trouble never blocks extraction.
+  let cacheKeyHash: string;
+  try {
+    cacheKeyHash = extractCacheHash(model, input);
+  } catch {
+    return callModel();
   }
-  const response = await client.responses.create(
-    body as OpenAI.Responses.ResponseCreateParamsNonStreaming,
-  );
-  return extractOutputText(
-    response as unknown as Parameters<typeof extractOutputText>[0],
-  );
+  let modelCalled = false;
+  let modelText: string | undefined;
+  try {
+    const cached = await withExternalCache<{ text: string }>({
+      provider: "uwm_extract",
+      scope: "global",
+      query: cacheKeyHash,
+      date: input.nowIso.slice(0, 10),
+      ttlTier: "DAILY",
+      fetcher: async () => {
+        modelCalled = true;
+        modelText = await callModel();
+        return { text: modelText };
+      },
+    });
+    return cached.payload.text;
+  } catch (error) {
+    // Model ran but the cache write failed → keep its (paid) answer.
+    if (modelText !== undefined) return modelText;
+    // Model (or spend guard) failure: surface it — never call the model twice.
+    if (modelCalled || isLlmSpendBlocked(error)) throw error;
+    // Cache read failed before any model call → extract uncached.
+    return callModel();
+  }
+}
+
+/** Stable hash of everything that shapes the extraction except `now`. */
+export function extractCacheHash(
+  model: string,
+  input: {
+    text: string;
+    sources: string[];
+    intent: string;
+    canonicalQuery: string;
+    defaultTimeZone: string | null;
+    regexHintEventAt?: string | null;
+  },
+): string {
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        model,
+        input.intent,
+        input.canonicalQuery,
+        input.defaultTimeZone ?? "",
+        String(input.regexHintEventAt ?? ""),
+        input.sources,
+        input.text.slice(0, 12_000),
+      ]),
+    )
+    .digest("hex");
 }
 
 /**

@@ -141,7 +141,6 @@ describe("settleFiredReminder", () => {
     expect(reminderUpdate).toHaveBeenCalledWith({
       where: { id: "clock-1" },
       data: {
-        status: "active",
         sendStatus: "failed",
         sentAt: null,
         fireAt: new Date(now.getTime() + ONE_SHOT_DELIVERY_RETRY_MS),
@@ -168,7 +167,6 @@ describe("settleFiredReminder", () => {
     expect(reminderUpdate).toHaveBeenCalledWith({
       where: { id: "clock-1" },
       data: expect.objectContaining({
-        status: "active",
         sendStatus: "failed",
         occurrencesFired: 7,
         fireAt: new Date(now.getTime() + 6 * 60 * 60 * 1000),
